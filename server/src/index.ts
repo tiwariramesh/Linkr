@@ -14,6 +14,7 @@ import { resumePendingFetches } from './lib/link-queue.ts';
 import { purgeOldTrash } from './lib/maintenance.ts';
 import { bearerToken, userForToken } from './lib/tokens.ts';
 import { accountRoutes, publicAccountRoutes } from './routes/account.ts';
+import { aiRoutes } from './routes/ai.ts';
 import { appInfoRoutes } from './routes/app-info.ts';
 import { fileRoutes } from './routes/files.ts';
 import { folderRoutes } from './routes/folders.ts';
@@ -83,6 +84,7 @@ api.route('/', highlightRoutes);
 api.route('/', sharingRoutes);
 api.route('/', importRoutes);
 api.route('/', extensionRoutes);
+api.route('/', aiRoutes);
 api.all('*', () => {
   throw new HttpError(404, 'Not found');
 });

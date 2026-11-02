@@ -1,5 +1,6 @@
 import '@blocknote/shadcn/style.css';
 import {
+  BlockNoteEditor,
   BlockNoteSchema,
   defaultBlockSpecs,
   filterSuggestionItems,
@@ -7,17 +8,23 @@ import {
 } from '@blocknote/core';
 import {
   createReactBlockSpec,
+  FormattingToolbar,
+  FormattingToolbarController,
   getDefaultReactSlashMenuItems,
+  getFormattingToolbarItems,
   SuggestionMenuController,
+  useComponentsContext,
   useCreateBlockNote,
 } from '@blocknote/react';
 import { BlockNoteView } from '@blocknote/shadcn';
-import { MonitorPlay } from 'lucide-react';
+import { MonitorPlay, Sparkles } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { AiWriter, type AiTarget, type WriterActions } from '@/components/ai/AiWriter';
 import { videoEmbedUrl } from '@/lib/embed';
 import { fileUrl } from '@/lib/items';
 import { useTheme } from '@/lib/theme';
 import { cn } from '@/lib/utils';
+import { useAiOn } from '@/store/ai';
 import { uploadFiles, whenUploaded } from '@/store/uploads';
 
 // Notes use BlockNote: a Notion-style block editor on ProseMirror. Type "/" for any kind of block, drag
@@ -119,6 +126,7 @@ function useLegacyConversion(editor: Editor, stored: Stored | null, applying: { 
 // Plain text for cards, previews and search: one line per block.
 type Inline = { type: string; text?: string; content?: Inline[] };
 const inlineText = (content: unknown): string => {
+  if (typeof content === 'string') return content;
   if (Array.isArray(content)) {
     return (content as Inline[]).map((part) => part.text ?? inlineText(part.content)).join('');
   }
@@ -135,10 +143,27 @@ function blocksToText(blocks: Block[]): string {
   const walk = (block: Block) => {
     const text = block.type === 'embed' ? block.props.url : inlineText(block.content);
     if (text.trim()) lines.push(text);
-    block.children.forEach(walk);
+    (block.children ?? []).forEach(walk);
   };
   blocks.forEach(walk);
   return lines.join('\n').trim();
+}
+
+// Adds Markdown (an AI answer) to the end of a saved note without opening it in an editor.
+export async function appendMarkdown(body: string | null, fallbackText: string, markdown: string): Promise<EditorSave> {
+  const stored = parseBody(body);
+  const editor = BlockNoteEditor.create({ schema });
+  let existing: PartialBlock[] = initialBlocks(stored, fallbackText) ?? [];
+  if (stored?.type === 'doc') {
+    const { legacyHtml } = await import('./legacy');
+    existing = editor.tryParseHTMLToBlocks(legacyHtml(stored as never));
+  }
+  const added = editor.tryParseMarkdownToBlocks(markdown);
+  const before = stored ? blocksToText(existing as Block[]) : fallbackText.trim();
+  return {
+    body: JSON.stringify({ type: 'blocks', blocks: [...existing, ...added] }),
+    text: [before, blocksToText(added)].filter(Boolean).join('\n'),
+  };
 }
 
 // Files added to a note (pasted, dropped or from the "/" menu) become items in the folder, like
@@ -184,9 +209,20 @@ function useNoteEditor(
   return { editor, stored };
 }
 
-// The standard "/" menu plus a YouTube/Vimeo block, placed with the other media so its group stays together.
-function slashItems(editor: Editor) {
+// The standard "/" menu plus a YouTube/Vimeo block, placed with the other media so its group stays together,
+// and "Ask AI" first when AI is on.
+function slashItems(editor: Editor, askAi: (() => void) | null) {
   const items = getDefaultReactSlashMenuItems(editor);
+  if (askAi) {
+    items.unshift({
+      title: 'Ask AI',
+      subtext: 'Summarise, write up what you learned, or anything else',
+      aliases: ['ai', 'write', 'summarise', 'summarize', 'generate'],
+      group: 'AI',
+      icon: <Sparkles size={18} />,
+      onItemClick: askAi,
+    });
+  }
   const video = {
     title: 'YouTube or Vimeo',
     subtext: 'Play a video inside the note',
@@ -199,6 +235,26 @@ function slashItems(editor: Editor) {
   return lastMedia < 0 ? [...items, video] : [...items.slice(0, lastMedia + 1), video, ...items.slice(lastMedia + 1)];
 }
 
+// "Ask AI" at the start of the toolbar that appears over selected text.
+function AskAiButton({ onClick }: { onClick: () => void }) {
+  const Components = useComponentsContext()!;
+  return (
+    <Components.FormattingToolbar.Button
+      mainTooltip="Ask AI to rewrite, shorten or explain the selection"
+      icon={<Sparkles size={16} />}
+      onClick={onClick}
+      className="text-primary"
+    >
+      Ask AI
+    </Components.FormattingToolbar.Button>
+  );
+}
+
+type WriterState = { selection: string | null; range: { from: number; to: number } | null; blockId: string | null };
+
+const blockIsEmpty = (block: Block) =>
+  block.type === 'paragraph' && !inlineText(block.content).trim() && block.children.length === 0;
+
 // Notes that save themselves. Edits from other devices replace the text only while there are no
 // unsaved changes here.
 export function BlockEditor({
@@ -209,6 +265,7 @@ export function BlockEditor({
   onSave,
   className,
   editable = true,
+  ai,
 }: {
   body: string | null;
   fallbackText?: string;
@@ -219,6 +276,8 @@ export function BlockEditor({
   className?: string;
   // Viewers of a shared space read notes without changing them.
   editable?: boolean;
+  // What the notes are about, for "Ask AI" (when AI is on).
+  ai?: AiTarget;
 }) {
   const theme = useTheme((state) => state.resolved);
   const { editor, stored } = useNoteEditor(body, fallbackText, placeholder, folderId);
@@ -232,6 +291,38 @@ export function BlockEditor({
     onSaveRef.current = onSave;
   });
   useLegacyConversion(editor, stored, applying);
+  const aiOn = useAiOn() && editable && !!ai;
+  const [writer, setWriter] = useState<WriterState | null>(null);
+
+  // Remembers where the cursor or selection was, since typing the request moves focus away.
+  const openWriter = (withSelection: boolean) => {
+    const selected = withSelection ? editor.getSelectedText().trim() : '';
+    const { from, to } = editor._tiptapEditor.state.selection;
+    const blocks = editor.getSelection()?.blocks;
+    const block = blocks?.at(-1) ?? editor.getTextCursorPosition().block;
+    setWriter({ selection: selected || null, range: selected ? { from, to } : null, blockId: block?.id ?? null });
+  };
+  const openWriterRef = useRef(openWriter);
+  useEffect(() => {
+    openWriterRef.current = openWriter;
+  });
+
+  const writerActions: WriterActions = {
+    current: () => editor.blocksToMarkdownLossy(editor.document),
+    insert: (markdown) => {
+      const blocks = editor.tryParseMarkdownToBlocks(markdown);
+      const at = (writer?.blockId && editor.getBlock(writer.blockId)) || editor.document.at(-1);
+      if (!at) editor.replaceBlocks(editor.document, blocks);
+      else if (blockIsEmpty(at as Block)) editor.replaceBlocks([at], blocks);
+      else editor.insertBlocks(blocks, at, 'after');
+    },
+    replaceSelection: (markdown) => {
+      editor.focus();
+      if (writer?.range) editor._tiptapEditor.commands.setTextSelection(writer.range);
+      editor.pasteMarkdown(markdown);
+    },
+    replaceAll: (markdown) => editor.replaceBlocks(editor.document, editor.tryParseMarkdownToBlocks(markdown)),
+  };
 
   const flush = () => {
     window.clearTimeout(timer.current);
@@ -269,6 +360,7 @@ export function BlockEditor({
           editor={editor}
           theme={theme}
           slashMenu={false}
+          formattingToolbar={!aiOn}
           editable={editable}
           onChange={() => {
             if (applying.current) return;
@@ -280,19 +372,47 @@ export function BlockEditor({
         >
           <SuggestionMenuController
             triggerCharacter="/"
-            getItems={async (query) => filterSuggestionItems(slashItems(editor), query)}
+            getItems={async (query) =>
+              filterSuggestionItems(slashItems(editor, aiOn ? () => openWriterRef.current(false) : null), query)
+            }
           />
+          {aiOn && (
+            <FormattingToolbarController
+              formattingToolbar={() => (
+                <FormattingToolbar>
+                  <AskAiButton key="ask-ai" onClick={() => openWriterRef.current(true)} />
+                  {getFormattingToolbarItems()}
+                </FormattingToolbar>
+              )}
+            />
+          )}
         </BlockNoteView>
       </div>
-      <p className="text-muted-foreground border-t px-4 py-1 text-[11px]" aria-live="polite">
-        {!editable
-          ? 'View only'
-          : status === 'editing'
-            ? 'Editing…'
-            : status === 'saved'
-              ? 'Saved'
-              : "Changes save automatically · type '/' for headings, lists, images, videos and more"}
-      </p>
+      {writer && ai && (
+        <AiWriter target={ai} selection={writer.selection} actions={writerActions} onClose={() => setWriter(null)} />
+      )}
+      <div className="text-muted-foreground flex items-center gap-2 border-t px-4 py-1 text-[11px]" aria-live="polite">
+        {aiOn && !writer && (
+          <button
+            type="button"
+            onClick={() => openWriter(false)}
+            className="text-primary hover:bg-primary/10 -ml-1.5 flex shrink-0 items-center gap-1 rounded px-1.5 py-0.5 font-medium"
+          >
+            <Sparkles className="size-3" /> Ask AI
+          </button>
+        )}
+        <span className="truncate">
+          {!editable
+            ? 'View only'
+            : status === 'editing'
+              ? 'Editing…'
+              : status === 'saved'
+                ? 'Saved'
+                : aiOn
+                  ? "Changes save automatically · type '/' for blocks and AI"
+                  : "Changes save automatically · type '/' for headings, lists, images, videos and more"}
+        </span>
+      </div>
     </div>
   );
 }

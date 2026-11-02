@@ -90,6 +90,30 @@ Don't nest cards inside cards.
 - **Viewer mode:** shown once as a quiet banner; the controls are then simply absent, not disabled.
 - **Empty states:** one line saying what goes here, plus the action that fills it.
 
+## Switch (`switch.tsx`)
+
+For a setting that takes effect at once (turning AI on). Pair it with a visible label in the same
+`<label>`. Use a checkbox instead inside forms that are saved with a button.
+
+## AI (`components/ai/`)
+
+AI appears only when the account has turned it on and set it up, and then in the places it helps:
+an **Ask AI** button in the notes footer, an "Ask AI" item first in the "/" menu and on the
+selection toolbar, an **Ask AI** tab beside an item, and **Find resources** beside the add box.
+
+- **Mark it with Sparkles** in the primary colour, and only AI actions get that icon.
+- **Draft first.** Generated text appears in a preview (`AiWriter`) and enters the note only when
+  the person chooses Insert, Replace selection or Replace note. Typing again revises the draft.
+- **Show it working.** Stream the text as it arrives. Give a Stop button while it runs, and keep
+  whatever was written if stopped.
+- **Quick actions are chips** (rounded-full, outline) above the request box. A chip that needs
+  the person's own words prefills the box rather than running.
+- **Answers render as Markdown** with the `Markdown` component (sanitised; links open in a new
+  tab). Each answer offers "Add to notes".
+- **Suggestion cards** (`ResourceFinder`) are swiped: right or → adds, left or ← skips, Backspace
+  undoes. The ADD and SKIP stamps fade in with the drag, and the buttons below do the same for
+  people who don't swipe.
+
 ## Icons
 
 Use [Lucide](https://lucide.dev), at 16px inside buttons (set automatically) and 20px in larger

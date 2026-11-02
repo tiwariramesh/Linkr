@@ -10,6 +10,7 @@ import {
   Moon,
   Plus,
   Puzzle,
+  Sparkles,
   Search,
   Settings,
   Sun,
@@ -207,6 +208,9 @@ function UserMenu() {
         </DropdownMenuItem>
         <DropdownMenuItem onSelect={() => openSettings('browser')}>
           <Puzzle /> Browser extension
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => openSettings('ai')}>
+          <Sparkles /> AI
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         {themes.map(([value, label, icon]) => (

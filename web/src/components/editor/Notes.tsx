@@ -17,6 +17,7 @@ export function SessionNotes({ folder }: { folder: Folder }) {
       placeholder="Session notes: the plan, talking points, what happened…"
       folderId={folder.id}
       editable={canEdit}
+      ai={{ folderId: folder.id }}
       onSave={({ body, text }) => void updateFolder(folder.id, { body, notes: text })}
       className="h-full"
     />
@@ -34,6 +35,7 @@ export function ItemNotes({ item, className = 'h-full' }: { item: Item; classNam
       placeholder={item.kind === 'note' ? 'Start writing…' : 'Why it matters, what to point out, questions to ask…'}
       folderId={item.folderId}
       editable={canEdit}
+      ai={{ itemId: item.id, kind: item.kind }}
       onSave={({ body, text }) => void updateItem(item.id, { body, notes: text })}
       className={className}
     />
@@ -79,6 +81,7 @@ export function DraftNotes({ folder }: { folder: Folder }) {
         placeholder="A private draft: ideas before they’re ready to share…"
         // Uploads would become folder items everyone can see, so drafts take text only.
         folderId={undefined}
+        ai={{ folderId: folder.id }}
         onSave={({ body, text }) =>
           void api
             .put(`/folders/${folder.id}/draft`, { body, notes: text })

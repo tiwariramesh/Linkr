@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { spawn, type ChildProcess } from 'node:child_process';
 import fs from 'node:fs';
+import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { after, before, describe, test } from 'node:test';
@@ -15,7 +16,14 @@ let server: ChildProcess;
 before(async () => {
   server = spawn(process.execPath, ['src/index.ts'], {
     cwd: path.resolve(import.meta.dirname, '..'),
-    env: { ...process.env, PORT: String(PORT), DATA_DIR: dataDir, REGISTRATION: 'open', MAX_UPLOAD_MB: '1' },
+    env: {
+      ...process.env,
+      PORT: String(PORT),
+      DATA_DIR: dataDir,
+      REGISTRATION: 'open',
+      MAX_UPLOAD_MB: '1',
+      AI_LOCAL_MODELS: 'everyone',
+    },
     stdio: 'ignore',
   });
   // Generous: first start on Windows can be slow while antivirus scans freshly loaded files.
@@ -755,6 +763,122 @@ describe('Linkr API', () => {
     );
     assert.equal((await call('DELETE', `/api/extension/tokens/${info.id}`)).status, 204);
     assert.equal((await ext('GET', '/api/extension/state')).status, 401);
+  });
+
+  test('AI: settings with private keys, writing notes, asking about an item, and checked suggestions', async () => {
+    // A stand-in for Ollama: lists one model and streams canned replies in the OpenAI format.
+    const requests: { system: string; user: string }[] = [];
+    const mock = http.createServer((req, res) => {
+      let raw = '';
+      req.on('data', (chunk) => (raw += chunk));
+      req.on('end', () => {
+        if (req.url === '/api/tags') {
+          res
+            .writeHead(200, { 'content-type': 'application/json' })
+            .end(JSON.stringify({ models: [{ name: 'mock' }] }));
+          return;
+        }
+        const body = JSON.parse(raw) as { model: string; messages: { role: string; content: string }[] };
+        if (body.model === 'locked') {
+          res.writeHead(401, { 'content-type': 'application/json' }).end(JSON.stringify({ error: 'bad key' }));
+          return;
+        }
+        const system = body.messages[0].content;
+        requests.push({ system, user: body.messages.map((m) => m.content).join('\n') });
+        const reply = system.includes('research librarian')
+          ? JSON.stringify([
+              { url: 'https://example.com/saved', title: 'Already saved', type: 'article', why: 'x' },
+              { url: 'http://127.0.0.1:9/private', title: 'Private', type: 'docs', why: 'x' },
+              { url: 'https://linkr-test.invalid/gone', title: 'Made up', type: 'video', why: 'x' },
+            ])
+          : system.includes('checking a connection')
+            ? 'Ready'
+            : system.includes('understand one resource')
+              ? 'It explains **testing**.'
+              : '## Summary\n- Tests catch mistakes';
+        res.writeHead(200, { 'content-type': 'text/event-stream' });
+        for (const piece of reply.match(/.{1,8}/gs) ?? []) {
+          res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: piece } }] })}\n\n`);
+        }
+        res.end('data: [DONE]\n\n');
+      });
+    });
+    await new Promise<void>((resolve) => mock.listen(0, '127.0.0.1', resolve));
+    const mockUrl = `http://127.0.0.1:${(mock.address() as { port: number }).port}`;
+    try {
+      const { call, send, spaceId } = await signUp('ai_user');
+      const stream = async (url: string, body: unknown) => {
+        const response = await send('POST', url, Buffer.from(JSON.stringify(body)), 'application/json');
+        return { status: response.status, text: response.bytes.toString(), body: response.body };
+      };
+
+      assert.equal((await call('GET', '/api/ai/settings')).body.enabled, false);
+      const note = (await call('POST', '/api/items', { spaceId, kind: 'note', notes: 'Unit tests run fast' })).body;
+      const off = await stream('/api/ai/write', { itemId: note.id, instruction: 'Summarise' });
+      assert.equal(off.status, 422);
+      assert.match(off.body.message, /turned off/);
+
+      // Keys are stored encrypted and only ever shown as a hint.
+      const key = 'sk-ant-api03-secretsecretsecret-WXYZ';
+      const saved = await call('PUT', '/api/ai/settings', {
+        enabled: true,
+        provider: 'ollama',
+        model: 'mock',
+        ollamaUrl: mockUrl,
+        keys: { anthropic: key },
+      });
+      assert.equal(saved.status, 200, JSON.stringify(saved.body));
+      assert.equal(saved.body.ready, true);
+      assert.match(saved.body.keys.anthropic, /…WXYZ$/);
+      assert.ok(!JSON.stringify(saved.body).includes('secretsecret'));
+      assert.deepEqual((await call('POST', '/api/ai/models', { provider: 'ollama' })).body.models, [
+        { id: 'mock', name: 'mock' },
+      ]);
+      assert.equal((await call('POST', '/api/ai/test')).body.reply, 'Ready');
+
+      // Writing: streamed text, with the note itself given to the model as source material.
+      const written = await stream('/api/ai/write', { itemId: note.id, instruction: 'Summarise what I learned' });
+      assert.equal(written.status, 200);
+      assert.equal(written.text, '## Summary\n- Tests catch mistakes');
+      assert.match(
+        requests.at(-1)!.user,
+        /<source type="note"[^]*Unit tests run fast[^]*Task: Summarise what I learned/
+      );
+
+      // Asking: the conversation is kept, privately, until cleared.
+      assert.equal(
+        (await stream(`/api/ai/items/${note.id}/ask`, { question: 'What is this?' })).text,
+        'It explains **testing**.'
+      );
+      const chat = (await call('GET', `/api/ai/items/${note.id}/chat`)).body.messages;
+      assert.deepEqual(
+        chat.map((m: { role: string; content: string }) => [m.role, m.content]),
+        [
+          ['user', 'What is this?'],
+          ['assistant', 'It explains **testing**.'],
+        ]
+      );
+      const other = await signUp('ai_other');
+      assert.equal((await other.call('GET', `/api/ai/items/${note.id}/chat`)).status, 404);
+      assert.equal((await call('DELETE', `/api/ai/items/${note.id}/chat`)).status, 204);
+      assert.deepEqual((await call('GET', `/api/ai/items/${note.id}/chat`)).body.messages, []);
+
+      // Suggestions: what's already saved is skipped, and links that can't be opened are dropped.
+      await call('POST', '/api/items', { spaceId, url: 'https://example.com/saved' });
+      const found = await call('POST', '/api/ai/suggest', { spaceId, topic: 'software testing' });
+      assert.equal(found.status, 200, JSON.stringify(found.body));
+      assert.deepEqual(found.body.suggestions, []);
+      assert.equal(found.body.dropped, 2);
+      assert.equal((await other.call('POST', '/api/ai/suggest', { spaceId, topic: 'testing' })).status, 404);
+
+      // A refused key is a 422 with the provider's reason, never a 401 (which would sign the user out).
+      await call('PUT', '/api/ai/settings', { model: 'locked' });
+      const refused = await call('POST', '/api/ai/test');
+      assert.equal(refused.status, 422);
+      assert.match(refused.body.message, /didn’t accept the API key: bad key/);
+    } finally {
+      mock.close();
+    }
   });
 
   test('deleting an account removes its Personal space and everything in it', async () => {

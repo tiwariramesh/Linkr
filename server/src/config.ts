@@ -54,6 +54,11 @@ export const config = {
   authSecret: loadAuthSecret(),
   // 'open' lets anyone register; 'closed' allows only the very first account (the owner).
   registration: process.env.REGISTRATION === 'closed' ? 'closed' : 'open',
+  // Who may point AI at a model on this computer or its network (Ollama on localhost, a LAN box):
+  // 'owner' (the first account, the person running Linkr), 'everyone', or 'off'.
+  aiLocalModels: (['owner', 'everyone', 'off'].includes(process.env.AI_LOCAL_MODELS ?? '')
+    ? process.env.AI_LOCAL_MODELS
+    : 'owner') as 'owner' | 'everyone' | 'off',
   version: appPackage.version as string,
   githubRepo: 'tiwariramesh/Linkr',
 };

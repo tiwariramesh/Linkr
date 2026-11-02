@@ -28,6 +28,10 @@ A self-hosted home for links, notes and session material: spaces, nested folders
 - **Shared spaces.** Make a shared space and invite other accounts by username or email, as editors or viewers. Invitations, people joining, and links or notes someone sends you arrive under the bell, live. Viewers see everything but can't change anything. Your Personal space stays yours alone, and each folder has a **My draft** tab only you can see.
 - **Public pages.** Share a folder with a read-only link anyone can open without an account, e.g. for students after a session. Your notes about links stay private; session notes appear only if you choose. Turning the link off stops it working.
 - **Browser extension.** Linkr for Chrome and Edge saves the page you're on (with a note, and any text you've selected) to any folder, with today's sessions offered first, and tells you if it's already saved. Right-click to save a link, a page or selected text; Alt+Shift+S saves straight to your last folder. Save a tab group or a whole window as a new dated session, and open any session as a coloured tab group; saving that group again adds only its new tabs.
+- **AI, if you want it.** Turn it on in **Settings → AI** with your own Claude, OpenAI or OpenRouter key, or a free local model in Ollama. Then:
+  - **Write notes with AI.** Under any note, choose **Ask AI** (or type "/ai", or select text): summarise the page, list key takeaways, draft a session plan, or jot down what you learned in a few words and have it written up properly. You see the draft first, then insert it, replace the note, or ask for changes.
+  - **Ask about anything you've saved.** Open a link, video or file and use the **Ask AI** tab beside it. Answers come from the saved page, your notes and highlights, and say when they go beyond them. The conversation is private to you and kept until you clear it; any answer can be added to your notes.
+  - **Find resources.** Next to the add box in any folder, **Find resources** suggests tutorials, articles, videos and docs on a topic (searching the web with Claude, OpenAI or OpenRouter). Linkr opens each suggestion to check it works, then shows them as cards: swipe right (or press →) to add, left (←) to skip.
 - **Trash.** Deleted items and folders can be restored for 30 days.
 - **Import.** Bookmarks from Chrome, Edge, Firefox, Safari or Raindrop.io (HTML export), or a Pocket export (.zip). Browser folders become Linkr folders and original dates are kept.
 
@@ -40,7 +44,7 @@ A self-hosted home for links, notes and session material: spaces, nested folders
 5. ~~Across terms: "run again" templates, where a link was used before, presenter mode, full-text search~~ (done)
 6. ~~Shared spaces with roles, notifications, and read-only pages to share a session with students; Notion-style notes, folder covers and descriptions; a documented design system~~ (done)
 7. ~~Chrome extension: save to the current session, tab groups ↔ sessions~~ (done)
-8. AI with your choice of Claude, OpenAI, OpenRouter or Ollama
+8. ~~AI with your choice of Claude, OpenAI, OpenRouter or Ollama: writing notes, asking about a resource, finding resources on a topic~~ (done)
 
 ## Run it
 
@@ -91,6 +95,21 @@ Each browser gets its own key, and your password never leaves Linkr. The key can
 
 Shortcuts: **Alt+Shift+L** opens Linkr, and **Alt+Shift+S** saves the page to your last folder. Change them at `chrome://extensions/shortcuts`. If your organisation's policy blocks Developer mode, the extension can't be installed this way.
 
+## AI
+
+AI is off until each person turns it on in **Settings → AI**, and everyone uses their own provider account:
+
+| Provider   | What you need                                                                         | Finds resources by   |
+| ---------- | ------------------------------------------------------------------------------------- | -------------------- |
+| Claude     | An API key from [console.anthropic.com](https://console.anthropic.com/settings/keys)  | Searching the web    |
+| OpenAI     | An API key from [platform.openai.com](https://platform.openai.com/api-keys)           | Searching the web    |
+| OpenRouter | A key from [openrouter.ai](https://openrouter.ai/keys); hundreds of models, some free | Searching the web    |
+| Ollama     | [Ollama](https://ollama.com) running with a model pulled, e.g. `ollama pull llama3.2` | What the model knows |
+
+Choose a model from the provider's list, then **Check it works**. Keys are stored encrypted with the server's secret and never sent back to the browser. Nothing reaches the provider until you use an AI action, and then only what that action needs: the page, note or folder you're working on, and your request. With Ollama, nothing leaves your computer.
+
+Ollama usually runs on the same computer as Linkr (`http://localhost:11434`). Only the server's owner (its first account) can point AI at an address on the server's own network; set `AI_LOCAL_MODELS=everyone` to allow every account, or `off` to allow none. Suggested links are always opened by the server, like saved links, to drop any that don't exist.
+
 ## Update
 
 ```sh
@@ -113,14 +132,15 @@ npm run dev
 
 This starts the API server on port 8080 (restarting on changes) and the web app on http://localhost:5173.
 
-| Folder            | What's in it                                                                                                                                |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `web/`            | The app: React 19, TypeScript, Vite 8, Tailwind CSS 4, shadcn/ui, Zustand, dnd-kit                                                          |
-| `server/`         | Hono API on Node 24, run straight from TypeScript. SQLite via Drizzle ORM, accounts via Better Auth                                         |
-| `server/drizzle/` | Database migrations, applied automatically on start. After editing `server/src/db/schema.ts`, run `npm run db:generate`                     |
-| `extension/`      | The Chrome/Edge extension (Manifest V3): React popup on the same design system, background worker for right-click, shortcuts and tab groups |
-| `server/test/`    | API tests against a real server and a throwaway database                                                                                    |
-| `design/`         | The design system (tokens, components, principles) and brand assets. See it live at `/styleguide` in the running app                        |
+| Folder               | What's in it                                                                                                                                |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `web/`               | The app: React 19, TypeScript, Vite 8, Tailwind CSS 4, shadcn/ui, Zustand, dnd-kit                                                          |
+| `server/`            | Hono API on Node 24, run straight from TypeScript. SQLite via Drizzle ORM, accounts via Better Auth                                         |
+| `server/drizzle/`    | Database migrations, applied automatically on start. After editing `server/src/db/schema.ts`, run `npm run db:generate`                     |
+| `server/src/lib/ai/` | AI: the provider client (Claude, OpenAI, OpenRouter, Ollama), prompts, what each feature reads, and checking suggested links                |
+| `extension/`         | The Chrome/Edge extension (Manifest V3): React popup on the same design system, background worker for right-click, shortcuts and tab groups |
+| `server/test/`       | API tests against a real server and a throwaway database                                                                                    |
+| `design/`            | The design system (tokens, components, principles) and brand assets. See it live at `/styleguide` in the running app                        |
 
 Before sending a change: `npm run typecheck`, `npm run lint` and `npm test`.
 

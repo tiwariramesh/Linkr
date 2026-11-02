@@ -350,6 +350,39 @@ export const apiTokens = sqliteTable(
   (t) => [index('api_tokens_user_idx').on(t.userId)]
 );
 
+// Each account's AI setup: whether AI features are on, which provider and model, and API keys
+// (encrypted with the server's secret; see lib/secrets.ts). Keys are never sent back to the browser.
+export const aiSettings = sqliteTable('ai_settings', {
+  userId: text('user_id')
+    .primaryKey()
+    .references(() => user.id, { onDelete: 'cascade' }),
+  enabled: integer('enabled', { mode: 'boolean' }).notNull().default(false),
+  provider: text('provider', { enum: ['anthropic', 'openai', 'openrouter', 'ollama'] }),
+  model: text('model'),
+  // { anthropic?: <encrypted key>, openai?: ..., openrouter?: ... }
+  keys: text('keys', { mode: 'json' }).$type<Partial<Record<string, string>>>().notNull().default({}),
+  ollamaUrl: text('ollama_url'),
+  updatedAt: text('updated_at').notNull(),
+});
+
+// Questions asked about an item and the answers, one private conversation per person per item.
+export const aiChats = sqliteTable(
+  'ai_chats',
+  {
+    itemId: text('item_id')
+      .notNull()
+      .references(() => items.id, { onDelete: 'cascade' }),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    messages: text('messages', { mode: 'json' })
+      .$type<{ role: 'user' | 'assistant'; content: string; at: string }[]>()
+      .notNull(),
+    updatedAt: text('updated_at').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.itemId, t.userId] })]
+);
+
 // Append-only change log. Devices sync by asking for everything after the last `seq` they saw;
 // later phases read it for activity history.
 export const changes = sqliteTable(

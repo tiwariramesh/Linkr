@@ -8,6 +8,7 @@ import {
   PanelRightClose,
   PanelRightOpen,
   Presentation,
+  Sparkles,
   X,
 } from 'lucide-react';
 import {
@@ -20,6 +21,7 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
+import { AskPanel } from '@/components/ai/AskPanel';
 import { DraftNotes, ItemNotes, SessionNotes } from '@/components/editor/Notes';
 import { ItemHighlights } from '@/components/highlights/HighlightList';
 import { Favicon, ItemMenu } from '@/components/items/ItemParts';
@@ -37,6 +39,7 @@ import { folderPath, itemsInFolder } from '@/lib/tree';
 import { sameLinkElsewhere } from '@/lib/urls';
 import type { Folder, Item } from '@/lib/types';
 import { cn } from '@/lib/utils';
+import { useAiOn } from '@/store/ai';
 import { updateItem, useCanEdit, useStore } from '@/store/store';
 import { focusHighlight, focusItemTitle, showItemNotes, useUi } from '@/store/ui';
 
@@ -109,8 +112,11 @@ function NotesPane({ item, folder }: { item: Item; folder: Folder | undefined })
   const highlightCount = useStore(
     (s) => Object.values(s.highlights).filter((highlight) => highlight.itemId === item.id).length
   );
+  const aiOn = useAiOn();
   const tabs = [
     { id: 'item', label: 'Notes' },
+    // Questions about the resource itself.
+    ...(aiOn ? [{ id: 'ask', label: 'Ask AI' }] : []),
     // Highlights are made in a page's reader copy.
     ...(item.kind === 'link'
       ? [{ id: 'highlights', label: `Highlights${highlightCount ? ` ${highlightCount}` : ''}` }]
@@ -127,7 +133,7 @@ function NotesPane({ item, folder }: { item: Item; folder: Folder | undefined })
   const current = tabs.some((t) => t.id === tab) ? tab : tabs[0].id;
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex shrink-0 gap-1 border-b px-2 pt-2" role="tablist">
+      <div className="flex shrink-0 gap-1 overflow-x-auto border-b px-2 pt-2 [scrollbar-width:none]" role="tablist">
         {tabs.map((t) => (
           <button
             key={t.id}
@@ -136,12 +142,13 @@ function NotesPane({ item, folder }: { item: Item; folder: Folder | undefined })
             aria-selected={current === t.id}
             onClick={() => setTab(t.id)}
             className={cn(
-              '-mb-px border-b-2 px-3 pb-2 text-sm font-medium',
+              '-mb-px shrink-0 border-b-2 px-3 pb-2 text-sm font-medium whitespace-nowrap',
               current === t.id
                 ? 'border-primary text-foreground'
                 : 'text-muted-foreground hover:text-foreground border-transparent'
             )}
           >
+            {t.id === 'ask' && <Sparkles className="text-primary mr-1 inline size-3.5 align-[-2px]" />}
             {t.label}
             {t.id === 'session' && folder && (
               <span className="text-muted-foreground hidden font-normal xl:inline"> · {folder.title}</span>
@@ -152,6 +159,8 @@ function NotesPane({ item, folder }: { item: Item; folder: Folder | undefined })
       <div className="min-h-0 flex-1">
         {current === 'item' ? (
           <ItemNotes item={item} />
+        ) : current === 'ask' ? (
+          <AskPanel item={item} />
         ) : current === 'highlights' ? (
           <ItemHighlights item={item} />
         ) : current === 'draft' ? (

@@ -2,6 +2,7 @@ import { ArchiveRestore, Eye, Inbox, LayoutGrid, List, Undo2, X } from 'lucide-r
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { useParams } from 'react-router';
 import { useShallow } from 'zustand/react/shallow';
+import { FindResourcesButton } from '@/components/ai/ResourceFinder';
 import { FolderHeader } from '@/components/folders/FolderHeader';
 import { FolderHighlights } from '@/components/highlights/HighlightList';
 import {
@@ -172,7 +173,14 @@ function FolderContents() {
             <SubfolderTiles parent={folder} folders={subfolders} counts={counts} canAdd={canEdit} />
           )}
 
-          {!readOnly && <QuickAdd folderId={folderId} />}
+          {!readOnly && (
+            <div className="flex items-start gap-2">
+              <div className="min-w-0 flex-1">
+                <QuickAdd folderId={folderId} />
+              </div>
+              <FindResourcesButton folderId={folderId} />
+            </div>
+          )}
 
           {/* The items' own toolbar: what's here, then find, sort, view and add. */}
           <div className="flex flex-wrap items-center gap-2">

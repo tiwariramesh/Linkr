@@ -27,7 +27,7 @@ export function requireSession(c: Context<AppEnv>) {
 const limitTokens = rateLimiter(20, 60_000);
 
 // The same page is often saved with or without its #fragment or trailing slash.
-function urlVariants(url: string) {
+export function urlVariants(url: string) {
   const variants = new Set([url]);
   const noHash = url.split('#')[0];
   variants.add(noHash);

@@ -2,6 +2,7 @@ import { Monitor, Moon, Puzzle, Sun, Upload } from 'lucide-react';
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 import { toast } from 'sonner';
+import { AiSettingsTab } from '@/components/ai/AiSettingsTab';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
@@ -328,7 +329,7 @@ export function SettingsDialog() {
         <DialogHeader>
           <DialogTitle>Settings</DialogTitle>
           <DialogDescription className="sr-only">
-            Account, import, browser extension, appearance and version information.
+            Account, import, browser extension, AI, appearance and version information.
           </DialogDescription>
         </DialogHeader>
         <Tabs value={tab} onValueChange={(value) => useUi.setState({ settingsTab: value as typeof tab })}>
@@ -336,6 +337,7 @@ export function SettingsDialog() {
             <TabsTrigger value="account">Account</TabsTrigger>
             <TabsTrigger value="import">Import</TabsTrigger>
             <TabsTrigger value="browser">Browser</TabsTrigger>
+            <TabsTrigger value="ai">AI</TabsTrigger>
             <TabsTrigger value="appearance">Appearance</TabsTrigger>
             <TabsTrigger value="about">About</TabsTrigger>
           </TabsList>
@@ -347,6 +349,9 @@ export function SettingsDialog() {
           </TabsContent>
           <TabsContent value="browser" className="mt-4">
             <BrowserTab />
+          </TabsContent>
+          <TabsContent value="ai" className="mt-4">
+            <AiSettingsTab />
           </TabsContent>
           <TabsContent value="appearance" className="mt-4">
             <AppearanceTab />

@@ -42,7 +42,7 @@ export function isPublicAddress(address: string): boolean {
 }
 
 // Runs on every connection, including each redirect hop, so a public URL can't redirect inward.
-const guardedLookup: typeof dns.lookup = ((hostname: string, options: any, callback: any) => {
+export const guardedLookup: typeof dns.lookup = ((hostname: string, options: any, callback: any) => {
   dns.lookup(hostname, { ...options, all: true }, (err, addresses) => {
     if (err) return callback(err);
     const list = addresses as unknown as dns.LookupAddress[];

@@ -2,6 +2,7 @@ import { generateKeyBetween, generateNKeysBetween } from 'fractional-indexing';
 import { toast } from 'sonner';
 import { create } from 'zustand';
 import { api, ApiError, setUnauthorizedHandler } from '@/lib/api';
+import { loadAi, setAiSettings } from '@/store/ai';
 import { extractUrls, hostOf } from '@/lib/format';
 import { newId } from '@/lib/ids';
 import { openItem } from '@/lib/items';
@@ -89,6 +90,7 @@ setUnauthorizedHandler(() => {
 
 function signedOut() {
   stopSync();
+  setAiSettings(null);
   set({ authStatus: 'signedOut', user: null, spaces: [], ...empty });
 }
 
@@ -105,6 +107,7 @@ export async function loadSession() {
     const me = await api.get<{ user: User; spaces: Space[] }>('/me');
     set({ authStatus: 'signedIn', user: me.user, spaces: me.spaces });
     startSync();
+    void loadAi();
   } catch {
     signedOut();
   }

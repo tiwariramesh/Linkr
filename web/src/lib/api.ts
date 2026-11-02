@@ -68,6 +68,44 @@ function upload<T>(path: string, file: File, onProgress: (fraction: number) => v
   });
 }
 
+// Mid-stream failures arrive after this marker (see server/src/routes/ai.ts).
+const STREAM_ERROR = '\u001e';
+
+// A text reply that arrives a little at a time (AI answers). `onText` gets everything so far.
+async function stream(
+  path: string,
+  body: unknown,
+  onText: (text: string) => void,
+  signal?: AbortSignal
+): Promise<string> {
+  let response: Response;
+  try {
+    response = await fetch(`/api${path}`, {
+      method: 'POST',
+      headers: { accept: 'text/plain, application/json', 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+      signal,
+    });
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    throw new ApiError(0, OFFLINE);
+  }
+  if (!response.ok || !response.body) return parse<string>(path, response.status, await response.text());
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let text = '';
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    text += decoder.decode(value, { stream: true });
+    const cut = text.indexOf(STREAM_ERROR);
+    onText(cut >= 0 ? text.slice(0, cut) : text);
+  }
+  const cut = text.indexOf(STREAM_ERROR);
+  if (cut >= 0) throw new ApiError(502, text.slice(cut + 1) || 'The AI stopped unexpectedly');
+  return text;
+}
+
 export const api = {
   get: <T>(path: string) => request<T>('GET', path),
   post: <T>(path: string, body?: unknown) => request<T>('POST', path, body ?? {}),
@@ -75,4 +113,5 @@ export const api = {
   patch: <T>(path: string, body: unknown) => request<T>('PATCH', path, body),
   delete: <T>(path: string, body?: unknown) => request<T>('DELETE', path, body),
   upload,
+  stream,
 };
