@@ -1,26 +1,42 @@
 import '@blocknote/shadcn/style.css';
+import { BlockNoteEditor, filterSuggestionItems, insertOrUpdateBlockForSlashMenu } from '@blocknote/core';
+import { SuggestionMenu } from '@blocknote/core/extensions';
 import {
-  BlockNoteEditor,
-  BlockNoteSchema,
-  defaultBlockSpecs,
-  filterSuggestionItems,
-  insertOrUpdateBlockForSlashMenu,
-} from '@blocknote/core';
-import {
-  createReactBlockSpec,
   FormattingToolbar,
   FormattingToolbarController,
   getDefaultReactSlashMenuItems,
   getFormattingToolbarItems,
+  SideMenu,
+  SideMenuController,
   SuggestionMenuController,
   useComponentsContext,
   useCreateBlockNote,
 } from '@blocknote/react';
 import { BlockNoteView } from '@blocknote/shadcn';
-import { MonitorPlay, Sparkles } from 'lucide-react';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { AtSign, Blocks, LayoutTemplate, MonitorPlay, Sparkles, X } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { AiWriter, type AiTarget, type WriterActions } from '@/components/ai/AiWriter';
+import {
+  blocksToText,
+  inlineText,
+  parseBody,
+  schema,
+  type Block,
+  type Editor,
+  type PartialBlock,
+  type Stored,
+} from '@/components/editor/schema';
+import {
+  EmbedPicker,
+  mentionItems,
+  NoteBlockMenu,
+  NoteContext,
+  tagItems,
+  TemplatePicker,
+  type NoteContextValue,
+} from '@/components/editor/menus';
 import { usePane } from '@/components/workspace/pane';
+import { templateBlocks, type Template } from '@/lib/templates';
 import { videoEmbedUrl } from '@/lib/embed';
 import { fileUrl } from '@/lib/items';
 import { useTheme } from '@/lib/theme';
@@ -37,69 +53,6 @@ import { uploadFiles, whenUploaded } from '@/store/uploads';
 export type EditorSave = { body: string; text: string };
 
 const SAVE_DELAY_MS = 700;
-
-// A YouTube or Vimeo video playing inside the note. Pasting a video link makes one; so does "/video".
-const VideoEmbed = createReactBlockSpec(
-  { type: 'embed', propSchema: { url: { default: '' } }, content: 'none' },
-  {
-    render: ({ block, editor }) => {
-      const src = videoEmbedUrl(block.props.url);
-      if (src) {
-        return (
-          <div className="my-1 aspect-video w-full overflow-hidden rounded-lg bg-black" contentEditable={false}>
-            <iframe
-              src={src}
-              title="Video"
-              className="size-full border-0"
-              allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
-              allowFullScreen
-              // YouTube refuses to play without knowing which site embeds it; Linkr's default policy sends nothing.
-              referrerPolicy="strict-origin-when-cross-origin"
-            />
-          </div>
-        );
-      }
-      const submit = (event: FormEvent<HTMLFormElement>) => {
-        event.preventDefault();
-        const url = new FormData(event.currentTarget).get('url')?.toString().trim() ?? '';
-        if (url) editor.updateBlock(block, { props: { url } });
-      };
-      return (
-        <form onSubmit={submit} contentEditable={false} className="bg-muted flex w-full gap-2 rounded-lg p-2">
-          <input
-            name="url"
-            autoFocus
-            defaultValue={block.props.url}
-            placeholder="Paste a YouTube or Vimeo link and press Enter"
-            className="bg-background min-w-0 flex-1 rounded-md border px-2 py-1 text-sm outline-none"
-          />
-        </form>
-      );
-    },
-    // Videos embedded in notes written with the earlier editor.
-    parse: (element) => {
-      if (!element.matches('div[data-youtube-video]')) return undefined;
-      const src = element.querySelector('iframe')?.getAttribute('src');
-      return src ? { url: src } : undefined;
-    },
-    toExternalHTML: ({ block }) => <a href={block.props.url}>{block.props.url}</a>,
-  }
-);
-
-const schema = BlockNoteSchema.create({ blockSpecs: { ...defaultBlockSpecs, embed: VideoEmbed() } });
-type Editor = typeof schema.BlockNoteEditor;
-type Block = typeof schema.Block;
-type PartialBlock = typeof schema.PartialBlock;
-
-type Stored = { type: 'blocks'; blocks: PartialBlock[] } | { type: 'doc' };
-
-function parseBody(body: string | null): Stored | null {
-  try {
-    return body ? (JSON.parse(body) as Stored) : null;
-  } catch {
-    return null;
-  }
-}
 
 // What a new editor starts with. Plain-text notes become one paragraph per line; earlier-editor
 // documents start empty and are converted just after (see useLegacyConversion).
@@ -124,32 +77,6 @@ function useLegacyConversion(editor: Editor, stored: Stored | null, applying: { 
       cancelled = true;
     };
   }, [editor, stored, applying]);
-}
-
-// Plain text for cards, previews and search: one line per block.
-type Inline = { type: string; text?: string; content?: Inline[] };
-const inlineText = (content: unknown): string => {
-  if (typeof content === 'string') return content;
-  if (Array.isArray(content)) {
-    return (content as Inline[]).map((part) => part.text ?? inlineText(part.content)).join('');
-  }
-  if (content && typeof content === 'object' && 'rows' in content) {
-    const rows = (content as { rows: { cells: unknown[] }[] }).rows;
-    return rows
-      .map((row) => row.cells.map((cell) => inlineText((cell as { content?: unknown }).content ?? cell)).join(' | '))
-      .join('\n');
-  }
-  return '';
-};
-function blocksToText(blocks: Block[]): string {
-  const lines: string[] = [];
-  const walk = (block: Block) => {
-    const text = block.type === 'embed' ? block.props.url : inlineText(block.content);
-    if (text.trim()) lines.push(text);
-    (block.children ?? []).forEach(walk);
-  };
-  blocks.forEach(walk);
-  return lines.join('\n').trim();
 }
 
 // Adds Markdown (an AI answer) to the end of a saved note without opening it in an editor.
@@ -214,8 +141,11 @@ function useNoteEditor(
 
 // The standard "/" menu plus a YouTube/Vimeo block, placed with the other media so its group stays together,
 // and "Ask AI" first when AI is on.
-function slashItems(editor: Editor, askAi: (() => void) | null) {
+type SlashExtras = { askAi: (() => void) | null; link: () => void; embed: () => void; template: () => void };
+
+function slashItems(editor: Editor, extras: SlashExtras) {
   const items = getDefaultReactSlashMenuItems(editor);
+  const askAi = extras.askAi;
   if (askAi) {
     items.unshift({
       title: 'Ask AI',
@@ -235,7 +165,36 @@ function slashItems(editor: Editor, askAi: (() => void) | null) {
     onItemClick: () => insertOrUpdateBlockForSlashMenu(editor, { type: 'embed' }),
   };
   const lastMedia = items.findLastIndex((item) => item.group === 'Media');
-  return lastMedia < 0 ? [...items, video] : [...items.slice(0, lastMedia + 1), video, ...items.slice(lastMedia + 1)];
+  const all =
+    lastMedia < 0 ? [...items, video] : [...items.slice(0, lastMedia + 1), video, ...items.slice(lastMedia + 1)];
+  const connect = [
+    {
+      title: 'Link to a note',
+      subtext: 'A note, folder or block (or type @ or [[)',
+      aliases: ['link', 'ref', 'reference', 'mention', '[['],
+      group: 'Connect',
+      icon: <AtSign size={18} />,
+      onItemClick: extras.link,
+    },
+    {
+      title: 'Embed a block',
+      subtext: 'Show a block from another note, kept up to date',
+      aliases: ['embed', 'transclude', 'quote block'],
+      group: 'Connect',
+      icon: <Blocks size={18} />,
+      onItemClick: extras.embed,
+    },
+    {
+      title: 'Template',
+      subtext: 'Session plan, lecture notes, your own…',
+      aliases: ['template', 'snippet'],
+      group: 'Connect',
+      icon: <LayoutTemplate size={18} />,
+      onItemClick: extras.template,
+    },
+  ];
+  // After the AI item (when there is one), before the basic blocks.
+  return askAi ? [all[0], ...connect, ...all.slice(1)] : [...connect, ...all];
 }
 
 // "Ask AI" at the start of the toolbar that appears over selected text.
@@ -251,6 +210,41 @@ function AskAiButton({ onClick }: { onClick: () => void }) {
       Ask AI
     </Components.FormattingToolbar.Button>
   );
+}
+
+// Zooming into a block hides everything else (by CSS, so editing carries on in the real note).
+function zoomStyle(editor: Editor, blockId: string, scope: string): string | null {
+  const path: Block[] = [];
+  const find = (list: Block[]): boolean => {
+    for (const block of list) {
+      path.push(block);
+      if (block.id === blockId) return true;
+      if (find(block.children as Block[])) return true;
+      path.pop();
+    }
+    return false;
+  };
+  if (!find(editor.document as Block[])) return null;
+  const target = path[path.length - 1];
+  const parentList = (path.length > 1 ? path[path.length - 2].children : editor.document) as Block[];
+  const shown = [target.id];
+  if (target.type === 'heading') {
+    const level = (target.props as { level?: number }).level ?? 1;
+    for (const next of parentList.slice(parentList.findIndex((b) => b.id === target.id) + 1)) {
+      if (next.type === 'heading' && ((next.props as { level?: number }).level ?? 1) <= level) break;
+      shown.push(next.id);
+    }
+  }
+  const ancestors = path.slice(0, -1).map((block) => block.id);
+  const sel = (id: string) => `${scope} .bn-block-outer[data-id="${id}"]`;
+  return [
+    `${scope} .bn-block-group > .bn-block-outer { display: none; }`,
+    [...ancestors, ...shown].map((id) => `${sel(id)}`).join(', ') + ' { display: block; }',
+    shown.map((id) => `${sel(id)} .bn-block-outer`).join(', ') + ' { display: block; }',
+    ancestors.length
+      ? ancestors.map((id) => `${sel(id)} > .bn-block > .bn-block-content`).join(', ') + ' { display: none; }'
+      : '',
+  ].join('\n');
 }
 
 type WriterState = { selection: string | null; range: { from: number; to: number } | null; blockId: string | null };
@@ -292,6 +286,9 @@ export function BlockEditor({
   docKey?: string;
 }) {
   const pane = usePane();
+  const [zoomId, setZoomId] = useState<string | null>(null);
+  const [picker, setPicker] = useState<'embed' | 'template' | null>(null);
+  const scope = useMemo(() => `bn-scope-${Math.random().toString(36).slice(2, 9)}`, []);
   const theme = useTheme((state) => state.resolved);
   const { editor, stored } = useNoteEditor(body, fallbackText, placeholder, folderId);
   const savedBody = useRef(body);
@@ -321,6 +318,33 @@ export function BlockEditor({
   });
 
   const isPage = variant === 'page';
+
+  const openMentions = () => window.setTimeout(() => editor.getExtension(SuggestionMenu)?.openSuggestionMenu('@'), 0);
+  // Blocks go below the cursor's block, or replace it when it's empty.
+  const insertBelow = (blocks: PartialBlock[]) => {
+    const at = editor.getTextCursorPosition().block as Block;
+    if (blockIsEmpty(at)) editor.replaceBlocks([at], blocks as never);
+    else editor.insertBlocks(blocks as never, at, 'after');
+  };
+  const noteContext: NoteContextValue = {
+    docKey,
+    folderId: folderId ?? null,
+    editable,
+    zoom: (blockId) => setZoomId(blockId),
+  };
+  const zoomCss = zoomId ? zoomStyle(editor, zoomId, `.${scope}`) : null;
+  const zoomLabel = zoomId ? (editor.getBlock(zoomId) ? inlineText(editor.getBlock(zoomId)!.content) : '') : '';
+  // "[[" opens the same menu as "@".
+  const onKeyDownCapture = (event: React.KeyboardEvent) => {
+    if (event.key === 'Escape' && zoomId && !document.querySelector('.bn-suggestion-menu')) setZoomId(null);
+    if (event.key !== '[' || !editable) return;
+    const { $from, empty } = editor._tiptapEditor.state.selection;
+    if (!empty || $from.parentOffset < 1) return;
+    if ($from.parent.textBetween($from.parentOffset - 1, $from.parentOffset) !== '[') return;
+    event.preventDefault();
+    editor._tiptapEditor.commands.deleteRange({ from: $from.pos - 1, to: $from.pos });
+    openMentions();
+  };
   useEffect(() => {
     if (!isPage || !docKey) return;
     return registerEditor(docKey, { editor, openWriter: (withSelection) => openWriterRef.current(withSelection) });
@@ -380,9 +404,10 @@ export function BlockEditor({
       editor={editor}
       theme={theme}
       slashMenu={false}
+      sideMenu={false}
       formattingToolbar={!aiOn}
       editable={editable}
-      className={isPage ? 'bn-page' : undefined}
+      className={cn(isPage && 'bn-page', scope)}
       onChange={() => {
         if (docKey && isPage) bumpEditor(docKey);
         if (applying.current) return;
@@ -397,9 +422,20 @@ export function BlockEditor({
       <SuggestionMenuController
         triggerCharacter="/"
         getItems={async (query) =>
-          filterSuggestionItems(slashItems(editor, aiOn ? () => openWriterRef.current(false) : null), query)
+          filterSuggestionItems(
+            slashItems(editor, {
+              askAi: aiOn ? () => openWriterRef.current(false) : null,
+              link: openMentions,
+              embed: () => setPicker('embed'),
+              template: () => setPicker('template'),
+            }),
+            query
+          )
         }
       />
+      <SuggestionMenuController triggerCharacter="@" getItems={(query) => mentionItems(editor, query, noteContext)} />
+      <SuggestionMenuController triggerCharacter="#" getItems={async (query) => tagItems(editor, query, editable)} />
+      <SideMenuController sideMenu={(props) => <SideMenu {...props} dragHandleMenu={NoteBlockMenu} />} />
       {aiOn && (
         <FormattingToolbarController
           formattingToolbar={() => (
@@ -422,10 +458,43 @@ export function BlockEditor({
     />
   );
 
+  const extras = (
+    <>
+      {zoomCss && <style>{zoomCss}</style>}
+      <EmbedPicker
+        open={picker === 'embed'}
+        onClose={() => setPicker(null)}
+        onPick={(target) => insertBelow([{ type: 'blockEmbed', props: { target } }] as PartialBlock[])}
+      />
+      <TemplatePicker
+        open={picker === 'template'}
+        onClose={() => setPicker(null)}
+        onPick={(template: Template) => insertBelow(templateBlocks(template, {}))}
+      />
+    </>
+  );
+  const zoomBar = zoomId && (
+    <div className="bg-muted/60 mx-3 mb-2 flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs sm:mx-[54px]">
+      <span className="text-muted-foreground shrink-0">Zoomed in:</span>
+      <span className="min-w-0 flex-1 truncate font-medium">{zoomLabel || 'Block'}</span>
+      <button
+        type="button"
+        onClick={() => setZoomId(null)}
+        className="hover:text-foreground text-muted-foreground flex shrink-0 items-center gap-1"
+      >
+        <X className="size-3.5" /> Whole note (Esc)
+      </button>
+    </div>
+  );
+
   if (isPage) {
     return (
-      <div className={cn('relative', className)} onBlur={() => flushRef.current()}>
-        {view}
+      <div className={cn('relative', className)} onBlur={() => flushRef.current()} onKeyDownCapture={onKeyDownCapture}>
+        <NoteContext.Provider value={noteContext}>
+          {zoomBar}
+          {view}
+          {extras}
+        </NoteContext.Provider>
         {aiWriter && <div className="sticky bottom-4 z-20 mt-6 px-3 sm:px-[54px]">{aiWriter}</div>}
       </div>
     );
@@ -433,8 +502,16 @@ export function BlockEditor({
 
   return (
     <div className={cn('flex min-h-0 flex-col', className)}>
-      <div className="min-h-0 flex-1 overflow-y-auto py-3" onBlur={() => flushRef.current()}>
-        {view}
+      <div
+        className="min-h-0 flex-1 overflow-y-auto py-3"
+        onBlur={() => flushRef.current()}
+        onKeyDownCapture={onKeyDownCapture}
+      >
+        <NoteContext.Provider value={noteContext}>
+          {zoomBar}
+          {view}
+          {extras}
+        </NoteContext.Provider>
       </div>
       {aiWriter}
       <div className="text-muted-foreground flex items-center gap-2 border-t px-4 py-1 text-[11px]" aria-live="polite">

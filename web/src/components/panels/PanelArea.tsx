@@ -1,5 +1,8 @@
 import {
+  Bookmark,
+  Hash,
   Highlighter,
+  Link2,
   Info,
   ListTree,
   Lock,
@@ -11,8 +14,8 @@ import {
   X,
   type LucideIcon,
 } from 'lucide-react';
-import { lazy, Suspense, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
-import { DraftNotes, ItemNotes, SessionNotes } from '@/components/editor/Notes';
+import { lazy, Suspense, useEffect, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
+import { BacklinksPanel, BookmarksPanel, TagsPanel } from '@/components/panels/ConnectionsPanels';
 import { FolderHighlights, ItemHighlights } from '@/components/highlights/HighlightList';
 import { FolderDetails, ItemDetails } from '@/components/panels/DetailsPanel';
 import { OutlinePanel } from '@/components/panels/OutlinePanel';
@@ -31,6 +34,10 @@ import { useUi } from '@/store/ui';
 // (Outline, Source, Highlights, Ask AI and the rest). Phones get the same panels in a bottom sheet.
 
 const AskPanel = lazy(() => import('@/components/ai/AskPanel').then((m) => ({ default: m.AskPanel })));
+// The note editors are large; they load when a panel that needs one is opened.
+const ItemNotes = lazy(() => import('@/components/editor/Notes').then((m) => ({ default: m.ItemNotes })));
+const SessionNotes = lazy(() => import('@/components/editor/Notes').then((m) => ({ default: m.SessionNotes })));
+const DraftNotes = lazy(() => import('@/components/editor/Notes').then((m) => ({ default: m.DraftNotes })));
 
 type Context = {
   kind: PanelKind;
@@ -39,6 +46,8 @@ type Context = {
   folder?: Folder;
   // The page's editor document, for the outline.
   docKey?: string;
+  // The note links point at: the item, or the folder's session notes.
+  linkKey?: string;
   aiOn: boolean;
   canEdit: boolean;
 };
@@ -59,7 +68,11 @@ const PANELS: PanelDef[] = [
     label: 'Notes',
     icon: NotebookPen,
     show: (c) => c.kind === 'item-read' && !!c.item,
-    render: (c) => <ItemNotes item={c.item!} />,
+    render: (c) => (
+      <Suspense>
+        <ItemNotes item={c.item!} />
+      </Suspense>
+    ),
     fills: true,
   },
   {
@@ -76,6 +89,13 @@ const PANELS: PanelDef[] = [
     icon: ListTree,
     show: (c) => !!c.docKey && (c.kind === 'item-write' || c.kind === 'note' || c.kind === 'session'),
     render: (c) => <OutlinePanel docKey={c.docKey!} />,
+  },
+  {
+    id: 'backlinks',
+    label: 'Backlinks',
+    icon: Link2,
+    show: (c) => !!c.linkKey,
+    render: (c) => <BacklinksPanel key={c.linkKey} docKey={c.linkKey!} />,
   },
   {
     id: 'highlights',
@@ -101,7 +121,11 @@ const PANELS: PanelDef[] = [
     label: 'Session notes',
     icon: NotebookText,
     show: (c) => !!c.item && !!c.folder,
-    render: (c) => <SessionNotes folder={c.folder!} />,
+    render: (c) => (
+      <Suspense>
+        <SessionNotes folder={c.folder!} />
+      </Suspense>
+    ),
     fills: true,
   },
   {
@@ -109,8 +133,26 @@ const PANELS: PanelDef[] = [
     label: 'My draft',
     icon: Lock,
     show: (c) => !!c.folder && c.canEdit,
-    render: (c) => <DraftNotes folder={c.folder!} />,
+    render: (c) => (
+      <Suspense>
+        <DraftNotes folder={c.folder!} />
+      </Suspense>
+    ),
     fills: true,
+  },
+  {
+    id: 'bookmarks',
+    label: 'Bookmarks',
+    icon: Bookmark,
+    show: () => true,
+    render: () => <BookmarksPanel />,
+  },
+  {
+    id: 'tags',
+    label: 'Tags',
+    icon: Hash,
+    show: () => true,
+    render: () => <TagsPanel />,
   },
   {
     id: 'details',
@@ -166,7 +208,13 @@ export function PanelArea(props: { kind: PanelKind; item?: Item; folder?: Folder
   const placement = usePanels((state) => state.byKind[props.kind]);
   const width = usePanels((state) => state.width);
   const [sheetOpen, setSheetOpen] = useState(false);
-  const context: Context = { ...props, aiOn, canEdit };
+  const tagFocus = useUi((state) => state.tagFocus);
+  const linkKey = props.item ? `item:${props.item.id}` : props.folder ? `folder:${props.folder.id}` : undefined;
+  const context: Context = { ...props, linkKey, aiOn, canEdit };
+  // A #tag clicked in a note opens the Tags panel.
+  useEffect(() => {
+    if (tagFocus) showPanel(props.kind, 'tags');
+  }, [tagFocus, props.kind]);
   const available = PANELS.filter((panel) => panel.show(context));
   if (!available.length || focusMode) return null;
   const active = available.find((panel) => panel.id === placement.active) ?? available[0];

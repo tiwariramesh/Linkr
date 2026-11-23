@@ -81,6 +81,7 @@ function SessionNotesView() {
               </h1>
             }
             editable={canEdit}
+            exportTitle={`${folder.title}: session notes`}
             details={[
               folder.sessionDate && formatSessionDate(folder.sessionDate),
               folder.term,

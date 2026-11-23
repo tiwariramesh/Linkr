@@ -1,6 +1,7 @@
 import { db, nowIso } from './db/client.ts';
 import { changes } from './db/schema.ts';
 import { memberIds } from './lib/access.ts';
+import { reindexNote } from './lib/note-index.ts';
 
 // Every write records which rows it touched in the `changes` log, then pings the space's members.
 // Their devices fetch everything after the last sequence number they saw.
@@ -50,6 +51,16 @@ export function mutate<T>(spaceId: string, actorId: string | null, work: (tx: Tx
   const result = db.transaction((tx) => {
     const touched: Change[] = [];
     const value = work(tx, (change) => touched.push(change));
+    // Notes that may have changed: keep links and backlinks in step, in the same transaction.
+    const notes = new Set(
+      touched
+        .filter((change) => change.entity === 'item' || change.entity === 'folder')
+        .map((c) => `${c.entity}:${c.id}`)
+    );
+    for (const key of notes) {
+      const [kind, id] = key.split(':') as ['item' | 'folder', string];
+      reindexNote(tx, kind, id);
+    }
     const at = nowIso();
     for (const change of touched) {
       const row = tx

@@ -16,6 +16,8 @@ type Ui = {
   focusMode: boolean;
   // Phones: the list of open pages.
   mobileTabsOpen: boolean;
+  // A #tag clicked in a note: the Tags panel shows what uses it.
+  tagFocus: string | null;
   // The folder being copied with "Run again" (its dialog is open).
   runAgainFolderId: string | null;
   // Other dialogs: the open space's members and settings, a folder's public link, sending an item.
@@ -39,6 +41,7 @@ export const useUi = create<Ui>(() => ({
   paletteOpen: false,
   focusMode: false,
   mobileTabsOpen: false,
+  tagFocus: null,
   runAgainFolderId: null,
   spaceSettingsOpen: false,
   shareFolderId: null,

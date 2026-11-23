@@ -54,6 +54,23 @@ html .bn-root .bn-default-styles {
   min-height: 45svh;
   padding-bottom: 20svh;
 }
+/* A block opened from a link, a backlink or a bookmark flashes once (see useGoToBlock). */
+@keyframes block-flash {
+  0%,
+  35% {
+    background: color-mix(in oklab, var(--primary) 18%, transparent);
+  }
+  100% {
+    background: transparent;
+  }
+}
+/* A block shown from another note: compact, so it reads as a quotation of the source. */
+.bn-embed .prose :first-child {
+  margin-top: 0;
+}
+.bn-embed .prose :last-child {
+  margin-bottom: 0;
+}
 /* The editor's menus and toolbar float like the app's own menus. */
 .bn-container .bn-suggestion-menu,
 .bn-container .bn-toolbar,

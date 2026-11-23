@@ -1,5 +1,6 @@
 import {
   Archive,
+  CalendarCheck,
   Columns2,
   FolderPlus,
   Import,
@@ -222,6 +223,13 @@ export function CommandPalette() {
       keywords: 'deleted bin',
       icon: <Trash2 />,
       run: () => navigateTo(`${base}/trash`),
+    },
+    {
+      id: 'today',
+      label: 'Today’s note',
+      keywords: 'daily journal date',
+      icon: <CalendarCheck />,
+      run: () => void import('@/lib/templates').then((m) => m.openTodaysNote()),
     },
     {
       id: 'reopen-tab',

@@ -192,6 +192,7 @@ function WritePage({ item }: { item: Item }) {
       icon={item.kind === 'note' ? <StickyNote /> : <Favicon item={item} />}
       title={<TitleField key={item.title} item={item} />}
       editable={canEdit}
+      exportTitle={item.title}
       details={[
         item.kind !== 'note' && source && (
           <a href={source} target="_blank" rel="noopener noreferrer" className="hover:text-foreground hover:underline">
@@ -234,6 +235,12 @@ function ItemView() {
     const id = searchParams.get('h');
     if (id) focusHighlight(id);
   }, [searchParams]);
+
+  // A link to a block in this item's notes opens them.
+  const blockParam = searchParams.get('b');
+  useEffect(() => {
+    if (blockParam) setModeState('write');
+  }, [blockParam]);
 
   // Highlights live in the reader view, so picking one reads the page.
   if (focusId && item?.kind === 'link' && (mode !== 'read' || linkMode !== 'reader')) {

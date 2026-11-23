@@ -1,4 +1,6 @@
 import {
+  Columns2,
+  LayoutTemplate,
   Copy,
   Download,
   ExternalLink,
@@ -159,7 +161,10 @@ export function ItemMenu({ item, className }: { item: Item; className?: string }
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-48" onClick={(event) => event.stopPropagation()}>
         <DropdownMenuItem onSelect={() => openItem(item)}>
-          <PanelsLeftRight /> Open with notes
+          <PanelsLeftRight /> Open
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => openItem(item, { side: true })}>
+          <Columns2 /> Open beside
         </DropdownMenuItem>
         {(item.url || item.file?.id) && (
           <DropdownMenuItem onSelect={() => openInNewTab(item)}>
@@ -184,6 +189,17 @@ export function ItemMenu({ item, className }: { item: Item; className?: string }
               <FolderInput /> Move to…
             </DropdownMenuItem>
           </>
+        )}
+        {canEdit && item.kind === 'note' && (
+          <DropdownMenuItem
+            onSelect={() =>
+              void import('@/lib/templates')
+                .then((m) => m.saveAsTemplate(item))
+                .then((copy) => copy && toast.success('Saved in your Templates folder'))
+            }
+          >
+            <LayoutTemplate /> Save as template
+          </DropdownMenuItem>
         )}
         {!item.file && (
           <DropdownMenuItem onSelect={() => askSendItem(item.id)}>

@@ -19,7 +19,10 @@ A self-hosted home for links, notes and session material: spaces, nested folders
 - **Two panes.** Open any page beside another (Alt-click, the split button, or drag a tab to the right) to write notes on one thing while reading another. Each pane has its own tabs.
 - **Read and Write.** A link or file opens in **Read** mode: the page itself (live when the site allows it, or a clean reader copy), the video playing or the PDF open, with your notes and highlights beside it. **Write** mode turns it around: your notes become the page, and the source sits small beside them, so a video keeps playing while you write. Step through a folder with ← and →.
 - **Notion-style notes.** Notes are written on a proper page, in a reading-width column (or full width) with where they live, an icon, the title and how much you've written. They use a block editor (BlockNote): type "/" for headings, lists, checklists, toggles, tables, quotes, code, images, files and videos; drag blocks by their handle; select text to format it. Every folder has session notes in a tab of their own. Paste a YouTube or Vimeo link to embed the player, or paste or drop an image to add it. Notes save as you type and update live on your other devices.
-- **Panels.** A rail of icons on the right opens tools beside any page: **Outline** (the note's headings), **Source**, **Notes**, **Highlights**, **Ask AI**, **Session notes**, **My draft** and **Details**. Resize the column or close it; **focus mode** (Ctrl+.) hides the sidebar and panels altogether.
+- **Connected notes.** Type `@` or `[[` in a note to link to another note, item, folder or a single block of a note; links show the current title and open in a tab (Ctrl-click for a new one). Type `#` to tag a passage with one of the space's tags. "/" → **Embed a block** shows a block (a heading brings its whole section) from another note, kept up to date. The **Backlinks** panel lists every note that links to the one you're on, plus notes that mention its title without a link.
+- **Working with blocks.** The handle beside any block (⋮⋮) can **zoom in** on it (a heading shows just its section), **bookmark** it (listed in the Bookmarks panel), copy a link to it, make a heading **foldable**, or **move a heading and its section into a new note**, leaving a link behind. **Find and replace**, **Download as Markdown** and **Copy as Markdown** are in each note's ⋯ menu.
+- **Templates and daily notes.** Start a note from a template (New note ▾, or "/template" in a note): session plan, lecture notes, reading notes, meeting notes, daily note, or your own, which are simply notes kept in a folder called **Templates** (any note's menu has **Save as template**). `{{date}}`, `{{time}}`, `{{title}}` and `{{folder}}` are filled in. **Today** in the sidebar opens today's note in a **Daily notes** folder, made from your "Daily note" template if you have one.
+- **Panels.** A rail of icons on the right opens tools beside any page: **Outline** (the note's headings), **Source**, **Notes**, **Backlinks**, **Highlights**, **Ask AI**, **Session notes**, **My draft**, **Bookmarks**, **Tags** and **Details**. Resize the column or close it; **focus mode** (Ctrl+.) hides the sidebar and panels altogether.
 - **Folder pages.** Give any folder or subfolder a cover (a gradient or your own photo) and a description. Start a note in it with **New note**; search, sort and view sit together above its items (press "/" to search).
 - **Highlights and comments.** In a page's reader view, select text to highlight it in one of five colours, with a comment if you like. Highlights are listed beside the page, and every highlight in a folder gathers in its notes panel as a recap of the session, ready to copy as Markdown. They're stored with their surrounding words, so they find their place again even if the page's layout changes.
 - **Across terms.** "Run again" copies a session (or a whole course) for a new date or term, with its links, files, notes and highlights; each copy links back to its original, so you can trace a session's history. Open any link to see where else it's been used, and saving a link that's already in the space tells you where.
@@ -50,7 +53,7 @@ A self-hosted home for links, notes and session material: spaces, nested folders
 8. ~~AI with your choice of Claude, OpenAI, OpenRouter or Ollama: writing notes, asking about a resource, finding resources on a topic~~ (done)
 9. A workspace for notes, inspired by [SiYuan](https://github.com/siyuan-note/siyuan)'s features (no code from it):
    1. ~~Tabs, two panes, Read and Write modes, panels, a note page~~ (done)
-   2. Connected notes: `[[links]]` to notes, items and blocks, backlinks, embeds, templates, daily notes, Markdown export
+   2. ~~Connected notes: `[[links]]` to notes, items and blocks, backlinks, embeds, bookmarks, tags, zoom, templates, daily notes, find and replace, Markdown export~~ (done)
    3. Richer notes: callouts, maths, diagrams, columns, PDF highlights, note history, import and export, graph view
 
 ## Run it
@@ -106,6 +109,8 @@ Browsers keep Ctrl+W and Ctrl+Tab for their own tabs, so Linkr's tab shortcuts u
 | ← and →              | Previous and next item in the folder              |
 | Ctrl+.               | Focus mode (Esc leaves it)                        |
 | /                    | Search the folder; in a note, the block menu      |
+| @ or [[ (in a note)  | Link to a note, item, folder or block             |
+| # (in a note)        | Add a tag                                         |
 
 Ctrl-click or middle-click opens a link in a new tab; Alt-click opens it beside.
 

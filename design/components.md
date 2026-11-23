@@ -123,6 +123,16 @@ the AI writer floats over the bottom of the page as a card.
 For a setting that takes effect at once (turning AI on). Pair it with a visible label in the same
 `<label>`. Use a checkbox instead inside forms that are saved with a button.
 
+## Links, tags and embeds in notes (`components/editor/schema.tsx`)
+
+- **Links** read as text in the primary colour, underlined, with a small icon for what they point at
+  (a page, a folder, or ↳ for a single block). They always show the target's current title; a link to
+  something deleted is struck through in muted text.
+- **Tags** are a soft primary pill, `#name`. Clicking one opens the Tags panel on it.
+- **Embedded blocks** sit in a muted card with a primary rule on the left and a small "↳ From note" line
+  above, so they read as a quotation of the source rather than text of this note.
+- Pages opened at a block (`?b=`) flash that block once in a primary tint.
+
 ## AI (`components/ai/`)
 
 AI appears only when the account has turned it on and set it up, and then in the places it helps:

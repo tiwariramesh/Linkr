@@ -1,0 +1,224 @@
+import { ChevronDown, ChevronUp, Copy, Download, FileSearch, MoreHorizontal, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router';
+import { toast } from 'sonner';
+import { Button } from '@/components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { useEditors } from '@/store/editors';
+
+// Tools for a note page: find and replace, Markdown export, and going to a linked block (?b=<id>).
+
+type Match = { from: number; to: number };
+
+function findMatches(docKey: string, query: string): Match[] {
+  const editor = useEditors.getState().entries[docKey]?.editor;
+  if (!editor || !query) return [];
+  const needle = query.toLowerCase();
+  const out: Match[] = [];
+  editor._tiptapEditor.state.doc.descendants((node, pos) => {
+    if (!node.isText || !node.text) return;
+    const text = node.text.toLowerCase();
+    for (let at = text.indexOf(needle); at !== -1; at = text.indexOf(needle, at + needle.length)) {
+      out.push({ from: pos + at, to: pos + at + needle.length });
+    }
+  });
+  return out;
+}
+
+export function FindReplace({ docKey, editable, onClose }: { docKey: string; editable: boolean; onClose: () => void }) {
+  const [query, setQuery] = useState('');
+  const [replacement, setReplacement] = useState('');
+  const [index, setIndex] = useState(0);
+  const version = useEditors((state) => state.version[docKey]);
+  const input = useRef<HTMLInputElement>(null);
+  const matches = findMatches(docKey, query);
+  void version; // the count follows the note as it changes
+  useEffect(() => input.current?.focus(), []);
+
+  const select = (match: Match | undefined) => {
+    const tiptap = useEditors.getState().entries[docKey]?.editor._tiptapEditor;
+    if (!tiptap || !match) return;
+    tiptap.chain().setTextSelection(match).scrollIntoView().run();
+  };
+  const go = (step: 1 | -1) => {
+    if (!matches.length) return;
+    const next = (index + step + matches.length) % matches.length;
+    setIndex(next);
+    select(matches[next]);
+  };
+  const replaceOne = () => {
+    const tiptap = useEditors.getState().entries[docKey]?.editor._tiptapEditor;
+    const match = matches[Math.min(index, matches.length - 1)];
+    if (!tiptap || !match) return;
+    tiptap.chain().insertContentAt(match, replacement).run();
+    select(findMatches(docKey, query)[Math.min(index, matches.length - 2)]);
+  };
+  const replaceAll = () => {
+    const tiptap = useEditors.getState().entries[docKey]?.editor._tiptapEditor;
+    if (!tiptap || !matches.length) return;
+    const count = matches.length;
+    tiptap
+      .chain()
+      .command(({ tr }) => {
+        for (const match of [...matches].reverse()) {
+          if (replacement) tr.insertText(replacement, match.from, match.to);
+          else tr.delete(match.from, match.to);
+        }
+        return true;
+      })
+      .run();
+    toast.success(`Replaced ${count} ${count === 1 ? 'match' : 'matches'}`);
+  };
+
+  return (
+    <div className="bg-card sticky top-2 z-20 mx-3 mb-3 grid gap-1.5 rounded-xl border p-2 shadow-md sm:mx-[54px]">
+      <div className="flex items-center gap-1.5">
+        <input
+          ref={input}
+          value={query}
+          onChange={(event) => {
+            setQuery(event.target.value);
+            setIndex(0);
+          }}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') {
+              event.preventDefault();
+              go(event.shiftKey ? -1 : 1);
+            }
+            if (event.key === 'Escape') onClose();
+          }}
+          placeholder="Find in this note"
+          aria-label="Find"
+          className="bg-background min-w-0 flex-1 rounded-md border px-2 py-1 text-sm outline-none"
+        />
+        <span className="text-muted-foreground w-16 shrink-0 text-center text-xs tabular-nums">
+          {query ? `${matches.length ? Math.min(index + 1, matches.length) : 0} of ${matches.length}` : ''}
+        </span>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          onClick={() => go(-1)}
+          aria-label="Previous match"
+          disabled={!matches.length}
+        >
+          <ChevronUp />
+        </Button>
+        <Button variant="ghost" size="icon-sm" onClick={() => go(1)} aria-label="Next match" disabled={!matches.length}>
+          <ChevronDown />
+        </Button>
+        <Button variant="ghost" size="icon-sm" onClick={onClose} aria-label="Close find">
+          <X />
+        </Button>
+      </div>
+      {editable && (
+        <div className="flex items-center gap-1.5">
+          <input
+            value={replacement}
+            onChange={(event) => setReplacement(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') {
+                event.preventDefault();
+                replaceOne();
+              }
+              if (event.key === 'Escape') onClose();
+            }}
+            placeholder="Replace with"
+            aria-label="Replace with"
+            className="bg-background min-w-0 flex-1 rounded-md border px-2 py-1 text-sm outline-none"
+          />
+          <Button variant="outline" size="sm" onClick={replaceOne} disabled={!matches.length}>
+            Replace
+          </Button>
+          <Button variant="outline" size="sm" onClick={replaceAll} disabled={!matches.length}>
+            All
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// The note as Markdown: its title as the heading, links to other notes as web links.
+export function noteMarkdown(docKey: string, title: string): string | null {
+  const editor = useEditors.getState().entries[docKey]?.editor;
+  if (!editor) return null;
+  return `# ${title}\n\n${editor.blocksToMarkdownLossy(editor.document).trim()}\n`;
+}
+
+export function NoteMenu({ docKey, title, onFind }: { docKey: string; title: string; onFind: () => void }) {
+  const download = () => {
+    const markdown = noteMarkdown(docKey, title);
+    if (!markdown) return;
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob([markdown], { type: 'text/markdown;charset=utf-8' }));
+    link.download = `${title.replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'Note'}.md`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  };
+  const copy = () => {
+    const markdown = noteMarkdown(docKey, title);
+    if (markdown) void navigator.clipboard?.writeText(markdown).then(() => toast.success('Copied as Markdown'));
+  };
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          className="text-muted-foreground"
+          aria-label="Note options"
+          title="Note options"
+        >
+          <MoreHorizontal />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-52">
+        <DropdownMenuItem onSelect={onFind}>
+          <FileSearch /> Find and replace
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={download}>
+          <Download /> Download as Markdown
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={copy}>
+          <Copy /> Copy as Markdown
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+// Opened at a block (a backlink, a bookmark, a block link): scroll to it and flash it. The flash is a
+// passing style rule: the editor undoes changes made directly to its own elements.
+export function useGoToBlock(docKey: string) {
+  const [params] = useSearchParams();
+  const blockId = params.get('b');
+  const entry = useEditors((state) => state.entries[docKey]);
+  useEffect(() => {
+    if (!blockId || !entry) return;
+    let tries = 0;
+    let timer = 0;
+    let style: HTMLStyleElement | null = null;
+    const selector = `[data-id="${CSS.escape(blockId)}"]`;
+    const go = () => {
+      const element = entry.editor.domElement?.querySelector<HTMLElement>(selector);
+      if (element) {
+        element.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        style = document.createElement('style');
+        style.dataset.blockFlash = blockId;
+        style.textContent = `.bn-block-outer${selector} > .bn-block > .bn-block-content { border-radius: var(--radius-sm); animation: block-flash 1.8s var(--ease-out-soft); }`;
+        document.head.append(style);
+        timer = window.setTimeout(() => style?.remove(), 1900);
+      } else if (tries++ < 25) timer = window.setTimeout(go, 100);
+    };
+    go();
+    return () => {
+      window.clearTimeout(timer);
+      style?.remove();
+    };
+  }, [blockId, entry]);
+}

@@ -1,9 +1,11 @@
 import { useDroppable } from '@dnd-kit/core';
 import {
   CalendarDays,
+  ChevronDown,
   CornerDownLeft,
   FolderInput,
   FolderPlus,
+  LayoutTemplate,
   NotebookPen,
   Paperclip,
   Plus,
@@ -11,12 +13,18 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useDragState, type DropData } from '@/components/dnd/dnd';
 import { isFocusedPane, usePane } from '@/components/workspace/pane';
 import { FolderGlyph } from '@/components/folders/FolderGlyph';
 import { Button } from '@/components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { COLORS } from '@/lib/colors';
 import { extractUrls, formatSessionDate } from '@/lib/format';
 import type { Folder } from '@/lib/types';
@@ -152,8 +160,12 @@ export function FolderSearch({ value, onChange }: { value: string; onChange: (va
 }
 
 // Starts a new note in the folder (null = Inbox) and opens it with its title ready to type.
+// The template picker comes with the editor, so it loads when first wanted.
+const TemplatePicker = lazy(() => import('@/components/editor/menus').then((m) => ({ default: m.TemplatePicker })));
+
 export function NewNoteButton({ folderId }: { folderId: string | null }) {
   const navigate = useNavigate();
+  const [choosing, setChoosing] = useState(false);
   const add = async () => {
     const note = await createItem({ kind: 'note', title: 'Untitled', notes: '', folderId });
     if (!note) return;
@@ -161,9 +173,43 @@ export function NewNoteButton({ folderId }: { folderId: string | null }) {
     navigate(itemPath(note));
   };
   return (
-    <Button size="sm" onClick={add}>
-      <NotebookPen /> New note
-    </Button>
+    <div className="flex">
+      <Button size="sm" onClick={add} className="rounded-r-none">
+        <NotebookPen /> New note
+      </Button>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button
+            size="sm"
+            className="border-primary-foreground/20 rounded-l-none border-l px-1.5"
+            aria-label="More ways to start a note"
+          >
+            <ChevronDown />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-52">
+          <DropdownMenuItem onSelect={() => void add()}>
+            <NotebookPen /> Blank note
+          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => setChoosing(true)}>
+            <LayoutTemplate /> From a template…
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      {choosing && (
+        <Suspense>
+          <TemplatePicker
+            open
+            onClose={() => setChoosing(false)}
+            onPick={(template) =>
+              void import('@/lib/templates')
+                .then((m) => m.createNoteFromTemplate(folderId, template))
+                .then((note) => note && navigate(itemPath(note)))
+            }
+          />
+        </Suspense>
+      )}
+    </div>
   );
 }
 

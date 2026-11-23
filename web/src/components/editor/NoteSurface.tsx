@@ -1,5 +1,6 @@
 import { ChevronRight, MoveHorizontal, Sparkles } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
+import { FindReplace, NoteMenu, useGoToBlock } from '@/components/editor/NoteTools';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { useAiOn } from '@/store/ai';
@@ -50,9 +51,12 @@ export function NoteSurface({
   title,
   details,
   editable,
+  exportTitle,
   children,
 }: {
   docKey: string;
+  // The title written at the top of a Markdown export.
+  exportTitle: string;
   crumbs: Crumb[];
   icon: ReactNode;
   title: ReactNode;
@@ -62,6 +66,8 @@ export function NoteSurface({
   children: ReactNode;
 }) {
   const [wide, setWide] = useState(() => readWide(docKey));
+  const [finding, setFinding] = useState(false);
+  useGoToBlock(docKey);
   const aiOn = useAiOn() && editable;
   const facts = details.filter(Boolean);
 
@@ -138,10 +144,12 @@ export function NoteSurface({
               >
                 <MoveHorizontal />
               </Button>
+              <NoteMenu docKey={docKey} title={exportTitle} onFind={() => setFinding(true)} />
             </span>
           </div>
         </header>
         <div className="border-border/70 mx-3 mt-5 mb-2 border-t sm:mx-[54px]" />
+        {finding && <FindReplace docKey={docKey} editable={editable} onClose={() => setFinding(false)} />}
         {children}
       </article>
     </div>

@@ -4,7 +4,18 @@ import { create } from 'zustand';
 // panel column is open at all, is remembered per kind of page on this device.
 
 export type PanelKind = 'item-read' | 'item-write' | 'note' | 'session' | 'folder';
-export type PanelId = 'notes' | 'source' | 'outline' | 'highlights' | 'ask' | 'session' | 'draft' | 'details';
+export type PanelId =
+  | 'notes'
+  | 'source'
+  | 'outline'
+  | 'backlinks'
+  | 'highlights'
+  | 'ask'
+  | 'session'
+  | 'draft'
+  | 'bookmarks'
+  | 'tags'
+  | 'details';
 type Placement = { open: boolean; active: PanelId };
 
 type State = { width: number; byKind: Record<PanelKind, Placement> };

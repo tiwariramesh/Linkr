@@ -71,6 +71,13 @@
       "when": 1793360751427,
       "tag": "0009_ai",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1795425729272,
+      "tag": "0010_note_index",
+      "breakpoints": true
     }
   ]
 }

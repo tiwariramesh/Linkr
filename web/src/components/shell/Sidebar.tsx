@@ -1,5 +1,6 @@
 import { useDroppable } from '@dnd-kit/core';
 import {
+  CalendarCheck,
   Archive,
   Check,
   ChevronsUpDown,
@@ -288,6 +289,18 @@ export function Sidebar() {
       </div>
       <ScrollArea className="min-h-0 flex-1">
         <nav className="flex flex-col gap-0.5 px-2 pb-4">
+          <button
+            type="button"
+            onClick={() => {
+              setMobileNav(false);
+              void import('@/lib/templates').then((m) => m.openTodaysNote());
+            }}
+            className="hover:bg-sidebar-accent/60 flex h-8 items-center gap-2 rounded-md px-2 text-left text-sm"
+            title="Today's note, in your Daily notes folder"
+          >
+            <CalendarCheck className="size-4" />
+            <span className="flex-1">Today</span>
+          </button>
           <NavItem
             to={base}
             end

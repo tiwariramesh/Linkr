@@ -881,6 +881,106 @@ describe('Linkr API', () => {
     }
   });
 
+  test('connected notes: references, embeds and tags give backlinks; mentions, block search and bookmarks', async () => {
+    const { call, spaceId } = await signUp('linker');
+    const doc = (blocks: unknown[]) => JSON.stringify({ type: 'blocks', blocks });
+    const para = (id: string, content: unknown) => ({ id, type: 'paragraph', props: {}, content, children: [] });
+    const target = (await call('POST', '/api/items', { spaceId, kind: 'note', title: 'Closures explained' })).body;
+    await call('PATCH', `/api/items/${target.id}`, {
+      body: doc([
+        {
+          id: 'h1',
+          type: 'heading',
+          props: { level: 2 },
+          content: [{ type: 'text', text: 'Closures in loops', styles: {} }],
+          children: [],
+        },
+        para('p1', [{ type: 'text', text: 'A function remembers its scope.', styles: {} }]),
+      ]),
+      notes: 'Closures in loops',
+    });
+    const tag = (await call('POST', '/api/tags', { spaceId, title: 'javascript' })).body;
+    const source = (await call('POST', '/api/items', { spaceId, kind: 'note', title: 'Week 3 reading' })).body;
+    await call('PATCH', `/api/items/${source.id}`, {
+      body: doc([
+        para('s1', [
+          { type: 'text', text: 'See ', styles: {} },
+          { type: 'ref', props: { target: `item:${target.id}`, label: 'Closures explained' } },
+          { type: 'text', text: ' and ', styles: {} },
+          { type: 'tag', props: { tagId: tag.id, label: 'javascript' } },
+        ]),
+        para('s2', [{ type: 'ref', props: { target: `item:${target.id}#h1`, label: 'Closures in loops' } }]),
+        { id: 's3', type: 'blockEmbed', props: { target: `item:${target.id}#h1` }, children: [] },
+      ]),
+      notes: 'See Closures explained',
+    });
+    // A folder's session notes mention the title without linking it.
+    const folder = (await call('POST', '/api/folders', { spaceId, title: 'Week 3' })).body;
+    await call('PATCH', `/api/folders/${folder.id}`, {
+      body: doc([para('f1', [{ type: 'text', text: 'Today: closures explained with examples', styles: {} }])]),
+      notes: 'Today: closures explained with examples',
+    });
+
+    const back = (await call('GET', `/api/notes/item/${target.id}/backlinks`)).body;
+    assert.equal(back.links.length, 1);
+    assert.equal(back.links[0].title, 'Week 3 reading');
+    assert.deepEqual(
+      back.links[0].blocks.map((b: { blockId: string; via: string }) => `${b.blockId}:${b.via}`),
+      ['s1:ref', 's2:ref', 's3:embed']
+    );
+    assert.match(back.links[0].blocks[0].text, /See Closures explained and #javascript/);
+    assert.deepEqual(
+      back.mentions.map((m: { docId: string }) => m.docId),
+      [folder.id]
+    );
+
+    const found = (await call('GET', `/api/spaces/${spaceId}/blocks?q=closures`)).body.blocks;
+    assert.equal(found[0].blockId, 'h1'); // headings first
+    assert.equal(found[0].docTitle, 'Closures explained');
+    assert.deepEqual(
+      (await call('GET', `/api/tags/${tag.id}/notes`)).body.notes.map((n: { docId: string }) => n.docId),
+      [source.id]
+    );
+
+    // Bookmarks: one per block, listed with their note, private to the space.
+    const mark = await call('POST', `/api/spaces/${spaceId}/bookmarks`, {
+      docKind: 'item',
+      docId: target.id,
+      blockId: 'h1',
+      label: 'Closures in loops',
+    });
+    assert.equal(mark.status, 201);
+    const again = await call('POST', `/api/spaces/${spaceId}/bookmarks`, {
+      docKind: 'item',
+      docId: target.id,
+      blockId: 'h1',
+    });
+    assert.equal(again.body.id, mark.body.id);
+    const listed = (await call('GET', `/api/spaces/${spaceId}/bookmarks`)).body.bookmarks;
+    assert.deepEqual(
+      listed.map((b: { label: string; docTitle: string }) => [b.label, b.docTitle]),
+      [['Closures in loops', 'Closures explained']]
+    );
+    const stranger = await signUp('linker_other');
+    assert.equal((await stranger.call('GET', `/api/notes/item/${target.id}/backlinks`)).status, 404);
+    assert.equal((await stranger.call('GET', `/api/spaces/${spaceId}/bookmarks`)).status, 404);
+    assert.equal((await stranger.call('DELETE', `/api/bookmarks/${mark.body.id}`)).status, 404);
+    assert.equal((await call('DELETE', `/api/bookmarks/${mark.body.id}`)).status, 204);
+
+    // Editing the linking note updates the index; trashing it hides its links.
+    await call('PATCH', `/api/items/${source.id}`, {
+      body: doc([para('s1', [{ type: 'ref', props: { target: `item:${target.id}`, label: 'x' } }])]),
+      notes: 'x',
+    });
+    const after = (await call('GET', `/api/notes/item/${target.id}/backlinks`)).body;
+    assert.deepEqual(
+      after.links[0].blocks.map((b: { blockId: string }) => b.blockId),
+      ['s1']
+    );
+    await call('POST', '/api/items/trash', { ids: [source.id] });
+    assert.deepEqual((await call('GET', `/api/notes/item/${target.id}/backlinks`)).body.links, []);
+  });
+
   test('deleting an account removes its Personal space and everything in it', async () => {
     const { call, spaceId } = await signUp('leaver');
     await call('POST', '/api/items', { spaceId, kind: 'note', notes: 'bye' });

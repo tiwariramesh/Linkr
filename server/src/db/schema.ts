@@ -383,6 +383,77 @@ export const aiChats = sqliteTable(
   (t) => [primaryKey({ columns: [t.itemId, t.userId] })]
 );
 
+// The note index: every block of every note (items' notes and folders' session notes; private
+// drafts are left out), with its plain text, so blocks can be searched and linked to. Rebuilt for a
+// document whenever its body changes (see lib/note-index.ts).
+export const noteDocs = sqliteTable(
+  'note_docs',
+  {
+    docKind: text('doc_kind', { enum: ['item', 'folder'] }).notNull(),
+    docId: text('doc_id').notNull(),
+    spaceId: text('space_id').notNull(),
+    // A hash of the indexed body, so unchanged notes aren't indexed again.
+    hash: text('hash').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.docKind, t.docId] })]
+);
+
+export const noteBlocks = sqliteTable(
+  'note_blocks',
+  {
+    spaceId: text('space_id').notNull(),
+    docKind: text('doc_kind', { enum: ['item', 'folder'] }).notNull(),
+    docId: text('doc_id').notNull(),
+    blockId: text('block_id').notNull(),
+    type: text('type').notNull(),
+    // Heading level, for headings.
+    level: integer('level'),
+    text: text('text').notNull(),
+    // Order within the document.
+    position: integer('position').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.docKind, t.docId, t.blockId] }), index('note_blocks_space_idx').on(t.spaceId)]
+);
+
+// Links written in notes: [[references]] to items, folders and single blocks, block embeds, and #tags.
+export const noteLinks = sqliteTable(
+  'note_links',
+  {
+    spaceId: text('space_id').notNull(),
+    fromKind: text('from_kind', { enum: ['item', 'folder'] }).notNull(),
+    fromId: text('from_id').notNull(),
+    fromBlock: text('from_block').notNull(),
+    toKind: text('to_kind', { enum: ['item', 'folder', 'tag'] }).notNull(),
+    toId: text('to_id').notNull(),
+    // A single block in the target note (block references and embeds).
+    toBlock: text('to_block'),
+    // How it links: a reference, an embedded block, or a tag.
+    via: text('via', { enum: ['ref', 'embed', 'tag'] }).notNull(),
+  },
+  (t) => [index('note_links_to_idx').on(t.toKind, t.toId), index('note_links_from_idx').on(t.fromKind, t.fromId)]
+);
+
+// Blocks bookmarked in a space's notes, listed in the Bookmarks panel.
+export const bookmarks = sqliteTable(
+  'bookmarks',
+  {
+    id: text('id').primaryKey(),
+    spaceId: text('space_id')
+      .notNull()
+      .references(() => spaces.id, { onDelete: 'cascade' }),
+    docKind: text('doc_kind', { enum: ['item', 'folder'] }).notNull(),
+    docId: text('doc_id').notNull(),
+    blockId: text('block_id').notNull(),
+    label: text('label').notNull(),
+    createdBy: text('created_by').references(() => user.id, { onDelete: 'set null' }),
+    createdAt: text('created_at').notNull(),
+  },
+  (t) => [
+    uniqueIndex('bookmarks_block_idx').on(t.docKind, t.docId, t.blockId),
+    index('bookmarks_space_idx').on(t.spaceId),
+  ]
+);
+
 // Append-only change log. Devices sync by asking for everything after the last `seq` they saw;
 // later phases read it for activity history.
 export const changes = sqliteTable(
