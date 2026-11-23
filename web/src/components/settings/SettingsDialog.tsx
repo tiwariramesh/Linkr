@@ -1,6 +1,6 @@
 import { Monitor, Moon, Puzzle, Sun, Upload } from 'lucide-react';
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react';
-import { useNavigate } from 'react-router';
+import { navigateTo } from '@/lib/navigation';
 import { toast } from 'sonner';
 import { AiSettingsTab } from '@/components/ai/AiSettingsTab';
 import { Button } from '@/components/ui/button';
@@ -127,7 +127,6 @@ function AccountTab() {
 function ImportTab() {
   const spaceId = useStore((state) => state.spaceId);
   const spaceName = useStore((state) => state.spaces.find((space) => space.id === state.spaceId)?.name);
-  const navigate = useNavigate();
   const [source, setSource] = useState<'browser' | 'raindrop' | 'pocket'>('browser');
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
@@ -147,7 +146,7 @@ function ImportTab() {
       await openSpace(spaceId, true);
       toast.success(`Imported ${result.imported} links`);
       closeSettings();
-      navigate(`/s/${spaceId}/f/${result.folderId}`);
+      navigateTo(`/s/${spaceId}/f/${result.folderId}`);
     } catch (error) {
       toast.error(error instanceof ApiError ? error.message : 'Import failed');
     } finally {

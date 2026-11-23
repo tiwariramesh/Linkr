@@ -14,6 +14,7 @@ import {
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useDragState, type DropData } from '@/components/dnd/dnd';
+import { isFocusedPane, usePane } from '@/components/workspace/pane';
 import { FolderGlyph } from '@/components/folders/FolderGlyph';
 import { Button } from '@/components/ui/button';
 import { COLORS } from '@/lib/colors';
@@ -95,6 +96,7 @@ export function QuickAdd({ folderId }: { folderId: string | null }) {
 
 // Search within the folder: an icon that opens into a box. "/" opens it from the keyboard.
 export function FolderSearch({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  const pane = usePane();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLInputElement>(null);
   const expanded = open || !!value;
@@ -102,6 +104,7 @@ export function FolderSearch({ value, onChange }: { value: string; onChange: (va
     const onKey = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement;
       if (event.key !== '/' || target.closest('input, textarea, [contenteditable="true"]')) return;
+      if (!isFocusedPane(pane)) return;
       if (document.querySelector('[role="dialog"]')) return;
       event.preventDefault();
       setOpen(true);
@@ -109,7 +112,7 @@ export function FolderSearch({ value, onChange }: { value: string; onChange: (va
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, []);
+  }, [pane]);
   if (!expanded) {
     return (
       <Button

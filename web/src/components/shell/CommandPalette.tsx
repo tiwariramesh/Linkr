@@ -1,20 +1,23 @@
 import {
   Archive,
+  Columns2,
   FolderPlus,
   Import,
   Inbox,
   Link2,
+  Maximize2,
   Monitor,
   Moon,
   Paperclip,
   Repeat,
+  RotateCcw,
   Settings,
   StickyNote,
   Sun,
   Trash2,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { useNavigate, useParams } from 'react-router';
+import { useParams } from 'react-router';
 import { FolderGlyph } from '@/components/folders/FolderGlyph';
 import { Favicon } from '@/components/items/ItemParts';
 import {
@@ -30,11 +33,14 @@ import {
 import { api } from '@/lib/api';
 import { extractUrls, formatSessionDate } from '@/lib/format';
 import { itemSubtitle, openItem } from '@/lib/items';
+import { navigateMain, navigateTo } from '@/lib/navigation';
+import { notesPath } from '@/lib/places';
 import { setTheme } from '@/lib/theme';
 import { folderPath, folderStatus } from '@/lib/tree';
 import type { Folder, Item, SearchHit } from '@/lib/types';
 import { addFromText, createFolder, useCanEdit, useStore } from '@/store/store';
-import { focusFolderTitle, openPalette, openSettings, showSessionNotes, useUi } from '@/store/ui';
+import { focusFolderTitle, openPalette, openSettings, setFocusMode, useUi } from '@/store/ui';
+import { reopenClosedTab, toggleSplit, useWorkspace } from '@/store/workspace';
 import { pickFiles } from '@/store/uploads';
 
 type Action = { id: string; label: string; keywords?: string; icon: ReactNode; run: () => void };
@@ -81,7 +87,6 @@ function Snippet({ text }: { text: string }) {
 
 export function CommandPalette() {
   const open = useUi((state) => state.paletteOpen);
-  const navigate = useNavigate();
   const { spaceId, folderId } = useParams();
   const items = useStore((state) => state.items);
   const folders = useStore((state) => state.folders);
@@ -179,7 +184,7 @@ export function CommandPalette() {
     const folder = await createFolder({ parentId, title: 'Untitled folder' });
     if (folder) {
       focusFolderTitle(folder.id);
-      navigate(`${base}/f/${folder.id}`);
+      navigateTo(`${base}/f/${folder.id}`);
     }
   };
 
@@ -209,14 +214,35 @@ export function CommandPalette() {
           },
         ]
       : []),
-    { id: 'inbox', label: 'Go to Inbox', icon: <Inbox />, run: () => navigate(base) },
-    { id: 'archive', label: 'Go to Archive', icon: <Archive />, run: () => navigate(`${base}/archive`) },
+    { id: 'inbox', label: 'Go to Inbox', icon: <Inbox />, run: () => navigateTo(base) },
+    { id: 'archive', label: 'Go to Archive', icon: <Archive />, run: () => navigateTo(`${base}/archive`) },
     {
       id: 'trash',
       label: 'Go to Trash',
       keywords: 'deleted bin',
       icon: <Trash2 />,
-      run: () => navigate(`${base}/trash`),
+      run: () => navigateTo(`${base}/trash`),
+    },
+    {
+      id: 'reopen-tab',
+      label: 'Reopen closed tab',
+      keywords: 'undo close',
+      icon: <RotateCcw />,
+      run: reopenClosedTab,
+    },
+    {
+      id: 'split',
+      label: useWorkspace.getState().panes[1] ? 'Close the second pane' : 'Open this page beside',
+      keywords: 'split pane side',
+      icon: <Columns2 />,
+      run: toggleSplit,
+    },
+    {
+      id: 'focus',
+      label: useUi.getState().focusMode ? 'Leave focus mode' : 'Focus mode',
+      keywords: 'zen hide sidebar',
+      icon: <Maximize2 />,
+      run: () => setFocusMode(!useUi.getState().focusMode),
     },
     ...spaces
       .filter((space) => space.id !== spaceId)
@@ -225,7 +251,7 @@ export function CommandPalette() {
         label: `Switch to ${space.name}`,
         keywords: 'space',
         icon: <Repeat />,
-        run: () => navigate(`/s/${space.id}`),
+        run: () => navigateMain(`/s/${space.id}`),
       })),
     {
       id: 'import',
@@ -333,8 +359,9 @@ export function CommandPalette() {
                     onSelect={run(() => {
                       if (item) openItem(item);
                       else if (folder) {
-                        if (hit.field === 'session') showSessionNotes(true);
-                        navigate(`${base}/f/${folder.id}`);
+                        navigateTo(
+                          hit.field === 'session' ? notesPath(folder.spaceId, folder.id) : `${base}/f/${folder.id}`
+                        );
                       }
                     })}
                     className="items-start"
@@ -365,7 +392,7 @@ export function CommandPalette() {
                 <CommandItem
                   key={folder.id}
                   value={`folder-${folder.id}`}
-                  onSelect={run(() => navigate(`${base}/f/${folder.id}`))}
+                  onSelect={run(() => navigateTo(`${base}/f/${folder.id}`))}
                 >
                   <FolderGlyph folder={folder} />
                   <span className="truncate">{path}</span>

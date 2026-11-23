@@ -46,6 +46,21 @@ html .bn-root .bn-default-styles {
   font-size: 0.875rem;
   padding-inline: 0;
 }
+/* Notes written as a page (NoteSurface): reading size and rhythm, and room below the last line so
+   clicking under the text carries on writing. */
+.bn-page .bn-editor {
+  font-size: 1rem;
+  line-height: 1.7;
+  min-height: 45svh;
+  padding-bottom: 20svh;
+}
+/* The editor's menus and toolbar float like the app's own menus. */
+.bn-container .bn-suggestion-menu,
+.bn-container .bn-toolbar,
+.bn-container .bn-side-menu + [role='menu'] {
+  border-radius: var(--radius-lg);
+  box-shadow: var(--elevation-lg);
+}
 
 /* Highlights in reader copies (colours match HIGHLIGHT_COLORS) and in notes */
 mark {

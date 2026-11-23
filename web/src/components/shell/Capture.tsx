@@ -1,6 +1,7 @@
 import { Upload } from 'lucide-react';
+import { parsePlace } from '@/lib/places';
+import { useWorkspace } from '@/store/workspace';
 import { useEffect, useRef, useState } from 'react';
-import { useParams } from 'react-router';
 import { toast } from 'sonner';
 import { folderStatus } from '@/lib/tree';
 import { addFromText, canEditNow, trashItems, useStore } from '@/store/store';
@@ -49,7 +50,12 @@ function capture(data: DataTransfer, folderId: string | null, onScreen: boolean)
 // Drop files, links or text anywhere in the app, or paste them when no text box has focus.
 // They land in the folder on screen, or in whichever sidebar folder or folder tile they're dropped on.
 export function Capture() {
-  const { folderId } = useParams();
+  // Pasted and dropped things go to the folder on screen, in the pane being worked in.
+  const folderId = useWorkspace((state) => {
+    const pane = state.panes[state.focused] ?? state.panes[0];
+    const place = parsePlace(pane.tabs.find((tab) => tab.id === pane.activeId)?.path ?? '');
+    return place?.kind === 'folder' || place?.kind === 'notes' ? place.folderId : undefined;
+  });
   const here = useStore((state) =>
     folderId && state.folders[folderId] && folderStatus(state.folders, folderId) !== 'trashed' ? folderId : null
   );

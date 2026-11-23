@@ -1,6 +1,6 @@
 import { LogOut, Trash2, UserPlus } from 'lucide-react';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { useNavigate } from 'react-router';
+import { navigateMain } from '@/lib/navigation';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -21,14 +21,13 @@ const failed = (error: unknown) => toast.error(error instanceof ApiError ? error
 
 // A Personal space is private by design; sharing starts with a separate shared space.
 function PersonalSpace() {
-  const navigate = useNavigate();
   const [name, setName] = useState('');
   const create = async (event: FormEvent) => {
     event.preventDefault();
     const space = await createSpace(name.trim());
     if (!space) return;
     openSpaceSettings(false);
-    navigate(`/s/${space.id}`);
+    navigateMain(`/s/${space.id}`);
     // Straight on to inviting people.
     requestAnimationFrame(() => openSpaceSettings(true));
   };
@@ -49,7 +48,6 @@ function PersonalSpace() {
 }
 
 function SharedSpace({ space }: { space: Space }) {
-  const navigate = useNavigate();
   const me = useStore((state) => state.user);
   const [members, setMembers] = useState<Member[]>([]);
   const [invites, setInvites] = useState<PendingInvite[]>([]);
@@ -108,7 +106,7 @@ function SharedSpace({ space }: { space: Space }) {
       if (leaving) {
         openSpaceSettings(false);
         await refreshSpaces();
-        navigate('/');
+        navigateMain('/');
       } else await load();
     } catch (error) {
       failed(error);

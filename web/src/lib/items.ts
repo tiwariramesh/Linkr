@@ -1,7 +1,7 @@
 import { File, FileText, Film, Globe, Image as ImageIcon, StickyNote } from 'lucide-react';
 import { formatBytes, hostOf } from '@/lib/format';
 import type { FileInfo, Item, ItemKind } from '@/lib/types';
-import { navigateTo } from '@/lib/navigation';
+import { navigateTo, type OpenOptions } from '@/lib/navigation';
 
 export const KIND_ICON: Record<ItemKind, typeof Globe> = {
   link: Globe,
@@ -41,10 +41,10 @@ export function externalUrl(item: Item): string | null {
   return item.url || null;
 }
 
-// Opens the split view: the item beside its notes.
-export function openItem(item: Item) {
+// Opens the item in a tab (see lib/navigation for the options).
+export function openItem(item: Item, options: OpenOptions = {}) {
   if (item.file && !item.file.id) return; // still uploading
-  navigateTo(itemPath(item));
+  navigateTo(itemPath(item), options);
 }
 
 export function openInNewTab(item: Item) {

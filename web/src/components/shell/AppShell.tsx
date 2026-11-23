@@ -17,15 +17,17 @@ import { arrayMove, sortableKeyboardCoordinates } from '@dnd-kit/sortable';
 import { generateKeyBetween } from 'fractional-indexing';
 import { Folder as FolderIcon, Menu, Search } from 'lucide-react';
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { Outlet, useNavigate, useParams } from 'react-router';
+import { useNavigate, useParams } from 'react-router';
 import { useDragState, type DragData, type DropData, type FolderZone } from '@/components/dnd/dnd';
 import { Capture } from '@/components/shell/Capture';
 import { Sidebar } from '@/components/shell/Sidebar';
+import { MobileTabsButton, Workspace } from '@/components/workspace/Workspace';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
 import { KIND_ICON } from '@/lib/items';
 import { setNavigator } from '@/lib/navigation';
 import { childFolders, isInside, itemsInFolder } from '@/lib/tree';
+import { cn } from '@/lib/utils';
 import { moveItems, openSpace, updateFolder, updateItem, useCanEdit, useStore } from '@/store/store';
 import { openPalette, setMobileNav, useUi } from '@/store/ui';
 
@@ -110,6 +112,7 @@ export function AppShell() {
   const spaceSettingsOpen = useUi((state) => state.spaceSettingsOpen);
   const sharingFolder = useUi((state) => state.shareFolderId !== null);
   const sendingItem = useUi((state) => state.sendItemId !== null);
+  const focusMode = useUi((state) => state.focusMode);
   // Mounted on first use, then kept so it opens instantly.
   const [paletteUsed, setPaletteUsed] = useState(false);
   if (paletteOpen && !paletteUsed) setPaletteUsed(true);
@@ -232,7 +235,7 @@ export function AppShell() {
       onDragCancel={() => useDragState.setState({ dragging: null, folderDrop: null })}
     >
       <div className="flex h-svh overflow-hidden">
-        <aside className="bg-sidebar hidden w-64 shrink-0 border-r md:flex">
+        <aside className={cn('bg-sidebar hidden w-64 shrink-0 border-r', !focusMode && 'md:flex')}>
           <Sidebar />
         </aside>
         <Sheet open={mobileNavOpen} onOpenChange={setMobileNav}>
@@ -251,8 +254,9 @@ export function AppShell() {
             <Button variant="ghost" size="icon" onClick={() => openPalette(true)} aria-label="Search">
               <Search />
             </Button>
+            <MobileTabsButton />
           </div>
-          <Outlet />
+          <Workspace />
         </main>
       </div>
       <DragOverlay dropAnimation={null}>

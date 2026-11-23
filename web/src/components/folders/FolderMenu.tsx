@@ -14,7 +14,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import type { ComponentType, ReactNode } from 'react';
-import { useNavigate } from 'react-router';
+import { navigateTo } from '@/lib/navigation';
 import { COLOR_NAMES, COLORS, FOLDER_ICONS } from '@/lib/colors';
 import type { Folder } from '@/lib/types';
 import { cn } from '@/lib/utils';
@@ -45,7 +45,6 @@ export function FolderMenuItems({
   parts: MenuParts;
   onRename?: () => void;
 }) {
-  const navigate = useNavigate();
   const canEdit = useCanEdit();
   const { Item, Separator, Sub, SubTrigger, SubContent } = parts;
 
@@ -54,7 +53,7 @@ export function FolderMenuItems({
     const child = await createFolder({ parentId: folder.id, title: 'Untitled folder' });
     if (child) {
       focusFolderTitle(child.id);
-      navigate(`/s/${folder.spaceId}/f/${child.id}`);
+      navigateTo(`/s/${folder.spaceId}/f/${child.id}`);
     }
   };
 

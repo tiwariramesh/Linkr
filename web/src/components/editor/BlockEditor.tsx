@@ -20,11 +20,14 @@ import { BlockNoteView } from '@blocknote/shadcn';
 import { MonitorPlay, Sparkles } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { AiWriter, type AiTarget, type WriterActions } from '@/components/ai/AiWriter';
+import { usePane } from '@/components/workspace/pane';
 import { videoEmbedUrl } from '@/lib/embed';
 import { fileUrl } from '@/lib/items';
 import { useTheme } from '@/lib/theme';
 import { cn } from '@/lib/utils';
 import { useAiOn } from '@/store/ai';
+import { bumpEditor, registerEditor, setSaveStatus } from '@/store/editors';
+import { keepActiveTab } from '@/store/workspace';
 import { uploadFiles, whenUploaded } from '@/store/uploads';
 
 // Notes use BlockNote: a Notion-style block editor on ProseMirror. Type "/" for any kind of block, drag
@@ -257,6 +260,10 @@ const blockIsEmpty = (block: Block) =>
 
 // Notes that save themselves. Edits from other devices replace the text only while there are no
 // unsaved changes here.
+//
+// "page" is the full note: no scroll area or status bar of its own (the page around it scrolls and
+// shows the status), registered with the workspace so the outline panel and toolbars can reach it.
+// "panel" is a smaller copy in a side panel, with its own scrolling and a status line.
 export function BlockEditor({
   body,
   fallbackText = '',
@@ -266,6 +273,8 @@ export function BlockEditor({
   className,
   editable = true,
   ai,
+  variant = 'panel',
+  docKey,
 }: {
   body: string | null;
   fallbackText?: string;
@@ -278,7 +287,11 @@ export function BlockEditor({
   editable?: boolean;
   // What the notes are about, for "Ask AI" (when AI is on).
   ai?: AiTarget;
+  variant?: 'page' | 'panel';
+  // The document, for tab dots and the outline: "item:<id>" or "folder:<id>".
+  docKey?: string;
 }) {
+  const pane = usePane();
   const theme = useTheme((state) => state.resolved);
   const { editor, stored } = useNoteEditor(body, fallbackText, placeholder, folderId);
   const savedBody = useRef(body);
@@ -306,6 +319,15 @@ export function BlockEditor({
   useEffect(() => {
     openWriterRef.current = openWriter;
   });
+
+  const isPage = variant === 'page';
+  useEffect(() => {
+    if (!isPage || !docKey) return;
+    return registerEditor(docKey, { editor, openWriter: (withSelection) => openWriterRef.current(withSelection) });
+  }, [isPage, docKey, editor]);
+  useEffect(() => {
+    if (docKey) setSaveStatus(docKey, status);
+  }, [docKey, status]);
 
   const writerActions: WriterActions = {
     current: () => editor.blocksToMarkdownLossy(editor.document),
@@ -353,44 +375,68 @@ export function BlockEditor({
     applying.current = false;
   }, [editor, body]);
 
+  const view = (
+    <BlockNoteView
+      editor={editor}
+      theme={theme}
+      slashMenu={false}
+      formattingToolbar={!aiOn}
+      editable={editable}
+      className={isPage ? 'bn-page' : undefined}
+      onChange={() => {
+        if (docKey && isPage) bumpEditor(docKey);
+        if (applying.current) return;
+        dirty.current = true;
+        setStatus('editing');
+        // Writing in a temporary tab keeps it.
+        keepActiveTab(pane);
+        window.clearTimeout(timer.current);
+        timer.current = window.setTimeout(() => flushRef.current(), SAVE_DELAY_MS);
+      }}
+    >
+      <SuggestionMenuController
+        triggerCharacter="/"
+        getItems={async (query) =>
+          filterSuggestionItems(slashItems(editor, aiOn ? () => openWriterRef.current(false) : null), query)
+        }
+      />
+      {aiOn && (
+        <FormattingToolbarController
+          formattingToolbar={() => (
+            <FormattingToolbar>
+              <AskAiButton key="ask-ai" onClick={() => openWriterRef.current(true)} />
+              {getFormattingToolbarItems()}
+            </FormattingToolbar>
+          )}
+        />
+      )}
+    </BlockNoteView>
+  );
+  const aiWriter = writer && ai && (
+    <AiWriter
+      target={ai}
+      selection={writer.selection}
+      actions={writerActions}
+      onClose={() => setWriter(null)}
+      floating={isPage}
+    />
+  );
+
+  if (isPage) {
+    return (
+      <div className={cn('relative', className)} onBlur={() => flushRef.current()}>
+        {view}
+        {aiWriter && <div className="sticky bottom-4 z-20 mt-6 px-3 sm:px-[54px]">{aiWriter}</div>}
+      </div>
+    );
+  }
+
   return (
     <div className={cn('flex min-h-0 flex-col', className)}>
       <div className="min-h-0 flex-1 overflow-y-auto py-3" onBlur={() => flushRef.current()}>
-        <BlockNoteView
-          editor={editor}
-          theme={theme}
-          slashMenu={false}
-          formattingToolbar={!aiOn}
-          editable={editable}
-          onChange={() => {
-            if (applying.current) return;
-            dirty.current = true;
-            setStatus('editing');
-            window.clearTimeout(timer.current);
-            timer.current = window.setTimeout(() => flushRef.current(), SAVE_DELAY_MS);
-          }}
-        >
-          <SuggestionMenuController
-            triggerCharacter="/"
-            getItems={async (query) =>
-              filterSuggestionItems(slashItems(editor, aiOn ? () => openWriterRef.current(false) : null), query)
-            }
-          />
-          {aiOn && (
-            <FormattingToolbarController
-              formattingToolbar={() => (
-                <FormattingToolbar>
-                  <AskAiButton key="ask-ai" onClick={() => openWriterRef.current(true)} />
-                  {getFormattingToolbarItems()}
-                </FormattingToolbar>
-              )}
-            />
-          )}
-        </BlockNoteView>
+        {view}
       </div>
-      {writer && ai && (
-        <AiWriter target={ai} selection={writer.selection} actions={writerActions} onClose={() => setWriter(null)} />
-      )}
+      {aiWriter}
       <div className="text-muted-foreground flex items-center gap-2 border-t px-4 py-1 text-[11px]" aria-live="polite">
         {aiOn && !writer && (
           <button
@@ -408,9 +454,7 @@ export function BlockEditor({
               ? 'Editing…'
               : status === 'saved'
                 ? 'Saved'
-                : aiOn
-                  ? "Changes save automatically · type '/' for blocks and AI"
-                  : "Changes save automatically · type '/' for headings, lists, images, videos and more"}
+                : "Type '/' for blocks" + (aiOn ? ' and AI' : '')}
         </span>
       </div>
     </div>

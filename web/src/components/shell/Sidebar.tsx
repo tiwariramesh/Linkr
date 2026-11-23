@@ -19,7 +19,7 @@ import {
   Users,
 } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
-import { NavLink, useNavigate, useParams } from 'react-router';
+import { NavLink, useParams } from 'react-router';
 import { useShallow } from 'zustand/react/shallow';
 import { useDragState, type DropData } from '@/components/dnd/dnd';
 import { FolderGlyph } from '@/components/folders/FolderGlyph';
@@ -36,6 +36,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
+import { linkHandlers, navigateMain, navigateTo } from '@/lib/navigation';
 import { setTheme, useTheme, type Theme } from '@/lib/theme';
 import { folderStatus, itemCounts } from '@/lib/tree';
 import { cn } from '@/lib/utils';
@@ -69,7 +70,7 @@ function NavItem({
       to={to}
       end={end}
       data-drop-folder={dropFolder}
-      onClick={() => setMobileNav(false)}
+      {...linkHandlers(to, () => setMobileNav(false))}
       className={({ isActive }) =>
         cn(
           'data-[file-over]:bg-primary/10 data-[file-over]:ring-primary flex h-8 items-center gap-2 rounded-md px-2 text-sm data-[file-over]:ring-2',
@@ -87,7 +88,6 @@ function NavItem({
 
 function SpaceSwitcher() {
   const { spaceId } = useParams();
-  const navigate = useNavigate();
   const spaces = useStore((state) => state.spaces);
   const current = spaces.find((space) => space.id === spaceId);
   const [creating, setCreating] = useState(false);
@@ -98,7 +98,7 @@ function SpaceSwitcher() {
     const space = await createSpace(name.trim());
     setCreating(false);
     setName('');
-    if (space) navigate(`/s/${space.id}`);
+    if (space) navigateMain(`/s/${space.id}`);
   };
 
   return (
@@ -126,7 +126,7 @@ function SpaceSwitcher() {
         <DropdownMenuContent align="start" className="w-60">
           <DropdownMenuLabel>Spaces</DropdownMenuLabel>
           {spaces.map((space) => (
-            <DropdownMenuItem key={space.id} onSelect={() => navigate(`/s/${space.id}`)}>
+            <DropdownMenuItem key={space.id} onSelect={() => navigateMain(`/s/${space.id}`)}>
               <span className="flex size-5 items-center justify-center rounded bg-orange-500/15 text-xs font-semibold text-orange-600">
                 {space.icon ?? space.name[0]?.toUpperCase()}
               </span>
@@ -231,7 +231,6 @@ function UserMenu() {
 export function Sidebar() {
   const { spaceId } = useParams();
   const canEdit = useCanEdit();
-  const navigate = useNavigate();
   const items = useStore((state) => state.items);
   const counts = useMemo(() => itemCounts(items), [items]);
   const favourites = useStore(
@@ -259,7 +258,7 @@ export function Sidebar() {
     if (folder) {
       focusFolderTitle(folder.id);
       setMobileNav(false);
-      navigate(`/s/${folder.spaceId}/f/${folder.id}`);
+      navigateTo(`/s/${folder.spaceId}/f/${folder.id}`);
     }
   };
 

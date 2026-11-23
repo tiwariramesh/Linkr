@@ -37,7 +37,9 @@ import { folderPath } from '@/lib/tree';
 import type { Folder } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { setFolderCover, updateFolder, useCanEdit, useStore } from '@/store/store';
-import { focusFolderTitle, showSessionNotes, useUi } from '@/store/ui';
+import { focusFolderTitle, useUi } from '@/store/ui';
+import { navigateTo } from '@/lib/navigation';
+import { notesPath } from '@/lib/places';
 
 const menuParts = {
   Item: DropdownMenuItem,
@@ -339,19 +341,18 @@ function FolderHistory({ folder }: { folder: Folder }) {
   );
 }
 
+// Session notes open in a tab of their own.
 function NotesToggle({ folder }: { folder: Folder }) {
-  const open = useUi((state) => state.sessionNotesOpen);
   return (
     <Button
-      variant={open ? 'secondary' : 'ghost'}
+      variant="ghost"
       size="sm"
-      onClick={() => showSessionNotes(!open)}
-      aria-pressed={open}
-      title="Session notes"
+      onClick={() => navigateTo(notesPath(folder.spaceId, folder.id), { newTab: true })}
+      title="Session notes, in a new tab"
     >
       <NotebookPen />
       <span className="hidden sm:inline">Notes</span>
-      {folder.notes.trim() && !open && <span className="bg-primary size-1.5 rounded-full" aria-label="has notes" />}
+      {folder.notes.trim() && <span className="bg-primary size-1.5 rounded-full" aria-label="has notes" />}
     </Button>
   );
 }

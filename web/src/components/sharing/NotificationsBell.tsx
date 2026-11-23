@@ -1,6 +1,6 @@
 import { Bell, Check, FileText, Link2, UserPlus, Users, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router';
+import { navigateTo } from '@/lib/navigation';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -19,12 +19,11 @@ import {
 import { setMobileNav } from '@/store/ui';
 
 function Entry({ n, close }: { n: AppNotification; close: () => void }) {
-  const navigate = useNavigate();
   const d = n.data;
   const go = (path: string) => {
     close();
     setMobileNav(false);
-    navigate(path);
+    navigateTo(path);
   };
 
   let icon = <Users className="size-4" />;

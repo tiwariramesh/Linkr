@@ -64,9 +64,15 @@ function SortableItem({
   });
 
   // Plain click opens; Ctrl/Cmd/Shift-click (or any click while selecting) selects.
+  // Alt-click opens it beside; the middle button opens a new tab.
   const onClick = (event: MouseEvent) => {
     if (event.metaKey || event.ctrlKey || event.shiftKey || selecting) toggleSelected(item.id);
-    else openItem(item);
+    else openItem(item, event.altKey ? { side: true } : {});
+  };
+  const onAuxClick = (event: MouseEvent) => {
+    if (event.button !== 1) return;
+    event.preventDefault();
+    openItem(item, { newTab: true });
   };
 
   const style = { transform: CSS.Translate.toString(transform), transition };
@@ -80,6 +86,7 @@ function SortableItem({
         {...attributes}
         {...listeners}
         onClick={onClick}
+        onAuxClick={onAuxClick}
         className={cn(
           'group hover:bg-muted/60 flex cursor-pointer items-center gap-3 rounded-lg px-2 py-2 outline-none',
           selected && 'bg-primary/5 ring-primary/30 ring-1',
@@ -113,6 +120,7 @@ function SortableItem({
       {...attributes}
       {...listeners}
       onClick={onClick}
+      onAuxClick={onAuxClick}
       className={cn(
         'group bg-card relative flex cursor-pointer flex-col overflow-hidden rounded-xl border shadow-xs outline-none transition-shadow duration-(--duration-base) ease-(--ease-out-soft) hover:shadow-md',
         selected && 'ring-primary ring-2',

@@ -1,6 +1,6 @@
 import { Repeat } from 'lucide-react';
 import { useMemo, useState, type FormEvent } from 'react';
-import { useNavigate } from 'react-router';
+import { navigateTo } from '@/lib/navigation';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -23,7 +23,6 @@ import { askRunAgain, useUi } from '@/store/ui';
 const TOP_LEVEL = 'top';
 
 function RunAgainForm({ folder }: { folder: Folder }) {
-  const navigate = useNavigate();
   const folders = useStore((state) => state.folders);
   const [title, setTitle] = useState(folder.title);
   const [sessionDate, setSessionDate] = useState('');
@@ -72,7 +71,7 @@ function RunAgainForm({ folder }: { folder: Folder }) {
     if (!copy) return;
     askRunAgain(null);
     toast.success(`“${copy.title}” is ready`, { description: 'A copy of the session, linked to the original.' });
-    navigate(`/s/${copy.spaceId}/f/${copy.id}`);
+    navigateTo(`/s/${copy.spaceId}/f/${copy.id}`);
   };
 
   return (

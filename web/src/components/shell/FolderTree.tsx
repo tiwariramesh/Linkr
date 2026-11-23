@@ -3,6 +3,7 @@ import { ChevronRight, MoreHorizontal } from 'lucide-react';
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { NavLink, useParams } from 'react-router';
+import { linkHandlers } from '@/lib/navigation';
 import { useDragState, type DragData, type DropData } from '@/components/dnd/dnd';
 import { FolderGlyph } from '@/components/folders/FolderGlyph';
 import { FolderMenuItems } from '@/components/folders/FolderMenu';
@@ -126,7 +127,7 @@ function FolderNode({ folder, depth, counts }: { folder: Folder; depth: number; 
             ) : (
               <NavLink
                 to={`/s/${folder.spaceId}/f/${folder.id}`}
-                onClick={() => setMobileNav(false)}
+                {...linkHandlers(`/s/${folder.spaceId}/f/${folder.id}`, () => setMobileNav(false))}
                 onDoubleClick={() => setRenaming(true)}
                 className="flex min-w-0 flex-1 items-center gap-2 py-1 pl-0.5"
                 draggable={false}

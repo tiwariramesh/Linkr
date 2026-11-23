@@ -11,11 +11,11 @@ type Ui = {
   focusTitleFolderId: string | null;
   // The same for a just-created note.
   focusTitleItemId: string | null;
-  // The notes pane beside an open item (remembered per browser).
-  itemNotesOpen: boolean;
   paletteOpen: boolean;
-  // The session notes panel beside a folder's items (remembered per browser).
-  sessionNotesOpen: boolean;
+  // Focus mode hides the sidebar and panels, leaving the page (Ctrl+.).
+  focusMode: boolean;
+  // Phones: the list of open pages.
+  mobileTabsOpen: boolean;
   // The folder being copied with "Run again" (its dialog is open).
   runAgainFolderId: string | null;
   // Other dialogs: the open space's members and settings, a folder's public link, sending an item.
@@ -28,32 +28,6 @@ type Ui = {
   lostHighlightIds: string[];
 };
 
-const SESSION_NOTES_KEY = 'linkr-session-notes';
-const ITEM_NOTES_KEY = 'linkr-item-notes';
-
-function readFlag(key: string, fallback: boolean) {
-  try {
-    const value = localStorage.getItem(key);
-    return value === null ? fallback : value === 'open';
-  } catch {
-    return fallback;
-  }
-}
-function writeFlag(key: string, open: boolean) {
-  try {
-    localStorage.setItem(key, open ? 'open' : 'closed');
-  } catch {
-    // storage blocked
-  }
-}
-function readSessionNotesOpen() {
-  try {
-    return localStorage.getItem(SESSION_NOTES_KEY) === 'open';
-  } catch {
-    return false;
-  }
-}
-
 export const useUi = create<Ui>(() => ({
   editingItemId: null,
   settingsOpen: false,
@@ -62,9 +36,9 @@ export const useUi = create<Ui>(() => ({
   mobileNavOpen: false,
   focusTitleFolderId: null,
   focusTitleItemId: null,
-  itemNotesOpen: readFlag(ITEM_NOTES_KEY, true),
   paletteOpen: false,
-  sessionNotesOpen: readSessionNotesOpen(),
+  focusMode: false,
+  mobileTabsOpen: false,
   runAgainFolderId: null,
   spaceSettingsOpen: false,
   shareFolderId: null,
@@ -81,24 +55,13 @@ export const askMoveItems = (ids: string[] | null) => useUi.setState({ movingIte
 export const setMobileNav = (open: boolean) => useUi.setState({ mobileNavOpen: open });
 export const focusFolderTitle = (id: string | null) => useUi.setState({ focusTitleFolderId: id });
 export const focusItemTitle = (id: string | null) => useUi.setState({ focusTitleItemId: id });
-export function showItemNotes(open: boolean) {
-  useUi.setState({ itemNotesOpen: open });
-  writeFlag(ITEM_NOTES_KEY, open);
-}
 export const openSpaceSettings = (open: boolean) => useUi.setState({ spaceSettingsOpen: open });
 export const askShareFolder = (folderId: string | null) => useUi.setState({ shareFolderId: folderId });
 export const askSendItem = (itemId: string | null) => useUi.setState({ sendItemId: itemId });
 export const askRunAgain = (folderId: string | null) => useUi.setState({ runAgainFolderId: folderId });
 export const focusHighlight = (id: string | null) => useUi.setState({ focusHighlightId: id });
 export const openPalette = (open: boolean) => useUi.setState({ paletteOpen: open });
-export function showSessionNotes(open: boolean) {
-  useUi.setState({ sessionNotesOpen: open });
-  try {
-    localStorage.setItem(SESSION_NOTES_KEY, open ? 'open' : 'closed');
-  } catch {
-    // storage blocked
-  }
-}
+export const setFocusMode = (on: boolean) => useUi.setState({ focusMode: on });
 
 // Which folders are expanded in the sidebar, remembered per browser.
 const EXPANDED_KEY = 'linkr-expanded';

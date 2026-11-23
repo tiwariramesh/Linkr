@@ -110,12 +110,15 @@ export function AiWriter({
   selection,
   actions,
   onClose,
+  floating = false,
 }: {
   target: AiTarget;
   // The text selected when the writer was opened, if any.
   selection: string | null;
   actions: WriterActions;
   onClose: () => void;
+  // A card floating over a full-page note, rather than a strip under a panel's editor.
+  floating?: boolean;
 }) {
   const [instruction, setInstruction] = useState('');
   const [output, setOutput] = useState('');
@@ -206,7 +209,14 @@ export function AiWriter({
         : 'this resource';
 
   return (
-    <div className="bg-card animate-in fade-in slide-in-from-bottom-2 flex max-h-[60%] min-h-0 shrink-0 flex-col gap-2 border-t p-3 shadow-[0_-8px_24px_-12px_rgb(0_0_0/0.15)] duration-200">
+    <div
+      className={cn(
+        'bg-card animate-in fade-in slide-in-from-bottom-2 flex min-h-0 shrink-0 flex-col gap-2 p-3 duration-200',
+        floating
+          ? 'max-h-[55svh] rounded-xl border shadow-lg'
+          : 'max-h-[60%] border-t shadow-[0_-8px_24px_-12px_rgb(0_0_0/0.15)]'
+      )}
+    >
       <div className="flex items-center gap-2">
         <Sparkles className="text-primary size-4" />
         <p className="flex-1 text-sm font-medium">

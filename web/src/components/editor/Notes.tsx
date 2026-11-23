@@ -6,8 +6,10 @@ import { api } from '@/lib/api';
 import type { Folder, Item } from '@/lib/types';
 import { updateFolder, updateItem, useCanEdit } from '@/store/store';
 
+type Variant = 'page' | 'panel';
+
 // A folder's session notes: the plan, talking points, what happened.
-export function SessionNotes({ folder }: { folder: Folder }) {
+export function SessionNotes({ folder, variant = 'panel' }: { folder: Folder; variant?: Variant }) {
   const canEdit = useCanEdit();
   return (
     <BlockEditor
@@ -18,26 +20,36 @@ export function SessionNotes({ folder }: { folder: Folder }) {
       folderId={folder.id}
       editable={canEdit}
       ai={{ folderId: folder.id }}
+      variant={variant}
+      docKey={`folder:${folder.id}`}
       onSave={({ body, text }) => void updateFolder(folder.id, { body, notes: text })}
-      className="h-full"
+      className={variant === 'panel' ? 'h-full' : undefined}
     />
   );
 }
 
 // An item's notes. For a note item this is the note itself (its title is edited separately).
-export function ItemNotes({ item, className = 'h-full' }: { item: Item; className?: string }) {
+export function ItemNotes({ item, variant = 'panel' }: { item: Item; variant?: Variant }) {
   const canEdit = useCanEdit();
   return (
     <BlockEditor
       key={item.id}
       body={item.body}
       fallbackText={item.notes}
-      placeholder={item.kind === 'note' ? 'Start writing…' : 'Why it matters, what to point out, questions to ask…'}
+      placeholder={
+        item.kind === 'note'
+          ? 'Start writing…'
+          : variant === 'page'
+            ? 'What you learned, why it matters, questions to ask… (type “/” for more)'
+            : 'Why it matters, what to point out, questions to ask…'
+      }
       folderId={item.folderId}
       editable={canEdit}
       ai={{ itemId: item.id, kind: item.kind }}
+      variant={variant}
+      docKey={`item:${item.id}`}
       onSave={({ body, text }) => void updateItem(item.id, { body, notes: text })}
-      className={className}
+      className={variant === 'panel' ? 'h-full' : undefined}
     />
   );
 }

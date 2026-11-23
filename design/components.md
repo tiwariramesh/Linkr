@@ -90,6 +90,34 @@ Don't nest cards inside cards.
 - **Viewer mode:** shown once as a quiet banner; the controls are then simply absent, not disabled.
 - **Empty states:** one line saying what goes here, plus the action that fills it.
 
+## Tabs (`components/workspace/`)
+
+Each pane has a row of tabs over it (`TabBar`): the page's icon and title, an × to close (always on the
+active tab, on hover for the rest), and a dot while changes are saving.
+
+- **The active tab joins the page.** It takes the page's background and border with no bottom edge;
+  the others sit on the muted strip. With two panes, the pane being worked in marks its active tab
+  with a short primary line on top.
+- **Temporary tabs are italic.** Browsing replaces the temporary tab rather than adding one; writing
+  in it, double-clicking it, or following a link from inside it keeps it.
+- **Phones** show a count of open pages in the top bar that opens them as a list.
+
+## Panels (`components/panels/`)
+
+Tools beside a page live in one column on the right, chosen from a rail of icons (`PanelArea`). A
+panel shows only where it applies (Source and Outline while writing, Notes while reading, Ask AI
+when AI is on). The column resizes from its left edge and remembers its width and panel per kind of
+page. On phones the same panels open in a bottom sheet from a round button. New panels are one
+entry in `PANELS`.
+
+## Note page (`components/editor/NoteSurface.tsx`)
+
+Every note is written on the same page: breadcrumbs, an icon in a small card, the title (text-3xl to
+2.5rem, bold, tight tracking), then one line of details in muted 12px separated by middots, ending in
+the save state. A rule divides the header from the text. The column is reading width (50rem with the
+editor's gutter) unless the person widens it. The text is 16px at 1.7 line height. No status bars;
+the AI writer floats over the bottom of the page as a card.
+
 ## Switch (`switch.tsx`)
 
 For a setting that takes effect at once (turning AI on). Pair it with a visible label in the same

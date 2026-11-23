@@ -1,10 +1,9 @@
-import { ArchiveRestore, Eye, Inbox, LayoutGrid, List, Undo2, X } from 'lucide-react';
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { ArchiveRestore, Eye, Inbox, LayoutGrid, List, Undo2 } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
 import { useParams } from 'react-router';
 import { useShallow } from 'zustand/react/shallow';
 import { FindResourcesButton } from '@/components/ai/ResourceFinder';
 import { FolderHeader } from '@/components/folders/FolderHeader';
-import { FolderHighlights } from '@/components/highlights/HighlightList';
 import {
   FolderSearch,
   NewNoteButton,
@@ -13,6 +12,7 @@ import {
   SubfolderTiles,
 } from '@/components/folders/FolderPageParts';
 import { ItemsView } from '@/components/items/ItemsView';
+import { PanelArea } from '@/components/panels/PanelArea';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -20,14 +20,7 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { readInboxView, saveInboxView } from '@/lib/inbox-view';
 import { childFolders, folderStatus, itemCounts, itemsInFolder } from '@/lib/tree';
 import type { FolderView, Item, SortMode, Tag } from '@/lib/types';
-import { cn } from '@/lib/utils';
 import { restoreFolder, setSelection, updateFolder, useCanEdit, useStore } from '@/store/store';
-import { showSessionNotes, useUi } from '@/store/ui';
-
-// The editor is large; it loads the first time notes are opened.
-const DraftNotes = lazy(() => import('@/components/editor/Notes').then((m) => ({ default: m.DraftNotes })));
-const PANEL_TABS = { notes: 'Session notes', draft: 'My draft', highlights: 'Highlights' };
-const SessionNotes = lazy(() => import('@/components/editor/Notes').then((m) => ({ default: m.SessionNotes })));
 
 const SORT_LABELS: Record<SortMode, string> = {
   manual: 'Custom order',
@@ -63,9 +56,7 @@ function FolderContents() {
   const subfolders = useStore(useShallow((state) => childFolders(state.folders, folderId)));
   const allItems = useStore((state) => state.items);
   const tags = useStore((state) => state.tags);
-  const notesOpen = useUi((state) => state.sessionNotesOpen);
   const canEdit = useCanEdit();
-  const [panelTab, setPanelTab] = useState<'notes' | 'draft' | 'highlights'>('notes');
   const [inboxView, setInboxView] = useState(readInboxView);
   const [query, setQuery] = useState('');
 
@@ -123,10 +114,9 @@ function FolderContents() {
 
   // Trashed folders, and anything for viewers of a shared space, can be looked at but not changed.
   const readOnly = status === 'trashed' || !canEdit;
-  const showNotes = !!folder && notesOpen && !readOnly;
   return (
     <div className="flex min-h-0 flex-1">
-      <div className="min-h-0 flex-1 overflow-y-auto">
+      <div data-tab-scroll className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 p-4 pb-24 sm:p-6">
           {status === 'trashed' && folder && (
             <div className="bg-destructive/10 text-destructive flex items-center justify-between gap-3 rounded-lg px-4 py-2 text-sm">
@@ -233,48 +223,7 @@ function FolderContents() {
         </div>
         <SelectionBar />
       </div>
-      {showNotes && (
-        // Beside the items on wide screens; over them on small ones.
-        <aside className="bg-background fixed inset-0 z-40 flex flex-col lg:static lg:z-auto lg:w-[420px] lg:shrink-0 lg:border-l">
-          <div className="flex items-center justify-between border-b pr-1 pl-2">
-            <div className="flex gap-1 pt-2" role="tablist">
-              {(['notes', 'draft', 'highlights'] as const).map((tab) => (
-                <button
-                  key={tab}
-                  type="button"
-                  role="tab"
-                  aria-selected={panelTab === tab}
-                  onClick={() => setPanelTab(tab)}
-                  className={cn(
-                    '-mb-px border-b-2 px-3 pb-2 text-sm font-medium',
-                    panelTab === tab
-                      ? 'border-primary text-foreground'
-                      : 'text-muted-foreground hover:text-foreground border-transparent'
-                  )}
-                >
-                  {PANEL_TABS[tab]}
-                </button>
-              ))}
-            </div>
-            <Button variant="ghost" size="icon-sm" onClick={() => showSessionNotes(false)} aria-label="Close notes">
-              <X />
-            </Button>
-          </div>
-          <div className="min-h-0 flex-1">
-            {panelTab === 'notes' ? (
-              <Suspense>
-                <SessionNotes folder={folder} />
-              </Suspense>
-            ) : panelTab === 'draft' ? (
-              <Suspense>
-                <DraftNotes folder={folder} />
-              </Suspense>
-            ) : (
-              <FolderHighlights folder={folder} />
-            )}
-          </div>
-        </aside>
-      )}
+      {folder && status !== 'trashed' && <PanelArea kind="folder" folder={folder} />}
     </div>
   );
 }

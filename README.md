@@ -15,8 +15,11 @@ A self-hosted home for links, notes and session material: spaces, nested folders
 - **Sessions.** Give any folder a date and a term (a class, workshop, meeting or recurring topic). Finished terms go to the **Archive**, intact and one click away.
 - **Fast capture.** One box: paste a link (or several) or type a note and press Enter. The card appears at once; its title, image and type (page, video, PDF, image) fill in a moment later.
 - **Capture anywhere.** Drop files, photos, videos or PDFs anywhere in the app, or onto a folder in the sidebar, to upload them there. Links and text dragged in from other windows are saved too, and Ctrl+V with no text box focused saves whatever is on the clipboard. On a phone, use the paperclip.
-- **Split view.** Click any card to open it beside its notes. Videos play (YouTube, Vimeo or uploaded), PDFs and images open in place, and web pages show live when the site allows it, or as a clean reader copy saved when the link was added. Step through a folder with ← and →; Esc goes back.
-- **Notion-style notes.** Notes use a block editor (BlockNote): type "/" for headings, lists, checklists, toggles, tables, quotes, code, images, files and videos; drag blocks by their handle; select text to format it. Every note has its own title, and every folder has session notes beside its items. Paste a YouTube or Vimeo link to embed the player, or paste or drop an image to add it. Notes save as you type and update live on your other devices.
+- **Tabs.** Every folder, link, note and set of session notes opens in a tab with its own title, like a browser or code editor. Browsing reuses one temporary tab (in italics), so tabs don't pile up; writing in it, or double-clicking it, keeps it. Ctrl-click (or the middle button) opens a new tab, tabs can be dragged into order, and your tabs come back next time on that device.
+- **Two panes.** Open any page beside another (Alt-click, the split button, or drag a tab to the right) to write notes on one thing while reading another. Each pane has its own tabs.
+- **Read and Write.** A link or file opens in **Read** mode: the page itself (live when the site allows it, or a clean reader copy), the video playing or the PDF open, with your notes and highlights beside it. **Write** mode turns it around: your notes become the page, and the source sits small beside them, so a video keeps playing while you write. Step through a folder with ← and →.
+- **Notion-style notes.** Notes are written on a proper page, in a reading-width column (or full width) with where they live, an icon, the title and how much you've written. They use a block editor (BlockNote): type "/" for headings, lists, checklists, toggles, tables, quotes, code, images, files and videos; drag blocks by their handle; select text to format it. Every folder has session notes in a tab of their own. Paste a YouTube or Vimeo link to embed the player, or paste or drop an image to add it. Notes save as you type and update live on your other devices.
+- **Panels.** A rail of icons on the right opens tools beside any page: **Outline** (the note's headings), **Source**, **Notes**, **Highlights**, **Ask AI**, **Session notes**, **My draft** and **Details**. Resize the column or close it; **focus mode** (Ctrl+.) hides the sidebar and panels altogether.
 - **Folder pages.** Give any folder or subfolder a cover (a gradient or your own photo) and a description. Start a note in it with **New note**; search, sort and view sit together above its items (press "/" to search).
 - **Highlights and comments.** In a page's reader view, select text to highlight it in one of five colours, with a comment if you like. Highlights are listed beside the page, and every highlight in a folder gathers in its notes panel as a recap of the session, ready to copy as Markdown. They're stored with their surrounding words, so they find their place again even if the page's layout changes.
 - **Across terms.** "Run again" copies a session (or a whole course) for a new date or term, with its links, files, notes and highlights; each copy links back to its original, so you can trace a session's history. Open any link to see where else it's been used, and saving a link that's already in the space tells you where.
@@ -45,6 +48,10 @@ A self-hosted home for links, notes and session material: spaces, nested folders
 6. ~~Shared spaces with roles, notifications, and read-only pages to share a session with students; Notion-style notes, folder covers and descriptions; a documented design system~~ (done)
 7. ~~Chrome extension: save to the current session, tab groups ↔ sessions~~ (done)
 8. ~~AI with your choice of Claude, OpenAI, OpenRouter or Ollama: writing notes, asking about a resource, finding resources on a topic~~ (done)
+9. A workspace for notes, inspired by [SiYuan](https://github.com/siyuan-note/siyuan)'s features (no code from it):
+   1. ~~Tabs, two panes, Read and Write modes, panels, a note page~~ (done)
+   2. Connected notes: `[[links]]` to notes, items and blocks, backlinks, embeds, templates, daily notes, Markdown export
+   3. Richer notes: callouts, maths, diagrams, columns, PDF highlights, note history, import and export, graph view
 
 ## Run it
 
@@ -82,6 +89,25 @@ Linkr listens only on this computer by default (`HOST=127.0.0.1`). The simplest 
 Cloudflare's free plan accepts uploads of up to 100 MB, which is Linkr's default limit (`MAX_UPLOAD_MB`).
 
 The computer running Linkr must stay on and awake for other devices to reach it.
+
+## Keyboard shortcuts
+
+Browsers keep Ctrl+W and Ctrl+Tab for their own tabs, so Linkr's tab shortcuts use Alt (⌥ on a Mac).
+
+| Keys                 | Does                                              |
+| -------------------- | ------------------------------------------------- |
+| Ctrl+K               | Search everything, jump anywhere, run a command   |
+| Alt+W                | Close the tab                                     |
+| Alt+Shift+T          | Reopen the last closed tab                        |
+| Alt+1 … Alt+8, Alt+9 | Go to that tab, or the last one                   |
+| Alt+[ and Alt+]      | Previous and next tab                             |
+| Alt+\                | Open the page beside it, or close the second pane |
+| Alt+M                | Switch a link or file between Read and Write      |
+| ← and →              | Previous and next item in the folder              |
+| Ctrl+.               | Focus mode (Esc leaves it)                        |
+| /                    | Search the folder; in a note, the block menu      |
+
+Ctrl-click or middle-click opens a link in a new tab; Alt-click opens it beside.
 
 ## Browser extension
 

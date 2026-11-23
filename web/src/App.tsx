@@ -3,19 +3,15 @@ import { createBrowserRouter, Navigate, Outlet, RouterProvider, useLocation } fr
 import { AppShell } from '@/components/shell/AppShell';
 import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
-import { FolderPage } from '@/pages/FolderPage';
 import { LoginPage, RegisterPage } from '@/pages/AuthPages';
+import { presentPage, spacePages } from '@/routes';
 import { loadAppInfo, loadSession, preferredSpaceId, useStore } from '@/store/store';
 
-const ArchivePage = lazy(() => import('@/pages/ArchivePage').then((m) => ({ default: m.ArchivePage })));
-const ItemPage = lazy(() => import('@/pages/ItemPage').then((m) => ({ default: m.ItemPage })));
 const ConnectExtensionPage = lazy(() =>
   import('@/pages/ConnectExtensionPage').then((m) => ({ default: m.ConnectExtensionPage }))
 );
-const PresentPage = lazy(() => import('@/pages/PresentPage').then((m) => ({ default: m.PresentPage })));
 const PublicPage = lazy(() => import('@/pages/PublicPage').then((m) => ({ default: m.PublicPage })));
 const StyleguidePage = lazy(() => import('@/pages/StyleguidePage').then((m) => ({ default: m.StyleguidePage })));
-const TrashPage = lazy(() => import('@/pages/TrashPage').then((m) => ({ default: m.TrashPage })));
 
 function Splash() {
   return (
@@ -87,46 +83,7 @@ const router = createBrowserRouter([
           </Suspense>
         ),
       },
-      {
-        path: '/s/:spaceId',
-        element: <AppShell />,
-        children: [
-          { index: true, element: <FolderPage /> },
-          { path: 'f/:folderId', element: <FolderPage /> },
-          {
-            path: 'i/:itemId',
-            element: (
-              <Suspense>
-                <ItemPage />
-              </Suspense>
-            ),
-          },
-          {
-            path: 'present/:folderId',
-            element: (
-              <Suspense>
-                <PresentPage />
-              </Suspense>
-            ),
-          },
-          {
-            path: 'archive',
-            element: (
-              <Suspense>
-                <ArchivePage />
-              </Suspense>
-            ),
-          },
-          {
-            path: 'trash',
-            element: (
-              <Suspense>
-                <TrashPage />
-              </Suspense>
-            ),
-          },
-        ],
-      },
+      { path: '/s/:spaceId', element: <AppShell />, children: [...spacePages, presentPage] },
     ],
   },
   // The design system, live (design/README.md is the written guide). No sign-in, no data.
