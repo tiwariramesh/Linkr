@@ -12,6 +12,7 @@ import { clearItemStorage, filePath } from './files.ts';
 import { newId } from './ids.ts';
 import { enqueueFetch } from './link-queue.ts';
 import { folderPositionAtEnd } from './positions.ts';
+import { remapTargets } from './note-index.ts';
 
 export type RunAgainOptions = {
   title: string;
@@ -131,7 +132,7 @@ export function runAgain(sourceId: string, actorId: string, options: RunAgainOpt
             sessionDate: isRoot ? options.sessionDate : null,
             term: isRoot ? options.term : folder.term ? options.term : null,
             view: folder.view,
-            body: options.notes ? folder.body : null,
+            body: options.notes ? remapTargets(folder.body, folderIds, itemIds) : null,
             notes: options.notes ? folder.notes : '',
             copiedFrom: folder.id,
             createdBy: actorId,
@@ -151,7 +152,7 @@ export function runAgain(sourceId: string, actorId: string, options: RunAgainOpt
             folderId: folderIds.get(item.folderId!)!,
             // A note's text is its content, not notes about it, so it always comes along.
             notes: options.notes || item.kind === 'note' ? item.notes : '',
-            body: options.notes || item.kind === 'note' ? item.body : null,
+            body: options.notes || item.kind === 'note' ? remapTargets(item.body, folderIds, itemIds) : null,
             fileId: item.fileId ? fileIds.get(item.fileId)! : null,
             createdBy: actorId,
             createdAt: now,

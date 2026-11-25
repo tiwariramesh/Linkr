@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import { and, eq, isNotNull, sql } from 'drizzle-orm';
 import { db } from '../db/client.ts';
-import { folders, items, noteBlocks, noteDocs, noteLinks } from '../db/schema.ts';
+import { bookmarks, folders, items, noteBlocks, noteDocs, noteLinks } from '../db/schema.ts';
 import type { Tx } from '../events.ts';
 
 // Keeps the note index (note_blocks, note_links) in step with notes. Every write goes through
@@ -30,23 +30,38 @@ export function parseTarget(target: unknown): { kind: DocKind; id: string; block
   return match ? { kind: match[1] as DocKind, id: match[2], block: match[3] ?? null } : null;
 }
 
+// Bodies are only checked to be JSON documents when saved, so the reader trusts nothing about their
+// shape: odd values are skipped, and nesting deeper than any real note stops being read.
+const MAX_DEPTH = 64;
+const isObject = (value: unknown): value is Json => !!value && typeof value === 'object' && !Array.isArray(value);
+
 // A block's words, including what its references and tags say.
-function inlineText(content: unknown, onLink?: (part: Json) => void): string {
+function inlineText(content: unknown, onLink?: (part: Json) => void, depth = 0): string {
   if (typeof content === 'string') return content;
+  if (depth > MAX_DEPTH) return '';
   if (Array.isArray(content)) {
     return content
-      .map((part: Json) => {
-        if (part?.type === 'ref' || part?.type === 'tag') onLink?.(part);
-        if (typeof part?.text === 'string') return part.text;
-        if (part?.type === 'ref') return String((part.props as Json | undefined)?.label ?? '');
-        if (part?.type === 'tag') return `#${String((part.props as Json | undefined)?.label ?? '')}`;
-        return inlineText(part?.content, onLink);
+      .map((part: unknown) => {
+        if (typeof part === 'string') return part;
+        if (!isObject(part)) return '';
+        if (part.type === 'ref' || part.type === 'tag') onLink?.(part);
+        if (typeof part.text === 'string') return part.text;
+        const props = isObject(part.props) ? part.props : {};
+        if (part.type === 'ref') return String(props.label ?? '');
+        if (part.type === 'tag') return `#${String(props.label ?? '')}`;
+        return inlineText(part.content, onLink, depth + 1);
       })
       .join('');
   }
-  if (content && typeof content === 'object' && Array.isArray((content as Json).rows)) {
-    return ((content as { rows: { cells: unknown[] }[] }).rows ?? [])
-      .map((row) => row.cells.map((cell) => inlineText((cell as Json)?.content ?? cell, onLink)).join(' | '))
+  if (isObject(content) && Array.isArray(content.rows)) {
+    return content.rows
+      .map((row: unknown) =>
+        isObject(row) && Array.isArray(row.cells)
+          ? row.cells
+              .map((cell: unknown) => inlineText(isObject(cell) ? (cell.content ?? cell) : cell, onLink, depth + 1))
+              .join(' | ')
+          : ''
+      )
       .join('\n');
   }
   return '';
@@ -55,20 +70,21 @@ function inlineText(content: unknown, onLink?: (part: Json) => void): string {
 export function readNote(body: string | null): { blocks: Row[]; links: Link[] } {
   const blocks: Row[] = [];
   const links: Link[] = [];
-  let parsed: Json | null = null;
+  let parsed: unknown = null;
   try {
     parsed = body ? JSON.parse(body) : null;
   } catch {
     parsed = null;
   }
-  if (parsed?.type !== 'blocks' || !Array.isArray(parsed.blocks)) return { blocks, links };
+  if (!isObject(parsed) || parsed.type !== 'blocks' || !Array.isArray(parsed.blocks)) return { blocks, links };
 
-  const walk = (block: Json) => {
-    const id = typeof block?.id === 'string' ? block.id : null;
+  const walk = (block: unknown, depth: number) => {
+    if (!isObject(block) || depth > MAX_DEPTH) return;
+    const id = typeof block.id === 'string' ? block.id : null;
     if (!id) return;
-    const props = (block.props ?? {}) as Json;
+    const props = isObject(block.props) ? block.props : {};
     const text = inlineText(block.content, (part) => {
-      const partProps = (part.props ?? {}) as Json;
+      const partProps = isObject(part.props) ? part.props : {};
       if (part.type === 'tag' && typeof partProps.tagId === 'string') {
         links.push({ fromBlock: id, toKind: 'tag', toId: partProps.tagId, toBlock: null, via: 'tag' });
       }
@@ -87,10 +103,44 @@ export function readNote(body: string | null): { blocks: Row[]; links: Link[] } 
       level: block.type === 'heading' && typeof props.level === 'number' ? props.level : null,
       text: text.slice(0, 4000),
     });
-    if (Array.isArray(block.children)) (block.children as Json[]).forEach(walk);
+    if (Array.isArray(block.children)) for (const child of block.children) walk(child, depth + 1);
   };
-  (parsed.blocks as Json[]).forEach(walk);
+  for (const block of parsed.blocks) walk(block, 0);
   return { blocks, links };
+}
+
+// Run again copies a folder's notes for a new term. Links and embeds that pointed inside the copied
+// folders now point at the copies (block ids are kept, so "#<blockId>" still finds its block).
+export function remapTargets(body: string | null, folderIds: Map<string, string>, itemIds: Map<string, string>) {
+  if (!body || !body.includes(':')) return body;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(body);
+  } catch {
+    return body;
+  }
+  let changed = false;
+  const remap = (target: unknown) => {
+    const found = parseTarget(target);
+    const next = found && (found.kind === 'item' ? itemIds : folderIds).get(found.id);
+    if (!found || !next) return target;
+    changed = true;
+    return `${found.kind}:${next}${found.block ? `#${found.block}` : ''}`;
+  };
+  const visit = (value: unknown, depth: number): void => {
+    if (depth > MAX_DEPTH * 2) return;
+    if (Array.isArray(value)) {
+      for (const entry of value) visit(entry, depth + 1);
+      return;
+    }
+    if (!isObject(value)) return;
+    if ((value.type === 'ref' || value.type === 'blockEmbed') && isObject(value.props)) {
+      value.props.target = remap(value.props.target);
+    }
+    for (const inner of Object.values(value)) visit(inner, depth + 1);
+  };
+  visit(parsed, 0);
+  return changed ? JSON.stringify(parsed) : body;
 }
 
 function removeNote(tx: Tx, kind: DocKind, id: string) {
@@ -111,7 +161,11 @@ export function reindexNote(tx: Tx, kind: DocKind, id: string) {
       ? tx.select({ spaceId: items.spaceId, body: items.body }).from(items).where(eq(items.id, id)).get()
       : tx.select({ spaceId: folders.spaceId, body: folders.body }).from(folders).where(eq(folders.id, id)).get();
   if (!row) {
+    // Gone for good (purged): its bookmarks go with it.
     removeNote(tx, kind, id);
+    tx.delete(bookmarks)
+      .where(and(eq(bookmarks.docKind, kind), eq(bookmarks.docId, id)))
+      .run();
     return;
   }
   const hash = crypto
@@ -161,8 +215,18 @@ export function refreshNoteIndex() {
       .all()
       .map((row) => ['folder', row.id] as const),
   ];
+  // One note at a time, so a note that can't be read is skipped (and reported) rather than stopping
+  // the server from starting.
+  for (const [kind, id] of docs) {
+    try {
+      db.transaction((tx) => reindexNote(tx, kind, id));
+    } catch (error) {
+      console.error(`Couldn't index ${kind} ${id}:`, error);
+    }
+  }
   db.transaction((tx) => {
-    for (const [kind, id] of docs) reindexNote(tx, kind, id);
+    tx.run(sql`DELETE FROM bookmarks WHERE (doc_kind = 'item' AND doc_id NOT IN (SELECT id FROM items))
+      OR (doc_kind = 'folder' AND doc_id NOT IN (SELECT id FROM folders))`);
     tx.run(sql`DELETE FROM note_docs WHERE (doc_kind = 'item' AND doc_id NOT IN (SELECT id FROM items))
       OR (doc_kind = 'folder' AND doc_id NOT IN (SELECT id FROM folders))`);
     tx.run(sql`DELETE FROM note_blocks WHERE NOT EXISTS (SELECT 1 FROM note_docs d

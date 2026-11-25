@@ -981,6 +981,86 @@ describe('Linkr API', () => {
     assert.deepEqual((await call('GET', `/api/notes/item/${target.id}/backlinks`)).body.links, []);
   });
 
+  test('the note index copes with odd bodies, follows run again, the Trash and deleted bookmarked blocks', async () => {
+    const { call, spaceId } = await signUp('indexer');
+    const doc = (blocks: unknown[]) => JSON.stringify({ type: 'blocks', blocks });
+    const para = (id: string, content: unknown) => ({ id, type: 'paragraph', props: {}, content, children: [] });
+
+    // Bodies the server accepts but no editor would write: saving and later writes still work.
+    const odd = (await call('POST', '/api/items', { spaceId, kind: 'note', title: 'Odd' })).body;
+    let deep: Record<string, unknown> = para('deep', 'bottom');
+    for (let i = 0; i < 300; i++) deep = { id: `d${i}`, type: 'paragraph', content: 'x', children: [deep] };
+    const oddBody = doc([
+      {
+        id: 't',
+        type: 'table',
+        content: { rows: [{}, null, { cells: [null, 'a', { content: [{ type: 'text', text: 'b' }] }] }] },
+      },
+      { id: 'n', type: 'paragraph', content: [null, 7, { type: 'ref', props: null }, { type: 'tag' }] },
+      null,
+      'text',
+      deep,
+    ]);
+    assert.equal((await call('PATCH', `/api/items/${odd.id}`, { body: oddBody, notes: 'odd' })).status, 200);
+    assert.equal((await call('PATCH', `/api/items/${odd.id}`, { title: 'Odd, renamed' })).status, 200);
+
+    // Run again: links and embeds inside the copied folder point at the copies.
+    const week = (await call('POST', '/api/folders', { spaceId, title: 'Week 5', sessionDate: '2026-03-01' })).body;
+    const reading = (await call('POST', '/api/items', { spaceId, folderId: week.id, kind: 'note', title: 'Reading' }))
+      .body;
+    await call('PATCH', `/api/items/${reading.id}`, {
+      body: doc([para('r1', [{ type: 'text', text: 'Key idea', styles: {} }])]),
+      notes: 'Key idea',
+    });
+    await call('PATCH', `/api/folders/${week.id}`, {
+      body: doc([
+        para('w1', [{ type: 'ref', props: { target: `item:${reading.id}`, label: 'Reading' } }]),
+        { id: 'w2', type: 'blockEmbed', props: { target: `item:${reading.id}#r1` }, children: [] },
+      ]),
+      notes: 'Reading',
+    });
+    const copy = (
+      await call('POST', `/api/folders/${week.id}/run-again`, { title: 'Week 5', sessionDate: '2026-09-01' })
+    ).body;
+    const snap = (await call('GET', `/api/spaces/${spaceId}/snapshot`)).body;
+    const copiedReading = snap.items.find(
+      (i: { folderId: string; title: string }) => i.folderId === copy.id && i.title === 'Reading'
+    );
+    const copiedNotes = JSON.parse(snap.folders.find((f: { id: string }) => f.id === copy.id).body);
+    assert.equal(copiedNotes.blocks[0].content[0].props.target, `item:${copiedReading.id}`);
+    assert.equal(copiedNotes.blocks[1].props.target, `item:${copiedReading.id}#r1`);
+    const originalBack = (await call('GET', `/api/notes/item/${reading.id}/backlinks`)).body.links;
+    assert.deepEqual(
+      originalBack.map((l: { docId: string }) => l.docId),
+      [week.id]
+    );
+    const copyBack = (await call('GET', `/api/notes/item/${copiedReading.id}/backlinks`)).body.links;
+    assert.deepEqual(
+      copyBack.map((l: { docId: string }) => l.docId),
+      [copy.id]
+    );
+
+    // Trashing a folder hides the notes inside it from backlinks and block search.
+    await call('POST', `/api/folders/${copy.id}/trash`);
+    assert.deepEqual((await call('GET', `/api/notes/item/${reading.id}/backlinks`)).body.links.length, 1);
+    const found = (await call('GET', `/api/spaces/${spaceId}/blocks?q=key%20idea`)).body.blocks;
+    assert.deepEqual(
+      found.map((b: { docId: string }) => b.docId),
+      [reading.id]
+    );
+
+    // A bookmark whose block is deleted drops out of the list.
+    await call('POST', `/api/spaces/${spaceId}/bookmarks`, {
+      docKind: 'item',
+      docId: reading.id,
+      blockId: 'r1',
+      label: 'Key idea',
+    });
+    assert.equal((await call('GET', `/api/spaces/${spaceId}/bookmarks`)).body.bookmarks.length, 1);
+    await call('PATCH', `/api/items/${reading.id}`, { body: doc([para('r2', 'Other')]), notes: 'Other' });
+    assert.equal((await call('GET', `/api/spaces/${spaceId}/bookmarks`)).body.bookmarks.length, 0);
+  });
+
   test('deleting an account removes its Personal space and everything in it', async () => {
     const { call, spaceId } = await signUp('leaver');
     await call('POST', '/api/items', { spaceId, kind: 'note', notes: 'bye' });

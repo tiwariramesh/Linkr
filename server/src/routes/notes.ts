@@ -23,26 +23,39 @@ function loadDoc(userId: string, kind: DocKind, id: string, minimum: 'viewer' | 
   return { spaceId: folder.spaceId, title: folder.title };
 }
 
-// Titles of the notes blocks belong to, leaving out anything in the Trash.
+// Folders in the Trash, with everything inside them (trashing a folder marks only the folder).
+function trashedFolders(spaceId: string): Set<string> {
+  const rows = db.all<{ id: string }>(sql`
+    WITH RECURSIVE gone(id) AS (
+      SELECT id FROM folders WHERE space_id = ${spaceId} AND deleted_at IS NOT NULL
+      UNION SELECT f.id FROM folders f JOIN gone g ON f.parent_id = g.id
+    )
+    SELECT id FROM gone`);
+  return new Set(rows.map((row) => row.id));
+}
+
+// Titles of the notes blocks belong to, leaving out anything in the Trash (or in a trashed folder).
 function liveDocs(spaceId: string, rows: { docKind: DocKind; docId: string }[]) {
   const itemIds = [...new Set(rows.filter((r) => r.docKind === 'item').map((r) => r.docId))];
   const folderIds = [...new Set(rows.filter((r) => r.docKind === 'folder').map((r) => r.docId))];
   const titles = new Map<string, string>();
+  if (!itemIds.length && !folderIds.length) return titles;
+  const gone = trashedFolders(spaceId);
   if (itemIds.length) {
     for (const row of db
-      .select({ id: items.id, title: items.title })
+      .select({ id: items.id, title: items.title, folderId: items.folderId })
       .from(items)
       .where(and(eq(items.spaceId, spaceId), inArray(items.id, itemIds), isNull(items.deletedAt)))
       .all())
-      titles.set(`item:${row.id}`, row.title);
+      if (!row.folderId || !gone.has(row.folderId)) titles.set(`item:${row.id}`, row.title);
   }
   if (folderIds.length) {
     for (const row of db
       .select({ id: folders.id, title: folders.title })
       .from(folders)
-      .where(and(eq(folders.spaceId, spaceId), inArray(folders.id, folderIds), isNull(folders.deletedAt)))
+      .where(and(eq(folders.spaceId, spaceId), inArray(folders.id, folderIds)))
       .all())
-      titles.set(`folder:${row.id}`, row.title);
+      if (!gone.has(row.id)) titles.set(`folder:${row.id}`, row.title);
   }
   return titles;
 }
@@ -172,9 +185,24 @@ export const noteRoutes = new Hono<AppEnv>()
       .orderBy(asc(bookmarks.createdAt))
       .all();
     const titles = liveDocs(spaceId, rows);
+    // A bookmark whose block has since been deleted from its note isn't shown.
+    const blockIds = [...new Set(rows.map((row) => row.blockId))];
+    const present = new Set(
+      blockIds.length
+        ? db
+            .select({ docKind: noteBlocks.docKind, docId: noteBlocks.docId, blockId: noteBlocks.blockId })
+            .from(noteBlocks)
+            .where(and(eq(noteBlocks.spaceId, spaceId), inArray(noteBlocks.blockId, blockIds)))
+            .all()
+            .map((row) => `${row.docKind}:${row.docId}#${row.blockId}`)
+        : []
+    );
     return c.json({
       bookmarks: rows
-        .filter((row) => titles.has(`${row.docKind}:${row.docId}`))
+        .filter(
+          (row) =>
+            titles.has(`${row.docKind}:${row.docId}`) && present.has(`${row.docKind}:${row.docId}#${row.blockId}`)
+        )
         .map((row) => ({
           id: row.id,
           docKind: row.docKind,
