@@ -15,19 +15,48 @@ import { useEditors } from '@/store/editors';
 
 type Match = { from: number; to: number };
 
+// Matches within each block's text, across formatting (bold, links) that splits it into pieces.
 function findMatches(docKey: string, query: string): Match[] {
   const editor = useEditors.getState().entries[docKey]?.editor;
   if (!editor || !query) return [];
   const needle = query.toLowerCase();
   const out: Match[] = [];
   editor._tiptapEditor.state.doc.descendants((node, pos) => {
-    if (!node.isText || !node.text) return;
-    const text = node.text.toLowerCase();
-    for (let at = text.indexOf(needle); at !== -1; at = text.indexOf(needle, at + needle.length)) {
-      out.push({ from: pos + at, to: pos + at + needle.length });
+    if (!node.isTextblock) return true;
+    // The block's text, and where each character sits in the document. A link or tag chip counts
+    // as one character nothing can match.
+    let text = '';
+    const at: number[] = [];
+    node.forEach((child, offset) => {
+      const start = pos + 1 + offset;
+      if (child.isText && child.text) {
+        for (let i = 0; i < child.text.length; i++) at.push(start + i);
+        text += child.text;
+      } else {
+        at.push(start);
+        text += '\uFFFC';
+      }
+    });
+    const lower = text.toLowerCase();
+    for (let i = lower.indexOf(needle); i !== -1; i = lower.indexOf(needle, i + needle.length)) {
+      out.push({ from: at[i], to: at[i + needle.length - 1] + 1 });
     }
+    return false;
   });
   return out;
+}
+
+// Replaces one match with plain text (never read as HTML or Markdown).
+function replaceAt(docKey: string, match: Match, replacement: string) {
+  useEditors
+    .getState()
+    .entries[docKey]?.editor._tiptapEditor.chain()
+    .command(({ tr }) => {
+      if (replacement) tr.insertText(replacement, match.from, match.to);
+      else tr.delete(match.from, match.to);
+      return true;
+    })
+    .run();
 }
 
 export function FindReplace({ docKey, editable, onClose }: { docKey: string; editable: boolean; onClose: () => void }) {
@@ -52,11 +81,16 @@ export function FindReplace({ docKey, editable, onClose }: { docKey: string; edi
     select(matches[next]);
   };
   const replaceOne = () => {
-    const tiptap = useEditors.getState().entries[docKey]?.editor._tiptapEditor;
     const match = matches[Math.min(index, matches.length - 1)];
-    if (!tiptap || !match) return;
-    tiptap.chain().insertContentAt(match, replacement).run();
-    select(findMatches(docKey, query)[Math.min(index, matches.length - 2)]);
+    if (!match) return;
+    replaceAt(docKey, match, replacement);
+    // On to the next match after the text just put in (which may itself match: "cat" → "cats").
+    const after = match.from + replacement.length;
+    const rest = findMatches(docKey, query);
+    const next = rest.findIndex((m) => m.from >= after);
+    const pick = next === -1 ? 0 : next;
+    setIndex(pick);
+    select(rest[pick]);
   };
   const replaceAll = () => {
     const tiptap = useEditors.getState().entries[docKey]?.editor._tiptapEditor;
@@ -195,7 +229,7 @@ export function NoteMenu({ docKey, title, onFind }: { docKey: string; title: str
 // Opened at a block (a backlink, a bookmark, a block link): scroll to it and flash it. The flash is a
 // passing style rule: the editor undoes changes made directly to its own elements.
 export function useGoToBlock(docKey: string) {
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const blockId = params.get('b');
   const entry = useEditors((state) => state.entries[docKey]);
   useEffect(() => {
@@ -212,13 +246,20 @@ export function useGoToBlock(docKey: string) {
         style.dataset.blockFlash = blockId;
         style.textContent = `.bn-block-outer${selector} > .bn-block > .bn-block-content { border-radius: var(--radius-sm); animation: block-flash 1.8s var(--ease-out-soft); }`;
         document.head.append(style);
-        timer = window.setTimeout(() => style?.remove(), 1900);
+        const flash = style;
+        window.setTimeout(() => flash.remove(), 1900);
+        // Done with it: coming back to this tab later shouldn't jump to the block again.
+        setParams(
+          (current) => {
+            const next = new URLSearchParams(current);
+            next.delete('b');
+            return next;
+          },
+          { replace: true }
+        );
       } else if (tries++ < 25) timer = window.setTimeout(go, 100);
     };
     go();
-    return () => {
-      window.clearTimeout(timer);
-      style?.remove();
-    };
-  }, [blockId, entry]);
+    return () => window.clearTimeout(timer);
+  }, [blockId, entry, setParams]);
 }

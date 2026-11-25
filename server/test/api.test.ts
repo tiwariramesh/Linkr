@@ -1061,6 +1061,42 @@ describe('Linkr API', () => {
     assert.equal((await call('GET', `/api/spaces/${spaceId}/bookmarks`)).body.bookmarks.length, 0);
   });
 
+  test('public folder pages keep links inside the folder and make outside links plain', async () => {
+    const { call, spaceId } = await signUp('publisher');
+    const doc = (blocks: unknown[]) => JSON.stringify({ type: 'blocks', blocks });
+    const folder = (await call('POST', '/api/folders', { spaceId, title: 'Open week' })).body;
+    const inside = (await call('POST', '/api/items', { spaceId, folderId: folder.id, kind: 'note', title: 'Shared' }))
+      .body;
+    const secret = (await call('POST', '/api/items', { spaceId, kind: 'note', title: 'Private diary' })).body;
+    await call('PATCH', `/api/items/${inside.id}`, {
+      body: doc([
+        {
+          id: 'p1',
+          type: 'paragraph',
+          props: {},
+          content: [
+            { type: 'ref', props: { target: `item:${inside.id}`, label: 'Shared' } },
+            { type: 'text', text: ' and ', styles: {} },
+            { type: 'ref', props: { target: `item:${secret.id}#x`, label: 'My secret plans for Friday' } },
+          ],
+          children: [],
+        },
+      ]),
+      notes: 'Shared and My secret plans for Friday',
+    });
+    const token = (await call('PATCH', `/api/folders/${folder.id}/share`, { enabled: true })).body.shareToken;
+    const page = (await (await fetch(`${BASE}/api/public/${token}`)).json()) as {
+      folder: { id: string };
+      items: { id: string; body: string; notes: string }[];
+    };
+    const note = page.items.find((i) => i.id === inside.id)!;
+    assert.equal(page.folder.id, folder.id);
+    assert.ok(note.body.includes(`item:${inside.id}`), 'links inside the folder stay');
+    assert.ok(!note.body.includes('secret') && !note.body.includes(secret.id), 'outside links leave no trace');
+    assert.ok(!note.notes.includes('secret'), 'nor in the plain text');
+    assert.match(note.notes, /a private note/);
+  });
+
   test('deleting an account removes its Personal space and everything in it', async () => {
     const { call, spaceId } = await signUp('leaver');
     await call('POST', '/api/items', { spaceId, kind: 'note', notes: 'bye' });

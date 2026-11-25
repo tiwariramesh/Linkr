@@ -208,7 +208,12 @@ export function TagsPanel() {
   const focus = useUi((state) => state.tagFocus);
   const [selected, setSelected] = useState<string | null>(focus);
   const [notes, setNotes] = useState<DocGroup[] | null>(null);
-  if (focus && focus !== selected) setSelected(focus);
+  // Take the tag clicked in a note, then clear it so it opens the panel only once.
+  useEffect(() => {
+    if (!focus) return;
+    setSelected(focus);
+    useUi.setState({ tagFocus: null });
+  }, [focus]);
 
   const counts = useMemo(() => {
     const map = new Map<string, number>();
@@ -253,7 +258,6 @@ export function TagsPanel() {
             type="button"
             onClick={() => {
               setSelected(tag.id === selected ? null : tag.id);
-              useUi.setState({ tagFocus: null });
             }}
             className={cn(
               'rounded-full border px-2.5 py-0.5 text-xs transition-colors duration-(--duration-fast)',

@@ -235,3 +235,34 @@ export function refreshNoteIndex() {
       WHERE d.doc_kind = note_links.from_kind AND d.doc_id = note_links.from_id)`);
   });
 }
+
+// A note on a public folder page. Links to anything outside the shared folder become plain words: a
+// block link's label is that block's text, which mustn't leak from a private note.
+export function publicBody(body: string | null, shared: Set<string>) {
+  if (!body || !body.includes('"ref"')) return body;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(body);
+  } catch {
+    return body;
+  }
+  const visit = (value: unknown, depth: number): void => {
+    if (depth > MAX_DEPTH * 2) return;
+    if (Array.isArray(value)) {
+      value.forEach((entry, index) => {
+        if (isObject(entry) && entry.type === 'ref') {
+          const target = parseTarget(isObject(entry.props) ? entry.props.target : null);
+          if (!target || !shared.has(`${target.kind}:${target.id}`)) {
+            value[index] = { type: 'text', text: 'a private note', styles: { italic: true } };
+            return;
+          }
+        }
+        visit(entry, depth + 1);
+      });
+      return;
+    }
+    if (isObject(value)) for (const inner of Object.values(value)) visit(inner, depth + 1);
+  };
+  visit(parsed, 0);
+  return JSON.stringify(parsed);
+}

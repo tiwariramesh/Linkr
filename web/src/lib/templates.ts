@@ -2,7 +2,8 @@ import { blocksToText, headlessEditor, type Block, type PartialBlock } from '@/c
 import { itemPath } from '@/lib/items';
 import { navigateTo } from '@/lib/navigation';
 import type { Folder, Item } from '@/lib/types';
-import { createFolder, createItem, updateItem, useStore } from '@/store/store';
+import { toast } from 'sonner';
+import { canEditNow, createFolder, createItem, updateItem, useStore } from '@/store/store';
 
 // Note templates: a few built in, plus your own, which are ordinary notes kept in a folder called
 // "Templates" (so they sync and can be edited like any note). {{date}}, {{time}}, {{title}} and
@@ -52,10 +53,26 @@ const BUILT_IN: Template[] = [
 
 export const TEMPLATES_FOLDER = 'Templates';
 
+// Your templates folder: a top-level folder called Templates (not one inside a course).
 export function templatesFolder(folders: Record<string, Folder>): Folder | undefined {
   return Object.values(folders).find(
-    (folder) => !folder.deletedAt && folder.title.trim().toLowerCase() === TEMPLATES_FOLDER.toLowerCase()
+    (folder) =>
+      !folder.deletedAt &&
+      !folder.archivedAt &&
+      folder.parentId === null &&
+      folder.title.trim().toLowerCase() === TEMPLATES_FOLDER.toLowerCase()
   );
+}
+
+// crypto.randomUUID exists only on secure pages (https, localhost); Linkr is often opened over plain
+// http on a home network, where getRandomValues still works.
+function newBlockId() {
+  if (typeof crypto.randomUUID === 'function') return crypto.randomUUID();
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
 export function listTemplates(): Template[] {
@@ -116,7 +133,7 @@ export function templateBlocks(template: Template, vars: TemplateVars): PartialB
       for (const [key, inner] of Object.entries(value)) {
         // Fresh ids: the same template used twice mustn't share block ids (links point at them).
         if (key === 'id') {
-          out.id = crypto.randomUUID();
+          out.id = newBlockId();
           continue;
         }
         out[key] = key === 'text' && typeof inner === 'string' ? fill(inner, vars) : copy(inner);
@@ -169,7 +186,16 @@ const dayKey = (date = new Date()) =>
 
 // Today's note, in the Daily notes folder: opened if it exists, written from the "Daily note"
 // template (yours, if you've made one with that name) if not.
-export async function openTodaysNote() {
+// Clicking Today again while the first is still being made opens that one, not a second note.
+let openingToday: Promise<void> | null = null;
+export function openTodaysNote() {
+  openingToday ??= openToday().finally(() => {
+    openingToday = null;
+  });
+  return openingToday;
+}
+
+async function openToday() {
   const state = useStore.getState();
   if (!state.spaceId) return;
   const key = dayKey();
@@ -177,15 +203,22 @@ export async function openTodaysNote() {
   let folder = Object.values(state.folders).find(
     (f) => !f.deletedAt && f.parentId === null && f.title.trim().toLowerCase() === DAILY_FOLDER.toLowerCase()
   );
-  folder ??= await createFolder({ parentId: null, title: DAILY_FOLDER, icon: '📅' });
-  if (!folder) return;
-  const existing = Object.values(useStore.getState().items).find(
-    (item) => item.folderId === folder.id && item.kind === 'note' && !item.deletedAt && item.title.startsWith(key)
+  const folderId = folder?.id;
+  const existing = Object.values(state.items).find(
+    (item) =>
+      item.folderId === folderId && !!folderId && item.kind === 'note' && !item.deletedAt && item.title.startsWith(key)
   );
   if (existing) {
     navigateTo(itemPath(existing));
     return;
   }
+  // Someone who can only view the space can read today's note, not start one.
+  if (!canEditNow()) {
+    toast('No note for today yet', { description: 'Only people who can edit this space can start one.' });
+    return;
+  }
+  folder ??= await createFolder({ parentId: null, title: DAILY_FOLDER, icon: '📅' });
+  if (!folder || !useStore.getState().folders[folder.id]) return;
   const templates = listTemplates();
   const template =
     templates.find((t) => t.source === 'mine' && t.name.trim().toLowerCase() === 'daily note') ??

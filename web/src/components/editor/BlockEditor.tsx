@@ -1,6 +1,7 @@
 import '@blocknote/shadcn/style.css';
 import { BlockNoteEditor, filterSuggestionItems, insertOrUpdateBlockForSlashMenu } from '@blocknote/core';
 import { SuggestionMenu } from '@blocknote/core/extensions';
+import type { Transaction } from '@tiptap/pm/state';
 import {
   FormattingToolbar,
   FormattingToolbarController,
@@ -43,6 +44,7 @@ import { useTheme } from '@/lib/theme';
 import { cn } from '@/lib/utils';
 import { useAiOn } from '@/store/ai';
 import { bumpEditor, registerEditor, setSaveStatus } from '@/store/editors';
+import { useStore } from '@/store/store';
 import { keepActiveTab } from '@/store/workspace';
 import { uploadFiles, whenUploaded } from '@/store/uploads';
 
@@ -213,7 +215,7 @@ function AskAiButton({ onClick }: { onClick: () => void }) {
 }
 
 // Zooming into a block hides everything else (by CSS, so editing carries on in the real note).
-function zoomStyle(editor: Editor, blockId: string, scope: string): string | null {
+function zoomStyle(editor: Editor, blockId: string, scope: string, extra: string[]): string | null {
   const path: Block[] = [];
   const find = (list: Block[]): boolean => {
     for (const block of list) {
@@ -227,7 +229,7 @@ function zoomStyle(editor: Editor, blockId: string, scope: string): string | nul
   if (!find(editor.document as Block[])) return null;
   const target = path[path.length - 1];
   const parentList = (path.length > 1 ? path[path.length - 2].children : editor.document) as Block[];
-  const shown = [target.id];
+  const shown = [target.id, ...extra.filter((id) => id !== target.id && editor.getBlock(id))];
   if (target.type === 'heading') {
     const level = (target.props as { level?: number }).level ?? 1;
     for (const next of parentList.slice(parentList.findIndex((b) => b.id === target.id) + 1)) {
@@ -236,7 +238,8 @@ function zoomStyle(editor: Editor, blockId: string, scope: string): string | nul
     }
   }
   const ancestors = path.slice(0, -1).map((block) => block.id);
-  const sel = (id: string) => `${scope} .bn-block-outer[data-id="${id}"]`;
+  // Ids come from the stored note, which other members of a shared space can write: escape them.
+  const sel = (id: string) => `${scope} .bn-block-outer[data-id="${CSS.escape(id)}"]`;
   return [
     `${scope} .bn-block-group > .bn-block-outer { display: none; }`,
     [...ancestors, ...shown].map((id) => `${sel(id)}`).join(', ') + ' { display: block; }',
@@ -246,6 +249,17 @@ function zoomStyle(editor: Editor, blockId: string, scope: string): string | nul
       : '',
   ].join('\n');
 }
+
+// "@", "[[" and "#" open their menus only where a word starts (so "me@example.com", "issue #12" and
+// "C#" stay text), and never in code.
+const startsWord = (tr: Transaction) => {
+  const { $from } = tr.selection;
+  if ($from.parent.type.spec.code || $from.marks().some((mark) => mark.type.name === 'code')) return false;
+  const before = $from.parent.textBetween(Math.max(0, $from.parentOffset - 2), $from.parentOffset, undefined, ' ');
+  // For "[[" the first "[" is already typed, so look one further back.
+  const previous = before.endsWith('[') ? before.slice(0, -1) : before;
+  return previous === '' || /[\s([{"'“‘]$/.test(previous);
+};
 
 type WriterState = { selection: string | null; range: { from: number; to: number } | null; blockId: string | null };
 
@@ -286,7 +300,15 @@ export function BlockEditor({
   docKey?: string;
 }) {
   const pane = usePane();
-  const [zoomId, setZoomId] = useState<string | null>(null);
+  const [zoomId, setZoomIdState] = useState<string | null>(null);
+  // Blocks made while zoomed in (Enter at the end of the zoomed block), so they stay in view.
+  const [zoomExtra, setZoomExtra] = useState<string[]>([]);
+  // Bumped on every change while zoomed in, so the zoom follows the note.
+  const [, setZoomTick] = useState(0);
+  const setZoomId = (id: string | null) => {
+    setZoomIdState(id);
+    setZoomExtra([]);
+  };
   const [picker, setPicker] = useState<'embed' | 'template' | null>(null);
   const scope = useMemo(() => `bn-scope-${Math.random().toString(36).slice(2, 9)}`, []);
   const theme = useTheme((state) => state.resolved);
@@ -332,18 +354,22 @@ export function BlockEditor({
     editable,
     zoom: (blockId) => setZoomId(blockId),
   };
-  const zoomCss = zoomId ? zoomStyle(editor, zoomId, `.${scope}`) : null;
+  const zoomCss = zoomId ? zoomStyle(editor, zoomId, `.${scope}`, zoomExtra) : null;
+  // The zoomed block was deleted: show the whole note again.
+  useEffect(() => {
+    if (zoomId && !editor.getBlock(zoomId)) setZoomId(null);
+  });
   const zoomLabel = zoomId ? (editor.getBlock(zoomId) ? inlineText(editor.getBlock(zoomId)!.content) : '') : '';
-  // "[[" opens the same menu as "@".
   const onKeyDownCapture = (event: React.KeyboardEvent) => {
     if (event.key === 'Escape' && zoomId && !document.querySelector('.bn-suggestion-menu')) setZoomId(null);
-    if (event.key !== '[' || !editable) return;
-    const { $from, empty } = editor._tiptapEditor.state.selection;
-    if (!empty || $from.parentOffset < 1) return;
-    if ($from.parent.textBetween($from.parentOffset - 1, $from.parentOffset) !== '[') return;
-    event.preventDefault();
-    editor._tiptapEditor.commands.deleteRange({ from: $from.pos - 1, to: $from.pos });
-    openMentions();
+  };
+  // Template {{title}} and {{folder}}: the note being written in.
+  const templateVars = () => {
+    const { items, folders } = useStore.getState();
+    const [kind, id] = (docKey ?? '').split(':');
+    const item = kind === 'item' ? items[id] : undefined;
+    const folder = kind === 'folder' ? folders[id] : item?.folderId ? folders[item.folderId] : undefined;
+    return { title: item?.title ?? folder?.title ?? '', folder: folder?.title ?? 'Inbox' };
   };
   useEffect(() => {
     if (!isPage || !docKey) return;
@@ -413,6 +439,11 @@ export function BlockEditor({
         if (applying.current) return;
         dirty.current = true;
         setStatus('editing');
+        if (zoomId) {
+          setZoomTick((n) => n + 1);
+          const cursor = editor.getTextCursorPosition().block.id;
+          if (cursor !== zoomId && !zoomExtra.includes(cursor)) setZoomExtra((list) => [...list, cursor]);
+        }
         // Writing in a temporary tab keeps it.
         keepActiveTab(pane);
         window.clearTimeout(timer.current);
@@ -433,8 +464,21 @@ export function BlockEditor({
           )
         }
       />
-      <SuggestionMenuController triggerCharacter="@" getItems={(query) => mentionItems(editor, query, noteContext)} />
-      <SuggestionMenuController triggerCharacter="#" getItems={async (query) => tagItems(editor, query, editable)} />
+      <SuggestionMenuController
+        triggerCharacter="@"
+        shouldOpen={startsWord}
+        getItems={(query) => mentionItems(editor, query, noteContext)}
+      />
+      <SuggestionMenuController
+        triggerCharacter="[["
+        shouldOpen={startsWord}
+        getItems={(query) => mentionItems(editor, query, noteContext)}
+      />
+      <SuggestionMenuController
+        triggerCharacter="#"
+        shouldOpen={startsWord}
+        getItems={async (query) => tagItems(editor, query, editable)}
+      />
       <SideMenuController sideMenu={(props) => <SideMenu {...props} dragHandleMenu={NoteBlockMenu} />} />
       {aiOn && (
         <FormattingToolbarController
@@ -469,7 +513,7 @@ export function BlockEditor({
       <TemplatePicker
         open={picker === 'template'}
         onClose={() => setPicker(null)}
-        onPick={(template: Template) => insertBelow(templateBlocks(template, {}))}
+        onPick={(template: Template) => insertBelow(templateBlocks(template, templateVars()))}
       />
     </>
   );

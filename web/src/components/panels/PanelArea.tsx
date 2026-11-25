@@ -28,6 +28,7 @@ import { cn } from '@/lib/utils';
 import { useAiOn } from '@/store/ai';
 import { setPanelWidth, showPanel, togglePanel, usePanels, type PanelId, type PanelKind } from '@/store/panels';
 import { useCanEdit } from '@/store/store';
+import { isFocusedPane, usePane } from '@/components/workspace/pane';
 import { useUi } from '@/store/ui';
 
 // The column on the right of a page: tools that work alongside it, chosen from a rail of icons
@@ -211,10 +212,12 @@ export function PanelArea(props: { kind: PanelKind; item?: Item; folder?: Folder
   const tagFocus = useUi((state) => state.tagFocus);
   const linkKey = props.item ? `item:${props.item.id}` : props.folder ? `folder:${props.folder.id}` : undefined;
   const context: Context = { ...props, linkKey, aiOn, canEdit };
-  // A #tag clicked in a note opens the Tags panel.
+  const pane = usePane();
+  // A #tag clicked in a note opens the Tags panel, once, in the pane it was clicked in (the Tags
+  // panel takes the tag and clears it).
   useEffect(() => {
-    if (tagFocus) showPanel(props.kind, 'tags');
-  }, [tagFocus, props.kind]);
+    if (tagFocus && isFocusedPane(pane)) showPanel(props.kind, 'tags');
+  }, [tagFocus, props.kind, pane]);
   const available = PANELS.filter((panel) => panel.show(context));
   if (!available.length || focusMode) return null;
   const active = available.find((panel) => panel.id === placement.active) ?? available[0];

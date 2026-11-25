@@ -1,4 +1,4 @@
-import { SideMenuExtension } from '@blocknote/core/extensions';
+import { SideMenuExtension, SuggestionMenu } from '@blocknote/core/extensions';
 import {
   BlockColorsItem,
   DragHandleMenu,
@@ -115,7 +115,8 @@ export async function mentionItems(
         insertRef(editor, makeTarget(`${block.docKind}:${block.docId}`, block.blockId), block.text.slice(0, 80)),
     })),
   ];
-  if (q && context.editable) {
+  // A query with spaces in it is more likely a sentence carrying on than a title: no "New note".
+  if (q && context.editable && !/\s$/.test(query) && (query.match(/\s/g)?.length ?? 0) < 2) {
     out.push({
       title: `New note “${query.trim()}”`,
       subtext: 'Create it and link to it',
@@ -133,6 +134,11 @@ export async function mentionItems(
 
 // "#": the space's tags, or a new one.
 export function tagItems(editor: Editor, query: string, editable: boolean): DefaultReactSuggestionItem[] {
+  // Tags are single words: a space means the "#" was just text.
+  if (/\s/.test(query)) {
+    editor.getExtension(SuggestionMenu)?.closeMenu();
+    return [];
+  }
   const q = query.trim().toLowerCase();
   const tags = Object.values(useStore.getState().tags)
     .filter((tag) => !q || tag.title.toLowerCase().includes(q))
@@ -182,7 +188,7 @@ const label = (block: Block) => inlineText(block.content).trim().slice(0, 120) |
 async function moveSectionToNote(editor: Editor, block: Block, folderId: string | null) {
   const section = (pickBlocks(editor.document as never, block.id) ?? [block]) as Block[];
   const title = label(block);
-  const rest = section.slice(1);
+  const rest = [...(block.children ?? []), ...section.slice(1)] as Block[];
   const item = await createItem({ kind: 'note', title, folderId });
   if (!item) return;
   if (rest.length) {

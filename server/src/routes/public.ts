@@ -6,6 +6,18 @@ import { HttpError, rateLimiter, type AppEnv } from '../http.ts';
 import { readCover } from '../lib/covers.ts';
 import { fileResponse } from './files.ts';
 import { itemImageResponse } from './items.ts';
+import { publicBody, readNote } from '../lib/note-index.ts';
+
+// A shared note's body with outside links made plain, and its text made again from that body.
+function publicNotes(body: string | null, notes: string, shared: Set<string>) {
+  const clean = publicBody(body, shared);
+  if (!clean || clean === body) return { body: clean, text: notes };
+  const text = readNote(clean)
+    .blocks.map((block) => block.text)
+    .filter(Boolean)
+    .join('\n');
+  return { body: clean, text };
+}
 
 // Public, read-only pages for folders shared with a link (/p/<token>). No sign-in: the token is the
 // key. Only the folder's own items are shown; private item notes never are, and session notes only
@@ -46,8 +58,11 @@ export const publicRoutes = new Hono<AppEnv>()
         .flatMap((item) => (item.fileId ? db.select().from(files).where(eq(files.id, item.fileId)).all() : []))
         .map((f) => [f.id, f])
     );
+    // What links on the page may point at: the folder itself and what's in it.
+    const shared = new Set([`folder:${folder.id}`, ...list.map((item) => `item:${item.id}`)]);
     return c.json({
       folder: {
+        id: folder.id,
         title: folder.title,
         description: folder.description,
         // Uploaded covers are served below; gradients are just names.
@@ -56,7 +71,7 @@ export const publicRoutes = new Hono<AppEnv>()
         color: folder.color,
         sessionDate: folder.sessionDate,
         term: folder.term,
-        notes: folder.shareNotes ? { body: folder.body, text: folder.notes } : null,
+        notes: folder.shareNotes ? publicNotes(folder.body, folder.notes, shared) : null,
         updatedAt: folder.updatedAt,
       },
       items: list.map((item) => {
@@ -71,8 +86,9 @@ export const publicRoutes = new Hono<AppEnv>()
           favicon: item.favicon,
           hasImage: !!item.image,
           // A note's text is its content; notes *about* links stay private.
-          notes: item.kind === 'note' ? item.notes : '',
-          body: item.kind === 'note' ? item.body : null,
+          ...(item.kind === 'note'
+            ? (({ body, text }) => ({ body, notes: text }))(publicNotes(item.body, item.notes, shared))
+            : { notes: '', body: null }),
           file: file ? { id: file.id, name: file.name, mime: file.mime, size: file.size } : null,
           updatedAt: item.updatedAt,
         };

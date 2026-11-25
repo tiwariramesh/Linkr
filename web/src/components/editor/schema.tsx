@@ -2,7 +2,8 @@ import { BlockNoteEditor, BlockNoteSchema, defaultBlockSpecs, defaultInlineConte
 import { createReactBlockSpec, createReactInlineContentSpec } from '@blocknote/react';
 import DOMPurify from 'dompurify';
 import { CornerDownRight, FileText, Folder as FolderIcon, Link2Off } from 'lucide-react';
-import { useMemo, type FormEvent, type MouseEvent } from 'react';
+import { useContext, useEffect, useState, type FormEvent, type MouseEvent } from 'react';
+import { LinkContext } from '@/components/editor/linkContext';
 import { videoEmbedUrl } from '@/lib/embed';
 import { openTarget, parseTarget, targetPath, useTargetTitle } from '@/lib/targets';
 import { cn } from '@/lib/utils';
@@ -86,8 +87,18 @@ const followProps = (target: string) => ({
 // the note renames its references.
 function RefChip({ target, label }: { target: string; label: string }) {
   const parsed = parseTarget(target);
-  const title = useTargetTitle(target);
+  const resolver = useContext(LinkContext);
+  const storeTitle = useTargetTitle(target);
+  const title = resolver ? resolver.title(target) : storeTitle;
   const gone = title === null;
+  // On a public page: plain text, since the reader can't open anything outside the shared folder.
+  if (resolver) {
+    return (
+      <span contentEditable={false} className="text-primary font-medium">
+        {(parsed?.block ? label : title) || label || 'a note'}
+      </span>
+    );
+  }
   const Icon = gone ? Link2Off : parsed?.block ? CornerDownRight : parsed?.kind === 'folder' ? FolderIcon : FileText;
   const text = parsed?.block ? label || title || 'Block' : (title ?? label) || 'Untitled';
   return (
@@ -122,6 +133,8 @@ const RefInline = createReactInlineContentSpec(
 // #tag: one of the space's tags, written into the text. Clicking it shows what else uses it.
 function TagChip({ tagId, label }: { tagId: string; label: string }) {
   const title = useStore((state) => state.tags[tagId]?.title);
+  const resolver = useContext(LinkContext);
+  if (resolver) return <span className="text-primary">#{label}</span>;
   return (
     <span
       contentEditable={false}
@@ -187,16 +200,31 @@ function embedHtml(body: string | null | undefined, blockId: string | null): str
   if (parsed?.type !== 'blocks' || !parsed.blocks) return null;
   const picked = pickBlocks(parsed.blocks, blockId);
   if (!picked?.length) return null;
-  return DOMPurify.sanitize(headlessEditor().blocksToHTMLLossy(picked as never));
+  try {
+    return DOMPurify.sanitize(headlessEditor().blocksToHTMLLossy(picked as never));
+  } catch {
+    // A note the editor can't read (an unknown block, odd props) shows as missing, not a crash.
+    return null;
+  }
 }
 
 function EmbedView({ target }: { target: string }) {
   const parsed = parseTarget(target);
-  const title = useTargetTitle(target);
-  const body = useStore((state) =>
+  const resolver = useContext(LinkContext);
+  const storeTitle = useTargetTitle(target);
+  const storeBody = useStore((state) =>
     parsed ? (parsed.kind === 'item' ? state.items[parsed.id]?.body : state.folders[parsed.id]?.body) : null
   );
-  const html = useMemo(() => embedHtml(body, parsed?.block ?? null), [body, parsed?.block]);
+  const title = resolver ? resolver.title(target) : storeTitle;
+  const body = resolver ? resolver.body(target) : storeBody;
+  const block = parsed?.block ?? null;
+  // BlockNote draws links and tags to HTML with React itself (flushSync), which React refuses during
+  // a render: so the HTML is made after it, outside React's work.
+  const [html, setHtml] = useState<string | null | undefined>(undefined);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setHtml(embedHtml(body, block)), 0);
+    return () => window.clearTimeout(timer);
+  }, [body, block]);
   return (
     <div
       contentEditable={false}
@@ -207,13 +235,16 @@ function EmbedView({ target }: { target: string }) {
         className="text-muted-foreground hover:text-foreground mb-1 flex items-center gap-1 text-xs"
         {...followProps(target)}
       >
-        <CornerDownRight className="size-3" /> {title ?? 'A note that is gone'}
+        <CornerDownRight className="size-3" />{' '}
+        {title ?? (resolver ? 'A note that isn’t shared' : 'A note that is gone')}
       </button>
       {html ? (
         <div className="prose prose-sm dark:prose-invert max-w-none" dangerouslySetInnerHTML={{ __html: html }} />
-      ) : (
-        <p className="text-muted-foreground text-sm italic">This block no longer exists.</p>
-      )}
+      ) : html === null ? (
+        <p className="text-muted-foreground text-sm italic">
+          {resolver && title === null ? 'Not part of this shared folder.' : 'This block no longer exists.'}
+        </p>
+      ) : null}
     </div>
   );
 }

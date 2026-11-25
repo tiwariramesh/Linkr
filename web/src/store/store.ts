@@ -219,11 +219,23 @@ export function catchUp(): Promise<void> {
   return catchingUp;
 }
 
+// One live connection per page, open only while the page is in view. Browsers allow just six
+// connections to a server over plain http, shared by every tab: a hidden tab, or a page kept in the
+// back/forward cache, holding one open would soon leave new pages waiting to load. Coming back
+// catches up on whatever changed meanwhile.
 let events: EventSource | null = null;
+let syncWanted = false;
+let connectedBefore = false;
+let hiddenTimer = 0;
 
 function startSync() {
-  if (events) return;
-  let connectedBefore = false;
+  syncWanted = true;
+  connect();
+}
+
+function connect() {
+  window.clearTimeout(hiddenTimer);
+  if (events || !syncWanted || document.visibilityState === 'hidden') return;
   events = new EventSource('/api/events');
   events.addEventListener('ready', () => {
     // Reconnected after sleep or a network change: we may have missed updates.
@@ -259,10 +271,26 @@ export async function refreshSpaces() {
   }
 }
 
-function stopSync() {
+function disconnect() {
+  window.clearTimeout(hiddenTimer);
   events?.close();
   events = null;
 }
+
+function stopSync() {
+  syncWanted = false;
+  connectedBefore = false;
+  disconnect();
+}
+
+// A tab in the background lets its connection go after a while; leaving the page (or its going
+// into the back/forward cache) lets it go at once.
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') connect();
+  else hiddenTimer = window.setTimeout(disconnect, 30_000);
+});
+window.addEventListener('pagehide', disconnect);
+window.addEventListener('pageshow', connect);
 
 export async function createSpace(name: string): Promise<Space | undefined> {
   const id = newId();
