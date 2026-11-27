@@ -132,3 +132,47 @@ mark.flash {
     box-shadow: 0 0 0 3px transparent;
   }
 }
+
+/* PDF highlights (components/preview/PdfViewer.tsx): boxes over the page, under the pointer. */
+.linkr-highlights {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 3;
+  mix-blend-mode: multiply;
+}
+.linkr-highlights > div {
+  position: absolute;
+  border-radius: 2px;
+  background: rgb(253 224 71 / 0.55);
+}
+.linkr-highlights > [data-color='green'] {
+  background: rgb(134 239 172 / 0.6);
+}
+.linkr-highlights > [data-color='blue'] {
+  background: rgb(147 197 253 / 0.6);
+}
+.linkr-highlights > [data-color='pink'] {
+  background: rgb(249 168 212 / 0.6);
+}
+.linkr-highlights > [data-color='purple'] {
+  background: rgb(216 180 254 / 0.6);
+}
+.linkr-highlights > [data-comment] {
+  border-bottom: 2px dotted rgb(0 0 0 / 0.35);
+}
+.linkr-highlights > .flash {
+  animation: highlight-flash 1.5s ease-out;
+}
+.pdf-container .pdfViewer .page {
+  margin: 12px auto;
+  box-shadow: var(--elevation-lg, 0 1px 4px rgb(0 0 0 / 0.15));
+}
+/* Dark mode: pages dimmed to dark grey with the colours kept, highlights shown as they are. */
+.dark .pdf-dim .canvasWrapper {
+  filter: invert(0.88) hue-rotate(180deg);
+}
+.dark .pdf-dim .linkr-highlights {
+  mix-blend-mode: screen;
+  opacity: 0.6;
+}

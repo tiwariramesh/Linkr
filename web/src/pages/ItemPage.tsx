@@ -247,6 +247,8 @@ function ItemView() {
     setModeState('read');
     setLinkMode('reader');
   }
+  // PDF highlights are in the PDF viewer, shown in Read mode.
+  if (focusId && item?.kind === 'pdf' && mode !== 'read') setModeState('read');
 
   // Previous and next follow the folder's order on screen.
   const siblings = useMemo(() => {

@@ -225,12 +225,38 @@ export const highlights = sqliteTable(
       .notNull()
       .default('yellow'),
     comment: text('comment').notNull().default(''),
+    // PDFs: the page the passage starts on (from 1; `start` is then its offset in that page's text)
+    // and the boxes covering it, as fractions of the page so they scale with zoom. Null on reader copies.
+    page: integer('page'),
+    rects: text('rects', { mode: 'json' }).$type<HighlightRect[]>(),
     createdBy: text('created_by').references(() => user.id, { onDelete: 'set null' }),
     createdAt: text('created_at').notNull(),
     updatedAt: text('updated_at').notNull(),
   },
   (t) => [index('highlights_item_idx').on(t.itemId), index('highlights_space_idx').on(t.spaceId)]
 );
+
+export type HighlightRect = { page: number; x: number; y: number; w: number; h: number };
+
+// Text read out of an item once and kept, for Ask AI and search: an uploaded or linked PDF's text, or
+// a YouTube video's transcript. `ref` is what it was read from (file ID, PDF link or video ID), so a
+// changed source is read again. `status` 'none' means there is nothing to read (a scanned PDF, a
+// video without captions; `reason` says which); 'failed' is tried again later.
+export const itemTexts = sqliteTable('item_texts', {
+  itemId: text('item_id')
+    .primaryKey()
+    .references(() => items.id, { onDelete: 'cascade' }),
+  source: text('source', { enum: ['pdf', 'transcript'] }).notNull(),
+  ref: text('ref').notNull(),
+  status: text('status', { enum: ['ready', 'none', 'failed'] }).notNull(),
+  reason: text('reason'),
+  // The plain text (pages or transcript lines joined), which is what search indexes (texts_fts, 0012).
+  text: text('text').notNull().default(''),
+  // PDFs: { pages: [start offset of each page in `text`], truncated? }.
+  // Transcripts: { language, languageName, auto, segments: [{ start, dur, text }] } (seconds).
+  data: text('data', { mode: 'json' }).$type<Record<string, unknown>>(),
+  updatedAt: text('updated_at').notNull(),
+});
 
 // Uploaded files. The bytes live on disk at data/files/<itemId>/<fileId>.
 export const files = sqliteTable(

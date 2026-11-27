@@ -11,6 +11,7 @@ export type PanelId =
   | 'backlinks'
   | 'highlights'
   | 'ask'
+  | 'transcript'
   | 'session'
   | 'draft'
   | 'bookmarks'

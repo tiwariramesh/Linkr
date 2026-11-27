@@ -4,7 +4,7 @@ import { and, asc, eq, gt, inArray, isNull } from 'drizzle-orm';
 import { generateKeyBetween } from 'fractional-indexing';
 import { config } from '../config.ts';
 import { db, nowIso } from '../db/client.ts';
-import { files, folders, highlights, itemContent, items, itemTags } from '../db/schema.ts';
+import { files, folders, highlights, itemContent, items, itemTags, itemTexts } from '../db/schema.ts';
 import { mutate, type Tx } from '../events.ts';
 import { HttpError } from '../http.ts';
 import { copyCover } from './covers.ts';
@@ -176,6 +176,12 @@ export function runAgain(sourceId: string, actorId: string, options: RunAgainOpt
         for (const content of tx.select().from(itemContent).where(inArray(itemContent.itemId, oldItemIds)).all()) {
           tx.insert(itemContent)
             .values({ ...content, itemId: itemIds.get(content.itemId)! })
+            .run();
+        }
+        // PDF text and transcripts too, so the copies needn't be read again.
+        for (const read of tx.select().from(itemTexts).where(inArray(itemTexts.itemId, oldItemIds)).all()) {
+          tx.insert(itemTexts)
+            .values({ ...read, itemId: itemIds.get(read.itemId)!, ref: fileIds.get(read.ref) ?? read.ref })
             .run();
         }
         for (const tag of tx.select().from(itemTags).where(inArray(itemTags.itemId, oldItemIds)).all()) {

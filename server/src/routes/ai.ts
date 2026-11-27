@@ -263,7 +263,7 @@ export const aiRoutes = new Hono<AppEnv>()
     );
     const ai = activeConfig(userId);
     const source = input.itemId
-      ? await itemSource(loadItem(userId, input.itemId, 'viewer'))
+      ? await itemSource(loadItem(userId, input.itemId, 'viewer'), input.instruction)
       : folderSource(loadFolder(userId, input.folderId!, 'viewer'));
     const content = writePrompt({ source, ...input });
     return streamText(c, (signal) =>
@@ -293,7 +293,7 @@ export const aiRoutes = new Hono<AppEnv>()
     const item = loadItem(userId, c.req.param('id'), 'viewer');
     const ai = activeConfig(userId);
     const history = loadChat(item.id, userId);
-    const source = await itemSource(item);
+    const source = await itemSource(item, question);
     // The source rides on the first question, so a long conversation doesn't repeat it.
     const recent = history.slice(-20).map((message) => ({ role: message.role, content: message.content }));
     while (recent[0]?.role === 'assistant') recent.shift();

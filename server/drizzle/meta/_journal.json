@@ -78,6 +78,13 @@
       "when": 1795425729272,
       "tag": "0010_note_index",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "6",
+      "when": 1795600000000,
+      "tag": "0012_pdf_transcripts",
+      "breakpoints": true
     }
   ]
 }

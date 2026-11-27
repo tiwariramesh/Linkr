@@ -6,7 +6,9 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { after, before, describe, test } from 'node:test';
+import Database from 'better-sqlite3';
 import { generateKeyBetween } from 'fractional-indexing';
+import { makePdf } from './fixtures/make-pdf.ts';
 
 const PORT = 18000 + Math.floor(Math.random() * 1000);
 const BASE = `http://127.0.0.1:${PORT}`;
@@ -1095,6 +1097,86 @@ describe('Linkr API', () => {
     assert.ok(!note.body.includes('secret') && !note.body.includes(secret.id), 'outside links leave no trace');
     assert.ok(!note.notes.includes('secret'), 'nor in the plain text');
     assert.match(note.notes, /a private note/);
+  });
+
+  test('PDFs: text read after upload, searchable, highlighted by page; transcripts kept and searchable', async () => {
+    const host = await signUp('pdf_host');
+    const guest = await signUp('pdf_guest');
+    const team = (await host.call('POST', '/api/spaces', { name: 'Reading group' })).body;
+    const invite = (await host.call('POST', `/api/spaces/${team.id}/invites`, { login: 'pdf_guest', role: 'viewer' }))
+      .body;
+    await guest.call('POST', `/api/invites/${invite.id}/accept`);
+    const bytes = makePdf([['Cognitive load theory'], ['Worked examples reduce extraneous load for novices']]);
+    const uploaded = await host.send(
+      'POST',
+      `/api/items/upload?spaceId=${team.id}&name=${encodeURIComponent('Load.pdf')}`,
+      bytes,
+      'application/pdf'
+    );
+    assert.equal(uploaded.status, 201);
+    const item = uploaded.body;
+
+    // Read in the background after upload; ?wait reads it now if it hasn't been yet.
+    const text = (await host.call('GET', `/api/items/${item.id}/text?wait`)).body;
+    assert.deepEqual([text.status, text.pages], ['ready', 2]);
+    assert.ok(text.words >= 8);
+    const pdf = await host.send('GET', `/api/items/${item.id}/pdf`);
+    assert.equal(pdf.status, 200);
+    assert.ok(pdf.bytes.equals(bytes));
+    const hits = (await host.call('GET', `/api/spaces/${team.id}/search?q=extraneous`)).body.hits;
+    assert.deepEqual(
+      hits.map((h: { id: string; field: string }) => [h.id, h.field]),
+      [[item.id, 'page']]
+    );
+
+    const rects = [{ page: 2, x: 0.1, y: 0.08, w: 0.5, h: 0.02 }];
+    const mark = { itemId: item.id, quote: 'Worked examples', suffix: ' reduce', start: 0, page: 2, rects };
+    assert.equal((await guest.call('POST', '/api/highlights', mark)).status, 403, 'viewers can’t highlight');
+    assert.equal((await host.call('POST', '/api/highlights', { ...mark, rects: [] })).status, 422);
+    const created = await host.call('POST', '/api/highlights', { ...mark, comment: 'Use in week 4' });
+    assert.equal(created.status, 201, JSON.stringify(created.body));
+    assert.deepEqual([created.body.page, created.body.rects], [2, rects]);
+    const seen = (await guest.call('GET', `/api/spaces/${team.id}/snapshot`)).body.highlights;
+    assert.deepEqual(
+      seen.map((h: { id: string; page: number }) => [h.id, h.page]),
+      [[created.body.id, 2]],
+      'viewers can read them'
+    );
+    assert.equal((await guest.call('DELETE', `/api/highlights/${created.body.id}`)).status, 403);
+    assert.equal((await host.call('DELETE', `/api/highlights/${created.body.id}`)).status, 204);
+
+    // Transcripts: saved ones are served without asking YouTube (seeded here; tests stay offline).
+    const video = (await host.call('POST', '/api/items', { spaceId: team.id, url: 'https://youtu.be/dQw4w9WgXcQ' }))
+      .body;
+    const sqlite = new Database(path.join(dataDir, 'linkr.db'));
+    sqlite
+      .prepare(
+        `INSERT INTO item_texts (item_id, source, ref, status, text, data, updated_at)
+         VALUES (?, 'transcript', 'dQw4w9WgXcQ', 'ready', ?, ?, ?)`
+      )
+      .run(
+        video.id,
+        '[0:00] Desirable difficulties make learning stick',
+        JSON.stringify({
+          language: 'en',
+          languageName: 'English',
+          auto: false,
+          segments: [{ start: 0, dur: 3, text: 'Desirable difficulties make learning stick' }],
+        }),
+        new Date().toISOString()
+      );
+    sqlite.close();
+    const transcript = (await guest.call('GET', `/api/items/${video.id}/transcript`)).body;
+    assert.deepEqual(
+      [transcript.status, transcript.segments[0].text],
+      ['ready', 'Desirable difficulties make learning stick']
+    );
+    const found = (await host.call('GET', `/api/spaces/${team.id}/search?q=desirable difficulties`)).body.hits;
+    assert.deepEqual(
+      found.map((h: { id: string; field: string }) => [h.id, h.field]),
+      [[video.id, 'transcript']]
+    );
+    assert.equal((await host.call('GET', `/api/items/${item.id}/transcript`)).status, 422);
   });
 
   test('deleting an account removes its Personal space and everything in it', async () => {

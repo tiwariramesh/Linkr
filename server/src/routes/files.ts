@@ -24,6 +24,7 @@ import {
 } from '../lib/files.ts';
 import { idSchema, newId } from '../lib/ids.ts';
 import { UPLOAD_THUMBNAIL, writeCachedImage } from '../lib/images.ts';
+import { queuePdfText } from '../lib/pdf-text.ts';
 import { isValidPosition, itemPositionsAtTop } from '../lib/positions.ts';
 
 const THUMBNAIL_TYPES = ['image/webp', 'image/jpeg', 'image/png'];
@@ -152,6 +153,8 @@ export const fileRoutes = new Hono<AppEnv>()
       clearItemStorage([id]);
       throw error;
     }
+    // Its text is read in the background, for Ask AI and search.
+    if (mime === 'application/pdf') queuePdfText(id);
     return c.json(getItemWire(id), 201);
   })
   // A small preview made by the browser (photos are resized, videos give a frame).
