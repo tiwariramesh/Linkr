@@ -337,7 +337,7 @@ export function CommandPalette() {
       onOpenChange={(next) => !next && close()}
       title="Search Linkr"
       description="Find items and folders, or run an action"
-      className="sm:max-w-xl"
+      className="sm:top-[16svh] sm:max-w-xl"
     >
       {/* Results are ranked here, so cmdk's own filtering is off. */}
       <Command shouldFilter={false} loop>

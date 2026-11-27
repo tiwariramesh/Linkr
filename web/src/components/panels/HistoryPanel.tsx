@@ -45,9 +45,9 @@ function useDocBody(docKey: string) {
 function LineText({ line, className }: { line: Line; className?: string }) {
   return (
     <span className={className}>
-      {line.mark && <span className="text-muted-foreground mr-1.5 text-[11px]">{line.mark}</span>}
+      {line.mark && <span className="text-muted-foreground mr-1.5 text-xs">{line.mark}</span>}
       {line.text || <span className="text-muted-foreground italic">empty</span>}
-      {line.attrs && <span className="text-muted-foreground ml-2 text-[11px]">[{line.attrs}]</span>}
+      {line.attrs && <span className="text-muted-foreground ml-2 text-xs">[{line.attrs}]</span>}
     </span>
   );
 }
@@ -64,7 +64,7 @@ function Changes({ rows }: { rows: DiffRow[] }) {
   const flushRun = (key: number) => {
     if (run)
       out.push(
-        <li key={`same-${key}`} className="text-muted-foreground py-1 text-center text-[11px]">
+        <li key={`same-${key}`} className="text-muted-foreground py-1 text-center text-xs">
           {run} unchanged {run === 1 ? 'block' : 'blocks'}
         </li>
       );
@@ -80,7 +80,7 @@ function Changes({ rows }: { rows: DiffRow[] }) {
     if (row.kind === 'changed') {
       out.push(
         <li key={index} style={indent} className="border-l-2 border-amber-500/70 bg-amber-500/5 py-1 pr-2 text-sm">
-          {row.line.mark && <span className="text-muted-foreground mr-1.5 text-[11px]">{row.line.mark}</span>}
+          {row.line.mark && <span className="text-muted-foreground mr-1.5 text-xs">{row.line.mark}</span>}
           {row.parts.map((part, i) => (
             <span
               key={i}
@@ -93,7 +93,7 @@ function Changes({ rows }: { rows: DiffRow[] }) {
             </span>
           ))}
           {row.before.attrs !== row.line.attrs && (
-            <span className="text-muted-foreground ml-2 text-[11px]">
+            <span className="text-muted-foreground ml-2 text-xs">
               [{row.before.attrs || 'no properties'} → {row.line.attrs || 'no properties'}]
             </span>
           )}
@@ -343,8 +343,8 @@ export function HistoryPanel({ docKey }: { docKey: string }) {
                 <span className="font-medium" title={when(version.savedAt)}>
                   {timeAgo(version.savedAt)}
                 </span>
-                {i === 0 && <span className="bg-primary/10 text-primary rounded px-1.5 text-[11px]">Now</span>}
-                {version.reason === 'restore' && <span className="bg-muted rounded px-1.5 text-[11px]">Restored</span>}
+                {i === 0 && <span className="bg-primary/10 text-primary rounded px-1.5 text-xs">Now</span>}
+                {version.reason === 'restore' && <span className="bg-muted rounded px-1.5 text-xs">Restored</span>}
                 <span className="text-muted-foreground ml-auto truncate text-xs">
                   {version.author ? (version.author.id === me ? 'You' : version.author.name) : 'Earlier'}
                 </span>

@@ -1,4 +1,4 @@
-import { ArchiveRestore, Eye, Inbox, LayoutGrid, List, Undo2 } from 'lucide-react';
+import { ArchiveRestore, Eye, LayoutGrid, List, Undo2 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useParams } from 'react-router';
 import { useShallow } from 'zustand/react/shallow';
@@ -7,6 +7,7 @@ import { FolderHeader } from '@/components/folders/FolderHeader';
 import {
   FolderSearch,
   NewNoteButton,
+  PageTitle,
   QuickAdd,
   SelectionBar,
   SubfolderTiles,
@@ -20,6 +21,7 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { readInboxView, saveInboxView } from '@/lib/inbox-view';
 import { childFolders, folderStatus, itemCounts, itemsInFolder } from '@/lib/tree';
 import type { FolderView, Item, SortMode, Tag } from '@/lib/types';
+import { cn } from '@/lib/utils';
 import { restoreFolder, setSelection, updateFolder, useCanEdit, useStore } from '@/store/store';
 
 const SORT_LABELS: Record<SortMode, string> = {
@@ -37,6 +39,37 @@ function matches(item: Item, tags: Record<string, Tag>, query: string) {
     item.notes.toLowerCase().includes(q) ||
     item.description.toLowerCase().includes(q) ||
     item.tagIds.some((id) => tags[id]?.title.toLowerCase().includes(q.replace(/^#/, '')))
+  );
+}
+
+function EmptyItems({
+  query,
+  onClear,
+  title,
+  hint,
+}: {
+  query: string;
+  onClear: () => void;
+  title: string;
+  hint: string;
+}) {
+  return (
+    <div className="item-in flex flex-col items-center gap-1 rounded-xl border border-dashed px-6 py-12 text-center">
+      {query ? (
+        <>
+          <p className="text-sm font-medium">Nothing matches “{query}”</p>
+          <p className="text-muted-foreground text-sm">Try fewer words, or a #tag.</p>
+          <Button variant="outline" size="sm" className="mt-3" onClick={onClear}>
+            Clear search
+          </Button>
+        </>
+      ) : (
+        <>
+          <p className="text-sm font-medium">{title}</p>
+          <p className="text-muted-foreground max-w-sm text-sm">{hint}</p>
+        </>
+      )}
+    </div>
   );
 }
 
@@ -140,17 +173,10 @@ function FolderContents() {
           {folder ? (
             <FolderHeader folder={folder} />
           ) : (
-            <div className="flex items-center gap-3">
-              <span className="bg-muted flex size-11 items-center justify-center rounded-xl">
-                <Inbox className="size-5" />
-              </span>
-              <div>
-                <h1 className="text-2xl font-semibold tracking-tight">Inbox</h1>
-                <p className="text-muted-foreground text-sm">
-                  Everything you save lands here first. Drag it into a folder when you’re ready.
-                </p>
-              </div>
-            </div>
+            <PageTitle
+              title="Inbox"
+              description="Everything you save lands here first. Drag it into a folder when you’re ready."
+            />
           )}
 
           {!canEdit && (
@@ -173,52 +199,62 @@ function FolderContents() {
           )}
 
           {/* The items' own toolbar: what's here, then find, sort, view and add. */}
-          <div className="flex flex-wrap items-center gap-2">
+          {/* On a phone: the heading and New note share a row, with the tools on a row of their own. */}
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-3">
             <h2 className="text-sm font-semibold">
               Items <span className="text-muted-foreground font-normal tabular-nums">{total}</span>
             </h2>
-            <div className="ml-auto flex items-center gap-1.5">
-              <FolderSearch value={query} onChange={setQuery} />
-              <Select value={sort} onValueChange={(value) => changeView({ sort: value as SortMode })}>
-                <SelectTrigger size="sm" className="w-36" aria-label="Sort">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {(Object.keys(SORT_LABELS) as SortMode[]).map((mode) => (
-                    <SelectItem key={mode} value={mode}>
-                      {SORT_LABELS[mode]}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <ToggleGroup
-                type="single"
-                variant="outline"
-                size="sm"
-                value={layout}
-                onValueChange={(value) => value && changeView({ layout: value as 'cards' | 'list' })}
-              >
-                <ToggleGroupItem value="cards" aria-label="Cards">
-                  <LayoutGrid />
-                </ToggleGroupItem>
-                <ToggleGroupItem value="list" aria-label="List">
-                  <List />
-                </ToggleGroupItem>
-              </ToggleGroup>
-              {!readOnly && <NewNoteButton folderId={folderId} />}
-            </div>
+            {total > 0 && (
+              <div className="order-last flex w-full items-center gap-1.5 sm:order-none sm:ml-auto sm:w-auto">
+                <FolderSearch value={query} onChange={setQuery} />
+                <Select value={sort} onValueChange={(value) => changeView({ sort: value as SortMode })}>
+                  <SelectTrigger size="sm" className="w-36 max-sm:h-10! max-sm:flex-1" aria-label="Sort">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {(Object.keys(SORT_LABELS) as SortMode[]).map((mode) => (
+                      <SelectItem key={mode} value={mode}>
+                        {SORT_LABELS[mode]}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <ToggleGroup
+                  type="single"
+                  variant="outline"
+                  size="sm"
+                  value={layout}
+                  onValueChange={(value) => value && changeView({ layout: value as 'cards' | 'list' })}
+                >
+                  <ToggleGroupItem value="cards" aria-label="Cards" title="Cards" className="max-sm:size-10!">
+                    <LayoutGrid />
+                  </ToggleGroupItem>
+                  <ToggleGroupItem value="list" aria-label="List" title="List" className="max-sm:size-10!">
+                    <List />
+                  </ToggleGroupItem>
+                </ToggleGroup>
+              </div>
+            )}
+            {!readOnly && (
+              <div className={cn('ml-auto', total > 0 && 'sm:ml-0')}>
+                <NewNoteButton folderId={folderId} />
+              </div>
+            )}
           </div>
 
           {items.length > 0 ? (
             <ItemsView items={items} layout={layout} reorderable={sort === 'manual' && !query.trim() && !readOnly} />
           ) : (
-            <div className="text-muted-foreground rounded-xl border border-dashed p-10 text-center text-sm">
-              {query.trim()
-                ? 'Nothing matches your search.'
-                : folderId
-                  ? 'No items yet. Paste a link above, or drag items onto this folder in the sidebar.'
-                  : 'Your Inbox is empty. Paste a link above to save it.'}
-            </div>
+            <EmptyItems
+              query={query.trim()}
+              onClear={() => setQuery('')}
+              title={folderId ? 'Nothing here yet' : 'Your Inbox is empty'}
+              hint={
+                readOnly
+                  ? 'Items added to this folder will show up here.'
+                  : 'Paste a link or type a note in the box above, or drop files anywhere on this page.'
+              }
+            />
           )}
         </div>
         <SelectionBar />

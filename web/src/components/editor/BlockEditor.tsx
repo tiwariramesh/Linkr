@@ -388,6 +388,21 @@ export function BlockEditor({
   useEffect(() => {
     if (zoomId && !editor.getBlock(zoomId)) setZoomId(null);
   });
+  // Zooming in or out fades the editor in again from a few pixels below, so the jump reads as a
+  // change of view rather than a flicker. Opacity and transform only; skipped for reduced motion.
+  const lastZoom = useRef(zoomId);
+  useEffect(() => {
+    if (lastZoom.current === zoomId) return;
+    lastZoom.current = zoomId;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    editor.domElement?.animate(
+      [
+        { opacity: 0, transform: 'translateY(4px)' },
+        { opacity: 1, transform: 'none' },
+      ],
+      { duration: 200, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
+    );
+  }, [zoomId, editor]);
   const zoomLabel = zoomId ? (editor.getBlock(zoomId) ? inlineText(editor.getBlock(zoomId)!.content) : '') : '';
   const onKeyDownCapture = (event: React.KeyboardEvent) => {
     if (event.key === 'Escape' && zoomId && !document.querySelector('.bn-suggestion-menu')) setZoomId(null);
@@ -599,13 +614,13 @@ export function BlockEditor({
     </>
   );
   const zoomBar = zoomId && (
-    <div className="bg-muted/60 mx-3 mb-2 flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs sm:mx-[54px]">
+    <div className="bg-muted/60 animate-in fade-in slide-in-from-top-1 mx-3 mb-2 flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs duration-(--duration-base) ease-(--ease-out-soft) sm:mx-[54px]">
       <span className="text-muted-foreground shrink-0">Zoomed in:</span>
       <span className="min-w-0 flex-1 truncate font-medium">{zoomLabel || 'Block'}</span>
       <button
         type="button"
         onClick={() => setZoomId(null)}
-        className="hover:text-foreground text-muted-foreground flex shrink-0 items-center gap-1"
+        className="hover:text-foreground text-muted-foreground -my-1 flex shrink-0 items-center gap-1 rounded px-1 py-1 transition-colors duration-(--duration-fast) max-sm:min-h-10"
       >
         <X className="size-3.5" /> Whole note (Esc)
       </button>
@@ -639,7 +654,7 @@ export function BlockEditor({
         </NoteContext.Provider>
       </div>
       {aiWriter}
-      <div className="text-muted-foreground flex items-center gap-2 border-t px-4 py-1 text-[11px]" aria-live="polite">
+      <div className="text-muted-foreground flex items-center gap-2 border-t px-4 py-1 text-xs" aria-live="polite">
         {aiOn && !writer && (
           <button
             type="button"

@@ -164,7 +164,7 @@ function SessionDetails({ folder, disabled }: { folder: Folder; disabled?: boole
   if (disabled) {
     if (!isSession) return null;
     return (
-      <p className="flex flex-wrap items-center gap-1.5 px-1.5 py-0.5 text-sm">
+      <p className="-mx-1.5 flex flex-wrap items-center gap-1.5 px-1.5 py-0.5 text-sm">
         <CalendarDays className="text-muted-foreground size-4" />
         {folder.sessionDate && <span>{formatSessionDate(folder.sessionDate)}</span>}
         {folder.term && <span className="bg-muted rounded px-1.5 py-0.5 text-xs font-medium">{folder.term}</span>}
@@ -187,7 +187,7 @@ function SessionDetails({ folder, disabled }: { folder: Folder; disabled?: boole
         {isSession ? (
           <button
             type="button"
-            className="hover:bg-muted flex flex-wrap items-center gap-1.5 rounded-md px-1.5 py-0.5 text-sm"
+            className="hover:bg-muted -mx-1.5 flex w-fit flex-wrap items-center gap-1.5 rounded-md px-1.5 py-0.5 text-sm transition-colors duration-(--duration-fast)"
           >
             <CalendarDays className="text-muted-foreground size-4" />
             {folder.sessionDate && <span>{formatSessionDate(folder.sessionDate)}</span>}
@@ -196,7 +196,7 @@ function SessionDetails({ folder, disabled }: { folder: Folder; disabled?: boole
         ) : (
           <button
             type="button"
-            className="text-muted-foreground hover:text-foreground hover:bg-muted flex items-center gap-1.5 rounded-md px-1.5 py-0.5 text-sm"
+            className="text-muted-foreground hover:text-foreground hover:bg-muted -mx-1.5 flex w-fit items-center gap-1.5 rounded-md px-1.5 py-0.5 text-sm transition-colors duration-(--duration-fast)"
           >
             <CalendarDays className="size-4" /> Add date or term
           </button>
@@ -322,7 +322,7 @@ function FolderHistory({ folder }: { folder: Folder }) {
     </Link>
   );
   return (
-    <p className="text-muted-foreground flex flex-wrap items-center gap-x-1.5 gap-y-0.5 px-1.5 pt-0.5 text-xs">
+    <p className="text-muted-foreground flex flex-wrap items-center gap-x-1.5 gap-y-0.5 pt-0.5 text-xs">
       <History className="size-3.5" />
       {original && <span>Run again from {link(original)}</span>}
       {original && copies.length > 0 && <span>·</span>}

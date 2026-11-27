@@ -138,7 +138,8 @@ function TabView({
           }}
           className={cn(
             'group/tab relative flex h-8 max-w-56 min-w-24 shrink-0 cursor-default items-center gap-1.5 rounded-t-lg border border-b-0 pr-1 pl-2.5 text-[13px] select-none',
-            'transition-colors duration-(--duration-fast) outline-none focus-visible:ring-2 focus-visible:ring-ring/50',
+            // A new tab rises into place; colours shift quickly on hover and selection.
+            'animate-in fade-in-0 slide-in-from-bottom-1 transition-colors duration-(--duration-base) ease-(--ease-out-soft) outline-none focus-visible:ring-2 focus-visible:ring-ring/50',
             active
               ? 'bg-background text-foreground -mb-px border-border'
               : 'text-muted-foreground hover:bg-background/60 hover:text-foreground border-transparent',
@@ -171,7 +172,7 @@ function TabView({
                 closeTab(pane, tab.id);
               }}
               className={cn(
-                'hover:bg-muted absolute inset-0 flex items-center justify-center rounded',
+                'hover:bg-muted hover:text-foreground focus-visible:ring-ring/50 absolute inset-0 flex items-center justify-center rounded text-muted-foreground transition-colors duration-(--duration-fast) focus-visible:ring-2',
                 active ? 'visible' : 'invisible group-hover/tab:visible',
                 editing && 'invisible'
               )}

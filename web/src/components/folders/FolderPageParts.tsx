@@ -13,7 +13,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useDragState, type DropData } from '@/components/dnd/dnd';
 import { isFocusedPane, usePane } from '@/components/workspace/pane';
@@ -33,6 +33,27 @@ import { itemPath } from '@/lib/items';
 import { addFromText, createFolder, createItem, setSelection, trashItems, useStore } from '@/store/store';
 import { askMoveItems, focusFolderTitle, focusItemTitle } from '@/store/ui';
 import { pickFiles, uploadFiles } from '@/store/uploads';
+
+// A plain page heading for the Inbox, Archive and Trash, on the same scale as a folder's title.
+export function PageTitle({
+  title,
+  description,
+  children,
+}: {
+  title: string;
+  description: string;
+  children?: ReactNode;
+}) {
+  return (
+    <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
+      <div className="min-w-0 flex-1">
+        <h1 className="text-3xl leading-tight font-bold tracking-tight">{title}</h1>
+        <p className="text-muted-foreground mt-1 text-sm sm:text-base">{description}</p>
+      </div>
+      {children}
+    </div>
+  );
+}
 
 // One box for everything: paste links (one or many) or type a note, then press Enter.
 // Files can be pasted, dropped or picked with the paperclip.
@@ -126,6 +147,7 @@ export function FolderSearch({ value, onChange }: { value: string; onChange: (va
       <Button
         variant="ghost"
         size="icon-sm"
+        className="max-sm:size-10"
         aria-label="Search this folder (/)"
         title="Search this folder (/)"
         onClick={() => {
@@ -153,7 +175,7 @@ export function FolderSearch({ value, onChange }: { value: string; onChange: (va
         }}
         placeholder="Search this folder"
         aria-label="Search this folder"
-        className="border-input focus-visible:ring-ring/40 h-8 w-40 rounded-md border bg-transparent pr-2 pl-7 text-sm outline-none focus-visible:ring-3 sm:w-52"
+        className="border-input focus-visible:ring-ring/40 item-in h-8 w-40 rounded-md border bg-transparent pr-2 pl-7 text-sm outline-none focus-visible:ring-3 max-sm:h-10 max-sm:w-32 max-sm:text-base sm:w-52"
       />
     </div>
   );
@@ -174,14 +196,14 @@ export function NewNoteButton({ folderId }: { folderId: string | null }) {
   };
   return (
     <div className="flex">
-      <Button size="sm" onClick={add} className="rounded-r-none">
+      <Button size="sm" onClick={add} className="rounded-r-none max-sm:h-10 max-sm:px-3">
         <NotebookPen /> New note
       </Button>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button
             size="sm"
-            className="border-primary-foreground/20 rounded-l-none border-l px-1.5"
+            className="border-primary-foreground/20 rounded-l-none border-l px-1.5 max-sm:h-10 max-sm:px-2.5"
             aria-label="More ways to start a note"
           >
             <ChevronDown />
@@ -223,7 +245,7 @@ function FolderTile({ folder, count }: { folder: Folder; count: number }) {
       to={`/s/${folder.spaceId}/f/${folder.id}`}
       data-drop-folder={folder.id}
       className={cn(
-        'bg-card hover:bg-muted/50 data-[file-over]:ring-primary data-[file-over]:bg-primary/5 flex items-center gap-3 rounded-xl border p-3 shadow-xs transition data-[file-over]:ring-2',
+        'bg-card hover:bg-muted/50 data-[file-over]:ring-primary data-[file-over]:bg-primary/5 focus-visible:ring-ring/50 flex items-center gap-3 rounded-xl border p-3 shadow-xs transition-[background-color,box-shadow] duration-(--duration-fast) outline-none focus-visible:ring-3 data-[file-over]:ring-2',
         isOver && dragging && 'ring-primary bg-primary/5 ring-2'
       )}
     >
@@ -271,7 +293,7 @@ export function SubfolderTiles({
     }
   };
   return (
-    <div className="grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-3">
+    <div className="grid grid-cols-[repeat(auto-fill,minmax(160px,1fr))] gap-3 sm:grid-cols-[repeat(auto-fill,minmax(200px,1fr))]">
       {folders.map((folder) => (
         <FolderTile key={folder.id} folder={folder} count={counts.get(folder.id) ?? 0} />
       ))}
@@ -279,7 +301,7 @@ export function SubfolderTiles({
         <button
           type="button"
           onClick={add}
-          className="text-muted-foreground hover:text-foreground hover:bg-muted/50 flex items-center gap-2 rounded-xl border border-dashed p-3 text-sm transition"
+          className="text-muted-foreground hover:text-foreground hover:bg-muted/50 focus-visible:ring-ring/50 flex min-h-15 items-center gap-2 rounded-xl border border-dashed p-3 text-sm transition-colors duration-(--duration-fast) outline-none focus-visible:ring-3"
         >
           <FolderPlus className="size-4" /> New subfolder
         </button>
@@ -288,19 +310,55 @@ export function SubfolderTiles({
   );
 }
 
+// Slides up when the first item is selected and drops away when the selection clears.
 export function SelectionBar() {
   const selection = useStore((state) => state.selection);
-  if (selection.length === 0) return null;
+  const [shown, setShown] = useState(selection);
+  const [leaving, setLeaving] = useState(false);
+  if (selection.length > 0 && (shown !== selection || leaving)) {
+    setShown(selection);
+    setLeaving(false);
+  } else if (selection.length === 0 && shown.length > 0 && !leaving) {
+    setLeaving(true);
+  }
+  useEffect(() => {
+    if (!leaving) return;
+    const timer = setTimeout(() => {
+      setShown([]);
+      setLeaving(false);
+    }, 100);
+    return () => clearTimeout(timer);
+  }, [leaving]);
+  if (shown.length === 0) return null;
   return (
-    <div className="bg-popover text-popover-foreground fixed bottom-6 left-1/2 z-40 flex -translate-x-1/2 items-center gap-1 rounded-xl border p-1.5 pl-3 shadow-lg">
-      <span className="mr-2 text-sm font-medium">{selection.length} selected</span>
-      <Button variant="ghost" size="sm" onClick={() => askMoveItems(selection)}>
+    <div
+      role="toolbar"
+      aria-label="Selected items"
+      className={cn(
+        'bg-popover text-popover-foreground fixed bottom-[max(1.5rem,env(safe-area-inset-bottom))] left-1/2 z-40 flex -translate-x-1/2 items-center gap-1 rounded-xl border p-1.5 pl-3 shadow-lg',
+        leaving ? 'bar-out' : 'bar-in'
+      )}
+    >
+      <span className="mr-2 text-sm font-medium whitespace-nowrap tabular-nums">{shown.length} selected</span>
+      <Button variant="ghost" size="sm" className="max-sm:h-9" onClick={() => askMoveItems(shown)}>
         <FolderInput /> Move to…
       </Button>
-      <Button variant="ghost" size="sm" className="text-destructive" onClick={() => trashItems(selection)}>
+      <Button
+        variant="ghost"
+        size="sm"
+        className="text-destructive hover:text-destructive max-sm:h-9"
+        onClick={() => trashItems(shown)}
+      >
         <Trash2 /> Trash
       </Button>
-      <Button variant="ghost" size="icon-sm" onClick={() => setSelection([])} aria-label="Clear selection">
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        className="max-sm:size-9"
+        onClick={() => setSelection([])}
+        aria-label="Clear selection"
+        title="Clear selection (Esc)"
+      >
         <X />
       </Button>
     </div>

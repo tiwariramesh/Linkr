@@ -1,6 +1,7 @@
 import { Trash2, Undo2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { FolderGlyph } from '@/components/folders/FolderGlyph';
+import { PageTitle } from '@/components/folders/FolderPageParts';
 import { Favicon } from '@/components/items/ItemParts';
 import {
   AlertDialog,
@@ -53,23 +54,20 @@ export function TrashPage() {
   return (
     <div className="min-h-0 flex-1 overflow-y-auto">
       <div className="mx-auto flex w-full max-w-4xl flex-col gap-6 p-4 sm:p-6">
-        <div className="flex items-center gap-3">
-          <span className="bg-muted flex size-11 items-center justify-center rounded-xl">
-            <Trash2 className="size-5" />
-          </span>
-          <div className="flex-1">
-            <h1 className="text-2xl font-semibold tracking-tight">Trash</h1>
-            <p className="text-muted-foreground text-sm">Items here are deleted for good after 30 days.</p>
-          </div>
+        <PageTitle title="Trash" description="Items here are deleted for good after 30 days.">
           {!isEmpty && (
-            <Button variant="destructive" onClick={() => setConfirmEmpty(true)}>
-              Empty Trash
+            <Button
+              variant="outline"
+              className="text-destructive hover:text-destructive"
+              onClick={() => setConfirmEmpty(true)}
+            >
+              <Trash2 /> Empty Trash
             </Button>
           )}
-        </div>
+        </PageTitle>
 
         {isEmpty && (
-          <div className="text-muted-foreground rounded-xl border border-dashed p-10 text-center text-sm">
+          <div className="text-muted-foreground item-in rounded-xl border border-dashed px-6 py-12 text-center text-sm">
             The Trash is empty.
           </div>
         )}
@@ -86,7 +84,7 @@ export function TrashPage() {
                 <Undo2 /> Restore
               </Button>
               <Button size="sm" variant="ghost" className="text-destructive" onClick={() => purgeFolder(folder.id)}>
-                Delete forever
+                Delete<span className="max-sm:hidden"> forever</span>
               </Button>
             </div>
           ))}
@@ -101,7 +99,7 @@ export function TrashPage() {
                 <Undo2 /> Restore
               </Button>
               <Button size="sm" variant="ghost" className="text-destructive" onClick={() => purgeItems([item.id])}>
-                Delete forever
+                Delete<span className="max-sm:hidden"> forever</span>
               </Button>
             </div>
           ))}

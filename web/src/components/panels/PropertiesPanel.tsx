@@ -66,7 +66,7 @@ function Chips({ pairs }: { pairs: Record<string, string> }) {
   return (
     <span className="flex flex-wrap gap-1">
       {Object.entries(pairs).map(([key, value]) => (
-        <span key={key} className="bg-muted text-muted-foreground rounded px-1.5 py-0.5 text-[11px]">
+        <span key={key} className="bg-muted text-muted-foreground rounded px-1.5 py-0.5 text-xs">
           {value ? `${key}: ${value}` : key}
         </span>
       ))}
@@ -158,7 +158,7 @@ function SpaceSearch() {
                 onClick={(event) => openTarget(makeTarget(`${block.docKind}:${block.docId}`, block.blockId), event)}
                 className="hover:bg-muted/60 grid w-full gap-1 rounded-lg border px-2.5 py-1.5 text-left"
               >
-                <span className="text-muted-foreground truncate text-[11px]">{block.docTitle}</span>
+                <span className="text-muted-foreground truncate text-xs">{block.docTitle}</span>
                 <span className="line-clamp-2 text-xs">{block.text || 'An empty block'}</span>
                 <Chips pairs={block.attrs} />
               </button>

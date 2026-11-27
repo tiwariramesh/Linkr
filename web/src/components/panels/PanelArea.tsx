@@ -27,6 +27,7 @@ import { PropertiesPanel } from '@/components/panels/PropertiesPanel';
 import { SourcePanel } from '@/components/panels/SourcePanel';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { youtubeId } from '@/lib/embed';
 import { useIsDesktop } from '@/lib/media';
 import type { Folder, Item } from '@/lib/types';
@@ -65,9 +66,17 @@ type Context = {
   canEdit: boolean;
 };
 
+// Rail groups, top to bottom: tools for the page itself, how it connects, then the whole space.
+type PanelGroup = 'page' | 'links' | 'space';
+const GROUP_ORDER: PanelGroup[] = ['page', 'links', 'space'];
+const GROUP_LABEL: Record<PanelGroup, string> = { page: 'This page', links: 'Connections', space: 'This space' };
+
 type PanelDef = {
   id: PanelId;
+  group: PanelGroup;
   label: string;
+  // A few words for the rail's tooltip.
+  hint: string;
   icon: LucideIcon;
   show: (c: Context) => boolean;
   render: (c: Context) => ReactNode;
@@ -78,6 +87,8 @@ type PanelDef = {
 const PANELS: PanelDef[] = [
   {
     id: 'notes',
+    group: 'page',
+    hint: 'Your notes on this page',
     label: 'Notes',
     icon: NotebookPen,
     show: (c) => c.kind === 'item-read' && !!c.item,
@@ -90,6 +101,8 @@ const PANELS: PanelDef[] = [
   },
   {
     id: 'source',
+    group: 'page',
+    hint: 'The original video, page or file',
     label: 'Source',
     icon: PlaySquare,
     show: (c) => c.kind === 'item-write' && !!c.item,
@@ -98,6 +111,8 @@ const PANELS: PanelDef[] = [
   },
   {
     id: 'outline',
+    group: 'page',
+    hint: 'Headings on this page',
     label: 'Outline',
     icon: ListTree,
     show: (c) => !!c.docKey && (c.kind === 'item-write' || c.kind === 'note' || c.kind === 'session'),
@@ -105,6 +120,8 @@ const PANELS: PanelDef[] = [
   },
   {
     id: 'backlinks',
+    group: 'links',
+    hint: 'Notes that link here',
     label: 'Backlinks',
     icon: Link2,
     show: (c) => !!c.linkKey,
@@ -112,6 +129,8 @@ const PANELS: PanelDef[] = [
   },
   {
     id: 'highlights',
+    group: 'page',
+    hint: 'Passages you marked',
     label: 'Highlights',
     icon: Highlighter,
     // Reader copies and PDFs (uploaded or linked).
@@ -120,6 +139,8 @@ const PANELS: PanelDef[] = [
   },
   {
     id: 'transcript',
+    group: 'page',
+    hint: 'What the video says, line by line',
     label: 'Transcript',
     icon: Captions,
     show: (c) => !!c.item && c.kind !== 'note' && !!youtubeId(c.item.url),
@@ -132,6 +153,8 @@ const PANELS: PanelDef[] = [
   },
   {
     id: 'ask',
+    group: 'page',
+    hint: 'Ask questions about this page',
     label: 'Ask AI',
     icon: Sparkles,
     show: (c) => c.aiOn && !!c.item && c.item.kind !== 'note',
@@ -144,6 +167,8 @@ const PANELS: PanelDef[] = [
   },
   {
     id: 'session',
+    group: 'page',
+    hint: 'Shared notes for this session',
     label: 'Session notes',
     icon: NotebookText,
     show: (c) => !!c.item && !!c.folder,
@@ -156,6 +181,8 @@ const PANELS: PanelDef[] = [
   },
   {
     id: 'draft',
+    group: 'page',
+    hint: 'Private notes only you can see',
     label: 'My draft',
     icon: Lock,
     show: (c) => !!c.folder && c.canEdit,
@@ -168,6 +195,8 @@ const PANELS: PanelDef[] = [
   },
   {
     id: 'bookmarks',
+    group: 'space',
+    hint: 'Pages you bookmarked in this space',
     label: 'Bookmarks',
     icon: Bookmark,
     show: () => true,
@@ -175,6 +204,8 @@ const PANELS: PanelDef[] = [
   },
   {
     id: 'tags',
+    group: 'space',
+    hint: 'Every tag in this space',
     label: 'Tags',
     icon: Hash,
     show: () => true,
@@ -182,6 +213,8 @@ const PANELS: PanelDef[] = [
   },
   {
     id: 'history',
+    group: 'links',
+    hint: 'Earlier versions',
     label: 'History',
     icon: History,
     show: (c) => !!c.linkKey,
@@ -193,6 +226,8 @@ const PANELS: PanelDef[] = [
   },
   {
     id: 'properties',
+    group: 'links',
+    hint: 'Fields such as status and dates',
     label: 'Properties',
     icon: SlidersHorizontal,
     show: (c) => !!c.linkKey,
@@ -200,6 +235,8 @@ const PANELS: PanelDef[] = [
   },
   {
     id: 'graph',
+    group: 'links',
+    hint: 'How this page connects to others',
     label: 'Graph',
     icon: Waypoints,
     show: (c) => !!c.linkKey,
@@ -212,6 +249,8 @@ const PANELS: PanelDef[] = [
   },
   {
     id: 'details',
+    group: 'links',
+    hint: 'Dates, size and where it lives',
     label: 'Details',
     icon: Info,
     show: (c) => !!c.item || !!c.folder,
@@ -276,6 +315,7 @@ export function PanelArea(props: { kind: PanelKind; item?: Item; folder?: Folder
   const available = PANELS.filter((panel) => panel.show(context));
   if (!available.length || focusMode) return null;
   const active = available.find((panel) => panel.id === placement.active) ?? available[0];
+  const ordered = GROUP_ORDER.flatMap((group) => available.filter((panel) => panel.group === group));
 
   const body = (panel: PanelDef) => (
     <div className={cn('min-h-0 flex-1', panel.fills ? 'flex flex-col' : 'overflow-y-auto')}>
@@ -299,17 +339,20 @@ export function PanelArea(props: { kind: PanelKind; item?: Item; folder?: Folder
           <SheetContent side="bottom" className="flex h-[80svh] flex-col gap-0 rounded-t-2xl p-0">
             <SheetTitle className="sr-only">Panels</SheetTitle>
             <div className="flex shrink-0 gap-1 overflow-x-auto border-b px-3 pt-3 pb-2 pr-12 [scrollbar-width:none]">
-              {available.map((panel) => (
+              {ordered.map((panel) => (
                 <button
                   key={panel.id}
                   type="button"
                   onClick={() => showPanel(props.kind, panel.id)}
+                  aria-pressed={panel.id === active.id}
                   className={cn(
-                    'flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-xs',
-                    panel.id === active.id ? 'border-primary bg-primary/10' : 'text-muted-foreground'
+                    'flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 text-sm transition-colors duration-(--duration-fast)',
+                    panel.id === active.id
+                      ? 'border-foreground/15 bg-muted text-foreground font-medium'
+                      : 'text-muted-foreground'
                   )}
                 >
-                  <panel.icon className="size-3.5" /> {panel.label}
+                  <panel.icon className="size-4" /> {panel.label}
                 </button>
               ))}
             </div>
@@ -324,7 +367,7 @@ export function PanelArea(props: { kind: PanelKind; item?: Item; folder?: Folder
     <div className="flex h-full shrink-0">
       {placement.open && (
         <aside
-          className="bg-background relative flex min-h-0 flex-col border-l"
+          className="bg-background animate-in fade-in-0 slide-in-from-right-3 relative flex min-h-0 flex-col border-l duration-(--duration-slow) ease-(--ease-out-soft)"
           style={{ width }}
           aria-label={`${active.label} panel`}
         >
@@ -341,29 +384,55 @@ export function PanelArea(props: { kind: PanelKind; item?: Item; folder?: Folder
               <X />
             </Button>
           </div>
-          {body(active)}
+          {/* Switching panels fades the new one in. */}
+          <div key={active.id} className="animate-in fade-in-0 flex min-h-0 flex-1 flex-col duration-(--duration-base)">
+            {body(active)}
+          </div>
         </aside>
       )}
       <nav aria-label="Panels" className="bg-muted/30 flex w-11 shrink-0 flex-col items-center gap-1 border-l py-2">
-        {available.map((panel) => {
-          const on = placement.open && panel.id === active.id;
+        {GROUP_ORDER.map((group, index) => {
+          const list = available.filter((panel) => panel.group === group);
+          if (!list.length) return null;
           return (
-            <Button
-              key={panel.id}
-              variant="ghost"
-              size="icon-sm"
-              onClick={() => togglePanel(props.kind, panel.id)}
-              aria-pressed={on}
-              aria-label={panel.label}
-              title={panel.label}
+            <div
+              key={group}
+              role="group"
+              aria-label={GROUP_LABEL[group]}
               className={cn(
-                'text-muted-foreground',
-                on && 'bg-background text-foreground ring-border shadow-xs ring-1',
-                panel.id === 'ask' && 'text-primary'
+                'flex flex-col items-center gap-1',
+                // Space-wide panels sit at the foot of the rail; the others are split by a hairline.
+                group === 'space' ? 'mt-auto' : index > 0 && 'border-border/70 mt-1 border-t pt-2'
               )}
             >
-              <panel.icon />
-            </Button>
+              {list.map((panel) => {
+                const on = placement.open && panel.id === active.id;
+                return (
+                  <Tooltip key={panel.id}>
+                    <TooltipTrigger asChild>
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        onClick={() => togglePanel(props.kind, panel.id)}
+                        aria-pressed={on}
+                        aria-label={panel.label}
+                        className={cn(
+                          'text-muted-foreground relative',
+                          on && 'bg-background text-foreground ring-border shadow-xs ring-1',
+                          panel.id === 'ask' && 'text-primary'
+                        )}
+                      >
+                        <panel.icon />
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent side="left" sideOffset={6} className="flex-col items-start gap-0">
+                      <span className="font-medium">{panel.label}</span>
+                      <span className="opacity-75">{panel.hint}</span>
+                    </TooltipContent>
+                  </Tooltip>
+                );
+              })}
+            </div>
           );
         })}
       </nav>

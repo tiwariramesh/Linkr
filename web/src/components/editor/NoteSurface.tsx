@@ -58,7 +58,8 @@ export function NoteSurface({
   // The title written at the top of a Markdown export.
   exportTitle: string;
   crumbs: Crumb[];
-  icon: ReactNode;
+  // Shown above the title when it says something (a site's icon); left out for plain notes.
+  icon?: ReactNode;
   title: ReactNode;
   // Short facts for the line under the title.
   details: ReactNode[];
@@ -76,7 +77,9 @@ export function NoteSurface({
       <article
         className={cn(
           'mx-auto flex w-full flex-col px-1 pt-6 pb-24 sm:px-4 sm:pt-12',
-          wide ? 'max-w-none' : 'max-w-[50rem]'
+          // Reading width: a 36rem column of text (about 70 characters a line at the note's 17px),
+          // plus the gutter for block handles on each side.
+          wide ? 'max-w-none' : 'max-w-[calc(36rem+140px)]'
         )}
       >
         <header className="px-3 sm:px-[54px]">
@@ -103,12 +106,14 @@ export function NoteSurface({
               ))}
             </nav>
           )}
-          <div className="text-muted-foreground mb-3 flex size-10 items-center justify-center rounded-xl border bg-card shadow-xs [&_img]:size-5 [&_svg]:size-5">
-            {icon}
-          </div>
+          {icon && (
+            <div className="text-muted-foreground mb-3 flex size-7 items-center [&_img]:size-6 [&_svg]:size-6 [&_svg]:stroke-[1.5]">
+              {icon}
+            </div>
+          )}
           {title}
           <div
-            className="text-muted-foreground mt-3 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs"
+            className="text-muted-foreground mt-2 flex min-h-8 flex-wrap items-center gap-x-1.5 gap-y-1 text-xs"
             aria-live="polite"
           >
             {facts.map((fact, index) => (
@@ -123,7 +128,7 @@ export function NoteSurface({
                 <Button
                   variant="ghost"
                   size="sm"
-                  className="text-primary h-7 px-2"
+                  className="text-primary h-7 px-2 max-sm:h-10"
                   onClick={() => openWriterFor(docKey)}
                   title="Write with AI (or type “/ai” in the note)"
                 >
