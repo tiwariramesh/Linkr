@@ -1,14 +1,4 @@
-import {
-  BookOpen,
-  ChevronLeft,
-  ChevronRight,
-  ExternalLink,
-  Globe,
-  History,
-  PenLine,
-  Presentation,
-  StickyNote,
-} from 'lucide-react';
+import { BookOpen, ChevronLeft, ChevronRight, ExternalLink, Globe, History, PenLine, Presentation } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router';
 import { ItemNotes } from '@/components/editor/Notes';
@@ -30,6 +20,7 @@ import { startPresenting } from '@/lib/present';
 import { folderPath, itemsInFolder } from '@/lib/tree';
 import { sameLinkElsewhere } from '@/lib/urls';
 import type { Item } from '@/lib/types';
+import { cn } from '@/lib/utils';
 import { updateItem, useCanEdit, useStore } from '@/store/store';
 import { focusHighlight, focusItemTitle, useUi } from '@/store/ui';
 import { openInTab } from '@/store/workspace';
@@ -62,8 +53,12 @@ function writeMode(itemId: string, mode: Mode) {
 }
 
 // One option of the Read/Write switch: the chosen one sits raised on the muted track.
+// Both switches in the header (Read/Write and Live/Reader) share this look.
+const TRACK = 'bg-muted gap-0.5 rounded-lg p-0.5';
 const SEGMENT =
-  'text-muted-foreground data-[state=on]:bg-background data-[state=on]:text-foreground h-7 rounded-md px-2.5 data-[state=on]:shadow-xs';
+  'text-muted-foreground hover:text-foreground hover:bg-transparent data-[state=on]:bg-background data-[state=on]:text-foreground h-7 rounded-md px-2.5 transition-[color,background-color,box-shadow] duration-(--duration-fast) data-[state=on]:shadow-xs max-sm:h-9 max-sm:px-3';
+// Header buttons: 32px on a desktop, 40px to tap on a phone.
+const HEADER_BUTTON = 'max-sm:size-10';
 
 const isTyping = (target: EventTarget | null) =>
   target instanceof Element &&
@@ -189,7 +184,7 @@ function WritePage({ item }: { item: Item }) {
     <NoteSurface
       docKey={`item:${item.id}`}
       crumbs={crumbs}
-      icon={item.kind === 'note' ? <StickyNote /> : <Favicon item={item} />}
+      icon={item.kind === 'note' ? undefined : <Favicon item={item} />}
       title={<TitleField key={item.title} item={item} />}
       editable={canEdit}
       exportTitle={item.title}
@@ -331,6 +326,7 @@ function ItemView() {
           <Button
             variant="ghost"
             size="icon-sm"
+            className={HEADER_BUTTON}
             disabled={!previous}
             onClick={() => previous && openInTab(pane, itemPath(previous))}
             aria-label="Previous item (←)"
@@ -344,6 +340,7 @@ function ItemView() {
           <Button
             variant="ghost"
             size="icon-sm"
+            className={HEADER_BUTTON}
             disabled={!next}
             onClick={() => next && openInTab(pane, itemPath(next))}
             aria-label="Next item (→)"
@@ -363,7 +360,7 @@ function ItemView() {
             value={mode}
             onValueChange={(value) => value && setMode(value as Mode)}
             aria-label="Mode"
-            className="bg-muted gap-0.5 rounded-lg p-0.5"
+            className={TRACK}
           >
             <ToggleGroupItem
               value="read"
@@ -375,6 +372,7 @@ function ItemView() {
             </ToggleGroupItem>
             <ToggleGroupItem
               value="write"
+              className={SEGMENT}
               aria-label="Write"
               title="Write: your notes as a page, the source beside them (Alt+M)"
             >
@@ -385,17 +383,17 @@ function ItemView() {
         {hasLinkModes && !writing && (
           <ToggleGroup
             type="single"
-            variant="outline"
+            variant="default"
             size="sm"
             value={linkMode}
             onValueChange={(value) => value && setLinkMode(value as LinkMode)}
-            className="hidden sm:flex"
+            className={cn(TRACK, 'hidden sm:flex')}
             aria-label="Page view"
           >
-            <ToggleGroupItem value="live" aria-label="Live page" title="Live page">
+            <ToggleGroupItem value="live" className={SEGMENT} aria-label="Live page" title="Live page">
               <Globe /> <span className="hidden xl:inline">Live</span>
             </ToggleGroupItem>
-            <ToggleGroupItem value="reader" aria-label="Reader view" title="Reader view">
+            <ToggleGroupItem value="reader" className={SEGMENT} aria-label="Reader view" title="Reader view">
               <BookOpen /> <span className="hidden xl:inline">Reader</span>
             </ToggleGroupItem>
           </ToggleGroup>
@@ -412,7 +410,7 @@ function ItemView() {
           <Presentation />
         </Button>
         {external && (
-          <Button variant="ghost" size="icon-sm" asChild>
+          <Button variant="ghost" size="icon-sm" className={HEADER_BUTTON} asChild>
             <a
               href={external}
               target="_blank"
@@ -424,11 +422,15 @@ function ItemView() {
             </a>
           </Button>
         )}
-        <ItemMenu item={item} className="size-8 border-0 shadow-none" />
+        <ItemMenu item={item} className="size-8 border-0 shadow-none max-sm:size-10" />
       </header>
 
       <div className="flex min-h-0 flex-1">
-        <section className="min-h-0 min-w-0 flex-1">
+        {/* Keyed by mode so switching fades the new view in (opacity only, nothing moves). */}
+        <section
+          key={writing ? 'write' : 'read'}
+          className="animate-in fade-in min-h-0 min-w-0 flex-1 duration-(--duration-slow) ease-(--ease-out-soft)"
+        >
           {writing ? <WritePage item={item} /> : <Preview item={item} mode={linkMode} onModeChange={setLinkMode} />}
         </section>
         <PanelArea
