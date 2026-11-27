@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronUp, Copy, Download, FileSearch, MoreHorizontal, X } from 'lucide-react';
+import { ChevronDown, ChevronUp, Copy, Download, FileSearch, FileText, MoreHorizontal, Printer, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { toast } from 'sonner';
@@ -194,6 +194,21 @@ export function NoteMenu({ docKey, title, onFind }: { docKey: string; title: str
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 1000);
   };
+  // HTML, Word and printing (lib/note-export.ts, loaded when first used).
+  const exportAs = (kind: 'html' | 'docx' | 'print') => {
+    const editor = useEditors.getState().entries[docKey]?.editor;
+    if (!editor) return;
+    const blocks = editor.document;
+    void import('@/lib/note-export')
+      .then((m) =>
+        kind === 'html'
+          ? m.downloadHtml(blocks, title)
+          : kind === 'docx'
+            ? m.downloadDocx(blocks, title)
+            : m.printNote(blocks, title)
+      )
+      .catch(() => toast.error('Couldn’t export this note'));
+  };
   const copy = () => {
     const markdown = noteMarkdown(docKey, title);
     if (markdown) void navigator.clipboard?.writeText(markdown).then(() => toast.success('Copied as Markdown'));
@@ -220,6 +235,15 @@ export function NoteMenu({ docKey, title, onFind }: { docKey: string; title: str
         </DropdownMenuItem>
         <DropdownMenuItem onSelect={copy}>
           <Copy /> Copy as Markdown
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => exportAs('html')}>
+          <Download /> Download as web page
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => exportAs('docx')}>
+          <FileText /> Download as Word
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => exportAs('print')}>
+          <Printer /> Print or save as PDF
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

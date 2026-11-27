@@ -19,6 +19,7 @@ import { aiRoutes } from './routes/ai.ts';
 import { appInfoRoutes } from './routes/app-info.ts';
 import { fileRoutes } from './routes/files.ts';
 import { folderRoutes } from './routes/folders.ts';
+import { graphRoutes } from './routes/graph.ts';
 import { highlightRoutes } from './routes/highlights.ts';
 import { extensionRoutes } from './routes/extension.ts';
 import { importRoutes } from './routes/imports.ts';
@@ -89,6 +90,7 @@ api.route('/', importRoutes);
 api.route('/', extensionRoutes);
 api.route('/', aiRoutes);
 api.route('/', noteRoutes);
+api.route('/', graphRoutes);
 api.all('*', () => {
   throw new HttpError(404, 'Not found');
 });

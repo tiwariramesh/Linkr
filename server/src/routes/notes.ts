@@ -24,7 +24,7 @@ function loadDoc(userId: string, kind: DocKind, id: string, minimum: 'viewer' | 
 }
 
 // Folders in the Trash, with everything inside them (trashing a folder marks only the folder).
-function trashedFolders(spaceId: string): Set<string> {
+export function trashedFolders(spaceId: string): Set<string> {
   const rows = db.all<{ id: string }>(sql`
     WITH RECURSIVE gone(id) AS (
       SELECT id FROM folders WHERE space_id = ${spaceId} AND deleted_at IS NOT NULL

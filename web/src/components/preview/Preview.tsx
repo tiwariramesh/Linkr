@@ -1,11 +1,16 @@
 import { BookOpen, Download, Loader2 } from 'lucide-react';
+import { lazy, Suspense } from 'react';
 import { Message } from '@/components/preview/Message';
 import { Reader } from '@/components/preview/Reader';
 import { Button } from '@/components/ui/button';
 import { videoEmbedUrl } from '@/lib/embed';
 import { formatBytes } from '@/lib/format';
+import { documentFormat } from '@/lib/document-files';
 import { fileUrl } from '@/lib/items';
 import type { Item } from '@/lib/types';
+
+// Markdown and Word files: shown as a page (the readers load when needed).
+const DocumentFile = lazy(() => import('@/components/preview/DocumentFile').then((m) => ({ default: m.DocumentFile })));
 
 export type LinkMode = 'live' | 'reader';
 
@@ -47,6 +52,13 @@ export function Preview({
         <Message item={item} text={item.file.name}>
           <audio src={src} controls className="w-72" />
         </Message>
+      );
+    }
+    if (documentFormat(item)) {
+      return (
+        <Suspense>
+          <DocumentFile item={item} />
+        </Suspense>
       );
     }
     if (mime === 'application/pdf' || mime === 'text/plain') {

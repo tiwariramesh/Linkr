@@ -13,6 +13,8 @@ import {
   RefreshCw,
   Send,
   Trash2,
+  FileDown,
+  PenLine,
 } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
@@ -25,6 +27,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { COLORS } from '@/lib/colors';
+import { documentFormat, editAsNote, saveBack } from '@/lib/document-files';
 import { fileExtension, fileUrl, KIND_ICON, notePreview, openInNewTab, openItem } from '@/lib/items';
 import type { Item } from '@/lib/types';
 import { cn } from '@/lib/utils';
@@ -188,6 +191,18 @@ export function ItemMenu({ item, className }: { item: Item; className?: string }
             <DropdownMenuItem onSelect={() => askMoveItems(ids)}>
               <FolderInput /> Move to…
             </DropdownMenuItem>
+          </>
+        )}
+        {canEdit && documentFormat(item) && (
+          <>
+            <DropdownMenuItem onSelect={() => void editAsNote(item)}>
+              <PenLine /> Edit as note
+            </DropdownMenuItem>
+            {item.body && (
+              <DropdownMenuItem onSelect={() => void saveBack(item, documentFormat(item)!)}>
+                <FileDown /> Save back as .{documentFormat(item)}
+              </DropdownMenuItem>
+            )}
           </>
         )}
         {canEdit && item.kind === 'note' && (

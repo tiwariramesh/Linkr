@@ -15,6 +15,7 @@ export type PanelId =
   | 'draft'
   | 'bookmarks'
   | 'tags'
+  | 'graph'
   | 'details';
 type Placement = { open: boolean; active: PanelId };
 

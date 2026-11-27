@@ -11,6 +11,7 @@ import {
   PanelRight,
   PlaySquare,
   Sparkles,
+  Waypoints,
   X,
   type LucideIcon,
 } from 'lucide-react';
@@ -34,6 +35,8 @@ import { useUi } from '@/store/ui';
 // The column on the right of a page: tools that work alongside it, chosen from a rail of icons
 // (Outline, Source, Highlights, Ask AI and the rest). Phones get the same panels in a bottom sheet.
 
+// The graph library is large; it loads with the panel.
+const LocalGraph = lazy(() => import('@/components/graph/LocalGraph').then((m) => ({ default: m.LocalGraph })));
 const AskPanel = lazy(() => import('@/components/ai/AskPanel').then((m) => ({ default: m.AskPanel })));
 // The note editors are large; they load when a panel that needs one is opened.
 const ItemNotes = lazy(() => import('@/components/editor/Notes').then((m) => ({ default: m.ItemNotes })));
@@ -154,6 +157,18 @@ const PANELS: PanelDef[] = [
     icon: Hash,
     show: () => true,
     render: () => <TagsPanel />,
+  },
+  {
+    id: 'graph',
+    label: 'Graph',
+    icon: Waypoints,
+    show: (c) => !!c.linkKey,
+    render: (c) => (
+      <Suspense>
+        <LocalGraph key={c.linkKey} docKey={c.linkKey!} />
+      </Suspense>
+    ),
+    fills: true,
   },
   {
     id: 'details',
