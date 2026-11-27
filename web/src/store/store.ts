@@ -734,7 +734,7 @@ export async function runAgain(
 // ---- Highlights ----
 
 export type NewHighlight = Pick<Highlight, 'itemId' | 'quote' | 'prefix' | 'suffix' | 'start'> &
-  Partial<Pick<Highlight, 'color' | 'comment'>>;
+  Partial<Pick<Highlight, 'color' | 'comment' | 'page' | 'rects'>>;
 
 export async function createHighlight(input: NewHighlight): Promise<Highlight | undefined> {
   const { spaceId, user } = get();

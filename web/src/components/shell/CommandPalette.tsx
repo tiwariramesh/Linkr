@@ -72,6 +72,7 @@ const FIELD_LABELS: Record<SearchHit['field'], string> = {
   page: 'Page',
   highlight: 'Highlight',
   session: 'Session notes',
+  transcript: 'Transcript',
 };
 
 // Server snippets mark matched words with \u0002 … \u0003.

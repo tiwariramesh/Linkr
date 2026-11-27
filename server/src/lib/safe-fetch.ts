@@ -79,7 +79,12 @@ export function assertHttpUrl(raw: string): URL {
   return url;
 }
 
-export async function safeFetch(raw: string, accept: string): Promise<Response> {
+// `init` adds headers, or makes it a POST with a body (e.g. a JSON API).
+export async function safeFetch(
+  raw: string,
+  accept: string,
+  init: { method?: 'GET' | 'POST'; body?: string; headers?: Record<string, string> } = {}
+): Promise<Response> {
   const url = assertHttpUrl(raw);
   // Home connections drop the odd connection attempt; one quick retry saves marking a good link as failed.
   for (let attempt = 1; ; attempt++) {
@@ -88,7 +93,9 @@ export async function safeFetch(raw: string, accept: string): Promise<Response> 
         dispatcher: agent,
         redirect: 'follow',
         signal: AbortSignal.timeout(20_000),
-        headers: { 'user-agent': USER_AGENT, accept, 'accept-language': 'en;q=0.9,*;q=0.5' },
+        method: init.method ?? 'GET',
+        body: init.body,
+        headers: { 'user-agent': USER_AGENT, accept, 'accept-language': 'en;q=0.9,*;q=0.5', ...init.headers },
       });
     } catch (err) {
       const cause = (err as { cause?: { code?: string } }).cause;

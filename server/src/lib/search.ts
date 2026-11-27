@@ -1,13 +1,14 @@
 import { db } from '../db/client.ts';
 
-// Full-text search over a space: item titles, links and notes; reader copies; highlights; folder
+// Full-text search over a space: item titles, links and notes; reader copies; PDF text and video
+// transcripts (texts_fts, migration 0012); highlights; folder
 // titles, terms and session notes. The FTS5 indexes and their triggers are in migration 0005.
 
 export type SearchHit = {
   type: 'item' | 'folder';
   id: string;
   // Where the words were found.
-  field: 'title' | 'notes' | 'page' | 'highlight' | 'session';
+  field: 'title' | 'notes' | 'page' | 'highlight' | 'session' | 'transcript';
   // Text around the match; \u0002 and \u0003 surround the matched words.
   snippet: string;
 };
@@ -42,6 +43,11 @@ const SQL = `
     SELECT 'item', i.id, ${snippet('content_fts', 0)}, NULL, 'page', bm25(content_fts) * 0.6
       FROM content_fts JOIN item_content c ON c.rowid = content_fts.rowid JOIN items i ON i.id = c.item_id
      WHERE content_fts MATCH @q AND i.space_id = @space AND i.deleted_at IS NULL
+    UNION ALL
+    SELECT 'item', i.id, ${snippet('texts_fts', 0)}, NULL, CASE t.source WHEN 'transcript' THEN 'transcript' ELSE 'page' END,
+           bm25(texts_fts) * 0.6
+      FROM texts_fts JOIN item_texts t ON t.rowid = texts_fts.rowid JOIN items i ON i.id = t.item_id
+     WHERE texts_fts MATCH @q AND i.space_id = @space AND i.deleted_at IS NULL
     UNION ALL
     SELECT 'item', i.id, ${snippet('highlights_fts', 0)}, NULL, 'highlight', bm25(highlights_fts) * 1.5
       FROM highlights_fts JOIN highlights h ON h.rowid = highlights_fts.rowid JOIN items i ON i.id = h.item_id
