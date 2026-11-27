@@ -71,6 +71,63 @@ html .bn-root .bn-default-styles {
 .bn-embed .prose :last-child {
   margin-bottom: 0;
 }
+/* Callouts (blocks/callout.tsx): a tinted box per variant; its body lines up with the first line. */
+.bn-callout,
+.bn-callout-swatch {
+  --callout: var(--primary);
+}
+:is(.bn-callout, .bn-callout-swatch)[data-variant='tip'] {
+  --callout: oklch(0.65 0.15 150);
+}
+:is(.bn-callout, .bn-callout-swatch)[data-variant='warning'] {
+  --callout: oklch(0.75 0.15 75);
+}
+:is(.bn-callout, .bn-callout-swatch)[data-variant='danger'] {
+  --callout: oklch(0.62 0.2 25);
+}
+.bn-callout {
+  background: color-mix(in oklab, var(--callout) 9%, transparent);
+  border-color: color-mix(in oklab, var(--callout) 30%, transparent);
+}
+.bn-callout-icon,
+.bn-callout-swatch {
+  color: var(--callout);
+}
+.bn-callout .bn-block-group {
+  margin-left: 0;
+}
+/* Columns (blocks/columns.tsx): side by side from tablet width, stacked on phones. */
+.bn-columns {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 1.5rem;
+}
+.bn-column {
+  min-width: 0;
+}
+@media (max-width: 639px) {
+  .bn-columns {
+    grid-auto-flow: row;
+    gap: 0;
+  }
+}
+/* Equations and diagrams (blocks/math.tsx, blocks/mermaid.tsx) */
+.bn-math-display {
+  display: block;
+  overflow-x: auto;
+  padding: 0.25rem 0;
+}
+.bn-mermaid {
+  display: flex;
+  justify-content: center;
+  overflow-x: auto;
+  width: 100%;
+}
+.bn-mermaid svg {
+  max-width: 100%;
+  height: auto;
+}
 /* The editor's menus and toolbar float like the app's own menus. */
 .bn-container .bn-suggestion-menu,
 .bn-container .bn-toolbar,
@@ -131,4 +188,48 @@ mark.flash {
   100% {
     box-shadow: 0 0 0 3px transparent;
   }
+}
+
+/* PDF highlights (components/preview/PdfViewer.tsx): boxes over the page, under the pointer. */
+.linkr-highlights {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 3;
+  mix-blend-mode: multiply;
+}
+.linkr-highlights > div {
+  position: absolute;
+  border-radius: 2px;
+  background: rgb(253 224 71 / 0.55);
+}
+.linkr-highlights > [data-color='green'] {
+  background: rgb(134 239 172 / 0.6);
+}
+.linkr-highlights > [data-color='blue'] {
+  background: rgb(147 197 253 / 0.6);
+}
+.linkr-highlights > [data-color='pink'] {
+  background: rgb(249 168 212 / 0.6);
+}
+.linkr-highlights > [data-color='purple'] {
+  background: rgb(216 180 254 / 0.6);
+}
+.linkr-highlights > [data-comment] {
+  border-bottom: 2px dotted rgb(0 0 0 / 0.35);
+}
+.linkr-highlights > .flash {
+  animation: highlight-flash 1.5s ease-out;
+}
+.pdf-container .pdfViewer .page {
+  margin: 12px auto;
+  box-shadow: var(--elevation-lg, 0 1px 4px rgb(0 0 0 / 0.15));
+}
+/* Dark mode: pages dimmed to dark grey with the colours kept, highlights shown as they are. */
+.dark .pdf-dim .canvasWrapper {
+  filter: invert(0.88) hue-rotate(180deg);
+}
+.dark .pdf-dim .linkr-highlights {
+  mix-blend-mode: screen;
+  opacity: 0.6;
 }

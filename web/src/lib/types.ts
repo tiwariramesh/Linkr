@@ -94,10 +94,16 @@ export type Highlight = {
   start: number;
   color: HighlightColor;
   comment: string;
+  // PDFs: the page the passage starts on (`start` is then its offset in that page's text), and the
+  // boxes covering it as fractions of the page. Null on reader copies.
+  page?: number | null;
+  rects?: HighlightRect[] | null;
   createdBy: string | null;
   createdAt: string;
   updatedAt: string;
 };
+
+export type HighlightRect = { page: number; x: number; y: number; w: number; h: number };
 
 export type Snapshot = { seq: number; folders: Folder[]; items: Item[]; tags: Tag[]; highlights: Highlight[] };
 
@@ -115,7 +121,7 @@ export type ChangeSet = {
 export type SearchHit = {
   type: 'item' | 'folder';
   id: string;
-  field: 'title' | 'notes' | 'page' | 'highlight' | 'session';
+  field: 'title' | 'notes' | 'page' | 'highlight' | 'session' | 'transcript';
   snippet: string;
 };
 

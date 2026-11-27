@@ -39,7 +39,7 @@ type Popup =
   | { kind: 'new'; quote: TextQuote; top: number; left: number; commenting: boolean }
   | { kind: 'edit'; id: string; top: number; left: number };
 
-function Swatches({ current, onPick }: { current?: HighlightColor; onPick: (color: HighlightColor) => void }) {
+export function Swatches({ current, onPick }: { current?: HighlightColor; onPick: (color: HighlightColor) => void }) {
   return (
     <div className="flex items-center gap-1">
       {HIGHLIGHT_COLOR_NAMES.map((color) => (
@@ -61,7 +61,7 @@ function Swatches({ current, onPick }: { current?: HighlightColor; onPick: (colo
   );
 }
 
-function CommentBox({
+export function CommentBox({
   initial,
   onSave,
   autoFocus,

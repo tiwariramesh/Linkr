@@ -24,6 +24,7 @@ import {
 } from '../lib/files.ts';
 import { idSchema, newId } from '../lib/ids.ts';
 import { UPLOAD_THUMBNAIL, writeCachedImage } from '../lib/images.ts';
+import { queuePdfText } from '../lib/pdf-text.ts';
 import { isValidPosition, itemPositionsAtTop } from '../lib/positions.ts';
 
 const THUMBNAIL_TYPES = ['image/webp', 'image/jpeg', 'image/png'];
@@ -152,7 +153,42 @@ export const fileRoutes = new Hono<AppEnv>()
       clearItemStorage([id]);
       throw error;
     }
+    // Its text is read in the background, for Ask AI and search.
+    if (mime === 'application/pdf') queuePdfText(id);
     return c.json(getItemWire(id), 201);
+  })
+  // Replaces an uploaded file with a new version (a .md or .docx saved back from its notes). The
+  // raw file is the body; ?name= is its new name. The old copy is removed once the new one is in.
+  .put('/items/:id/file', async (c) => {
+    const item = loadItem(c.var.user.id, c.req.param('id'), 'editor');
+    const old = item.fileId ? db.select().from(files).where(eq(files.id, item.fileId)).get() : undefined;
+    if (!old) throw new HttpError(422, 'Only uploaded files can be replaced');
+    const input = parseInput(z.object({ name: z.string().trim().min(1).max(1000) }), c.req.query());
+    if (Number(c.req.header('content-length')) > config.maxUploadBytes) {
+      throw new HttpError(413, `Files can be up to ${config.maxUploadBytes / 1024 / 1024} MB`);
+    }
+    const body = c.req.raw.body;
+    if (!body) throw new HttpError(422, 'The file is empty');
+    const name = cleanFileName(input.name);
+    const mime = mimeFor(c.req.header('content-type'), name);
+    const fileId = newId();
+    const target = filePath(item.id, fileId);
+    const size = await writeUpload(body, target, config.maxUploadBytes);
+    if (size === 0) {
+      fs.rmSync(target, { force: true });
+      throw new HttpError(422, 'The file is empty');
+    }
+    const now = nowIso();
+    mutate(item.spaceId, c.var.user.id, (tx, touch) => {
+      tx.insert(files)
+        .values({ id: fileId, spaceId: item.spaceId, itemId: item.id, name, mime, size, createdBy: c.var.user.id, createdAt: now })
+        .run();
+      tx.update(items).set({ fileId, kind: kindForMime(mime), updatedAt: now }).where(eq(items.id, item.id)).run();
+      tx.delete(files).where(eq(files.id, old.id)).run();
+      touch({ entity: 'item', id: item.id });
+    });
+    fs.rmSync(filePath(item.id, old.id), { force: true });
+    return c.json(getItemWire(item.id));
   })
   // A small preview made by the browser (photos are resized, videos give a frame).
   .put('/items/:id/thumbnail', thumbnailLimit, async (c) => {

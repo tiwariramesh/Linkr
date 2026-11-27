@@ -1,11 +1,52 @@
 import { BookOpen, Download, Loader2 } from 'lucide-react';
+import { lazy, Suspense, useRef } from 'react';
 import { Message } from '@/components/preview/Message';
 import { Reader } from '@/components/preview/Reader';
 import { Button } from '@/components/ui/button';
 import { videoEmbedUrl } from '@/lib/embed';
 import { formatBytes } from '@/lib/format';
+import { documentFormat } from '@/lib/document-files';
 import { fileUrl } from '@/lib/items';
+import { useSeekable } from '@/lib/player';
 import type { Item } from '@/lib/types';
+
+// Markdown and Word files: shown as a page (the readers load when needed).
+const DocumentFile = lazy(() => import('@/components/preview/DocumentFile').then((m) => ({ default: m.DocumentFile })));
+// pdf.js is large: it loads when a PDF is first opened.
+const PdfViewer = lazy(() => import('@/components/preview/PdfViewer').then((m) => ({ default: m.PdfViewer })));
+
+const Spinner = () => (
+  <div className="text-muted-foreground flex h-full items-center justify-center">
+    <Loader2 className="size-5 animate-spin" />
+  </div>
+);
+
+function Pdf({ item, src }: { item: Item; src: string }) {
+  return (
+    <Suspense fallback={<Spinner />}>
+      <PdfViewer key={src} item={item} src={src} />
+    </Suspense>
+  );
+}
+
+// A YouTube or Vimeo player; the transcript panel can move YouTube ones to a line.
+function Player({ item, src }: { item: Item; src: string }) {
+  const frame = useRef<HTMLIFrameElement>(null);
+  useSeekable(item.id, frame);
+  return (
+    <div className="flex h-full items-center justify-center bg-black">
+      <iframe
+        ref={frame}
+        src={src}
+        title={item.title}
+        className="aspect-video max-h-full w-full border-0"
+        allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
+        allowFullScreen
+        referrerPolicy="strict-origin-when-cross-origin"
+      />
+    </div>
+  );
+}
 
 export type LinkMode = 'live' | 'reader';
 
@@ -49,7 +90,15 @@ export function Preview({
         </Message>
       );
     }
-    if (mime === 'application/pdf' || mime === 'text/plain') {
+    if (documentFormat(item)) {
+      return (
+        <Suspense>
+          <DocumentFile item={item} />
+        </Suspense>
+      );
+    }
+    if (mime === 'application/pdf') return <Pdf item={item} src={src} />;
+    if (mime === 'text/plain') {
       return <iframe src={src} title={item.title} className={frame} />;
     }
     return (
@@ -67,20 +116,10 @@ export function Preview({
   }
 
   const player = videoEmbedUrl(item.url);
-  if (player) {
-    return (
-      <div className="flex h-full items-center justify-center bg-black">
-        <iframe
-          src={player}
-          title={item.title}
-          className="aspect-video max-h-full w-full border-0"
-          allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
-          allowFullScreen
-          referrerPolicy="strict-origin-when-cross-origin"
-        />
-      </div>
-    );
-  }
+  if (player) return <Player item={item} src={player} />;
+
+  // A link to a PDF: the server fetches it once, so it opens in the same viewer as uploads.
+  if (item.kind === 'pdf' && item.url) return <Pdf item={item} src={`/api/items/${item.id}/pdf`} />;
 
   if (item.kind === 'image') {
     return (

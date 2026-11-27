@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import { and, eq, isNotNull, sql } from 'drizzle-orm';
 import { db } from '../db/client.ts';
-import { bookmarks, folders, items, noteBlocks, noteDocs, noteLinks } from '../db/schema.ts';
+import { bookmarks, folders, items, noteBlockAttrs, noteBlocks, noteDocs, noteLinks } from '../db/schema.ts';
 import type { Tx } from '../events.ts';
 
 // Keeps the note index (note_blocks, note_links) in step with notes. Every write goes through
@@ -23,6 +23,7 @@ type Link = {
   via: 'ref' | 'embed' | 'tag';
 };
 type Row = { blockId: string; type: string; level: number | null; text: string };
+type Attr = { blockId: string; key: string; value: string };
 
 export function parseTarget(target: unknown): { kind: DocKind; id: string; block: string | null } | null {
   if (typeof target !== 'string') return null;
@@ -67,7 +68,26 @@ function inlineText(content: unknown, onLink?: (part: Json) => void, depth = 0):
   return '';
 }
 
-export function readNote(body: string | null): { blocks: Row[]; links: Link[] } {
+// Block properties sit beside the blocks: { attrs: { [blockId]: { key: value } } }. Only text keys
+// and values of sensible length count, for blocks the note still has.
+export const MAX_ATTR_KEY = 60;
+export const MAX_ATTR_VALUE = 1000;
+function readAttrs(attrs: unknown, present: Set<string>): Attr[] {
+  if (!isObject(attrs)) return [];
+  const out: Attr[] = [];
+  for (const [blockId, pairs] of Object.entries(attrs)) {
+    if (!present.has(blockId) || !isObject(pairs)) continue;
+    for (const [rawKey, rawValue] of Object.entries(pairs).slice(0, 50)) {
+      const key = rawKey.trim();
+      if (!key || key.length > MAX_ATTR_KEY) continue;
+      if (typeof rawValue !== 'string' && typeof rawValue !== 'number' && typeof rawValue !== 'boolean') continue;
+      out.push({ blockId, key, value: String(rawValue).slice(0, MAX_ATTR_VALUE) });
+    }
+  }
+  return out;
+}
+
+export function readNote(body: string | null): { blocks: Row[]; links: Link[]; attrs: Attr[] } {
   const blocks: Row[] = [];
   const links: Link[] = [];
   let parsed: unknown = null;
@@ -76,14 +96,15 @@ export function readNote(body: string | null): { blocks: Row[]; links: Link[] } 
   } catch {
     parsed = null;
   }
-  if (!isObject(parsed) || parsed.type !== 'blocks' || !Array.isArray(parsed.blocks)) return { blocks, links };
+  if (!isObject(parsed) || parsed.type !== 'blocks' || !Array.isArray(parsed.blocks))
+    return { blocks, links, attrs: [] };
 
   const walk = (block: unknown, depth: number) => {
     if (!isObject(block) || depth > MAX_DEPTH) return;
     const id = typeof block.id === 'string' ? block.id : null;
     if (!id) return;
     const props = isObject(block.props) ? block.props : {};
-    const text = inlineText(block.content, (part) => {
+    let text = inlineText(block.content, (part) => {
       const partProps = isObject(part.props) ? part.props : {};
       if (part.type === 'tag' && typeof partProps.tagId === 'string') {
         links.push({ fromBlock: id, toKind: 'tag', toId: partProps.tagId, toBlock: null, via: 'tag' });
@@ -92,6 +113,10 @@ export function readNote(body: string | null): { blocks: Row[]; links: Link[] } 
       if (target)
         links.push({ fromBlock: id, toKind: target.kind, toId: target.id, toBlock: target.block, via: 'ref' });
     });
+    // Blocks without text read as what they show: a web page's title and address, a file's caption.
+    // (Maths, diagrams and callouts keep their source or words as text, so they need nothing here.)
+    if (block.type === 'webEmbed') text = [props.title, props.url].filter((v) => typeof v === 'string' && v).join(' ');
+    else if (block.type === 'audio') text = String(props.caption || props.name || '');
     if (block.type === 'blockEmbed') {
       const target = parseTarget(props.target);
       if (target)
@@ -106,7 +131,7 @@ export function readNote(body: string | null): { blocks: Row[]; links: Link[] } 
     if (Array.isArray(block.children)) for (const child of block.children) walk(child, depth + 1);
   };
   for (const block of parsed.blocks) walk(block, 0);
-  return { blocks, links };
+  return { blocks, links, attrs: readAttrs(parsed.attrs, new Set(blocks.map((block) => block.blockId))) };
 }
 
 // Run again copies a folder's notes for a new term. Links and embeds that pointed inside the copied
@@ -150,6 +175,9 @@ function removeNote(tx: Tx, kind: DocKind, id: string) {
   tx.delete(noteLinks)
     .where(and(eq(noteLinks.fromKind, kind), eq(noteLinks.fromId, id)))
     .run();
+  tx.delete(noteBlockAttrs)
+    .where(and(eq(noteBlockAttrs.docKind, kind), eq(noteBlockAttrs.docId, id)))
+    .run();
   tx.delete(noteDocs)
     .where(and(eq(noteDocs.docKind, kind), eq(noteDocs.docId, id)))
     .run();
@@ -180,7 +208,7 @@ export function reindexNote(tx: Tx, kind: DocKind, id: string) {
   if (indexed?.hash === hash) return;
 
   removeNote(tx, kind, id);
-  const { blocks, links } = readNote(row.body);
+  const { blocks, links, attrs } = readNote(row.body);
   const seen = new Set<string>();
   blocks.forEach((block, position) => {
     // A copied block can repeat an id within one note; the first one counts.
@@ -193,6 +221,17 @@ export function reindexNote(tx: Tx, kind: DocKind, id: string) {
   for (const link of links) {
     tx.insert(noteLinks)
       .values({ spaceId: row.spaceId, fromKind: kind, fromId: id, ...link })
+      .run();
+  }
+  // Keys are unique per block once trimmed (" status" and "status" are one property).
+  const attrKeys = new Set<string>();
+  for (const attr of attrs) {
+    const unique = `${attr.blockId}
+${attr.key}`;
+    if (attrKeys.has(unique)) continue;
+    attrKeys.add(unique);
+    tx.insert(noteBlockAttrs)
+      .values({ spaceId: row.spaceId, docKind: kind, docId: id, ...attr })
       .run();
   }
   tx.insert(noteDocs).values({ docKind: kind, docId: id, spaceId: row.spaceId, hash }).run();
@@ -233,6 +272,8 @@ export function refreshNoteIndex() {
       WHERE d.doc_kind = note_blocks.doc_kind AND d.doc_id = note_blocks.doc_id)`);
     tx.run(sql`DELETE FROM note_links WHERE NOT EXISTS (SELECT 1 FROM note_docs d
       WHERE d.doc_kind = note_links.from_kind AND d.doc_id = note_links.from_id)`);
+    tx.run(sql`DELETE FROM note_block_attrs WHERE NOT EXISTS (SELECT 1 FROM note_docs d
+      WHERE d.doc_kind = note_block_attrs.doc_kind AND d.doc_id = note_block_attrs.doc_id)`);
   });
 }
 

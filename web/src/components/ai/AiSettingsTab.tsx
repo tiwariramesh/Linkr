@@ -1,3 +1,4 @@
+import { confirmAction } from '@/components/ConfirmHost';
 import { Check, ChevronsUpDown, ExternalLink, KeyRound, Loader2, ShieldCheck, Sparkles } from 'lucide-react';
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { toast } from 'sonner';
@@ -170,8 +171,13 @@ function KeyField({ provider, settings }: { provider: KeyedProvider; settings: A
           <Button
             variant="ghost"
             className="text-destructive"
-            onClick={() => {
-              if (confirm(`Remove your ${info.name} key from Linkr?`)) void save({ keys: { [provider]: null } });
+            onClick={async () => {
+              const ok = await confirmAction({
+                title: `Remove your ${info.name} key?`,
+                description: 'AI features using it stop working until you add a key again.',
+                confirmLabel: 'Remove key',
+              });
+              if (ok) void save({ keys: { [provider]: null } });
             }}
           >
             Remove

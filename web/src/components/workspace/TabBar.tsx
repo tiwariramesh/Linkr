@@ -1,4 +1,4 @@
-import { Archive, Columns2, Inbox, Maximize2, Minimize2, NotebookPen, Trash2, X } from 'lucide-react';
+import { Archive, Columns2, Inbox, Maximize2, Minimize2, NotebookPen, Trash2, Waypoints, X } from 'lucide-react';
 import { useState, type DragEvent, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import { FolderGlyph } from '@/components/folders/FolderGlyph';
@@ -50,6 +50,8 @@ export function useTabInfo(path: string): { title: string; icon: ReactNode; deta
       return { title: 'Archive', icon: <Archive className={icon} /> };
     case 'trash':
       return { title: 'Trash', icon: <Trash2 className={icon} /> };
+    case 'graph':
+      return { title: 'Graph', icon: <Waypoints className={icon} /> };
     case 'folder':
       return folder
         ? { title: folder.title, icon: <FolderGlyph folder={folder} className={icon} /> }

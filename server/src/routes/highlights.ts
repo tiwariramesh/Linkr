@@ -11,6 +11,9 @@ import { idSchema, newId } from '../lib/ids.ts';
 
 const colorSchema = z.enum(['yellow', 'green', 'blue', 'pink', 'purple']);
 const commentSchema = z.string().max(10_000);
+// A box over part of a PDF page, in fractions of the page's width and height.
+const fraction = z.number().min(0).max(1);
+const rectSchema = z.object({ page: z.number().int().min(1), x: fraction, y: fraction, w: fraction, h: fraction });
 
 const getHighlight = (id: string) => highlightWire(db.select().from(highlights).where(eq(highlights.id, id)).get()!);
 
@@ -28,9 +31,13 @@ export const highlightRoutes = new Hono<AppEnv>()
         start: z.number().int().min(0).default(0),
         color: colorSchema.default('yellow'),
         comment: commentSchema.default(''),
+        // PDFs only: the page the passage starts on, and the boxes to draw.
+        page: z.number().int().min(1).max(100_000).optional(),
+        rects: z.array(rectSchema).max(500).optional(),
       }),
       await c.req.json()
     );
+    if (!!input.page !== !!input.rects?.length) throw new HttpError(422, 'A PDF highlight needs its page and boxes');
     const item = loadItem(userId, input.itemId, 'editor');
     const id = input.id ?? newId();
     if (db.select({ id: highlights.id }).from(highlights).where(eq(highlights.id, id)).get()) {

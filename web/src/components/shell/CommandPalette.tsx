@@ -16,6 +16,7 @@ import {
   StickyNote,
   Sun,
   Trash2,
+  Waypoints,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useParams } from 'react-router';
@@ -71,6 +72,7 @@ const FIELD_LABELS: Record<SearchHit['field'], string> = {
   page: 'Page',
   highlight: 'Highlight',
   session: 'Session notes',
+  transcript: 'Transcript',
 };
 
 // Server snippets mark matched words with \u0002 … \u0003.
@@ -216,6 +218,13 @@ export function CommandPalette() {
         ]
       : []),
     { id: 'inbox', label: 'Go to Inbox', icon: <Inbox />, run: () => navigateTo(base) },
+    {
+      id: 'graph',
+      label: 'Open the graph',
+      keywords: 'links map network notes',
+      icon: <Waypoints />,
+      run: () => navigateTo(`${base}/graph`),
+    },
     { id: 'archive', label: 'Go to Archive', icon: <Archive />, run: () => navigateTo(`${base}/archive`) },
     {
       id: 'trash',
@@ -263,8 +272,8 @@ export function CommandPalette() {
       })),
     {
       id: 'import',
-      label: 'Import bookmarks',
-      keywords: 'pocket raindrop browser',
+      label: 'Import bookmarks or notes',
+      keywords: 'pocket raindrop browser markdown obsidian vault md zip',
       icon: <Import />,
       run: () => openSettings('import'),
     },

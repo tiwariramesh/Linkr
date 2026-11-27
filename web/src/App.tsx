@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect } from 'react';
 import { createBrowserRouter, Navigate, Outlet, RouterProvider, useLocation } from 'react-router';
 import { AppShell } from '@/components/shell/AppShell';
+import { ConfirmHost } from '@/components/ConfirmHost';
 import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { LoginPage, RegisterPage } from '@/pages/AuthPages';
@@ -117,6 +118,7 @@ export function App() {
     <TooltipProvider delayDuration={400}>
       <RouterProvider router={router} />
       <Toaster position="bottom-center" />
+      <ConfirmHost />
     </TooltipProvider>
   );
 }

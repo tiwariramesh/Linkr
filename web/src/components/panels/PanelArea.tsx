@@ -1,7 +1,9 @@
 import {
   Bookmark,
+  Captions,
   Hash,
   Highlighter,
+  History,
   Link2,
   Info,
   ListTree,
@@ -10,7 +12,9 @@ import {
   NotebookText,
   PanelRight,
   PlaySquare,
+  SlidersHorizontal,
   Sparkles,
+  Waypoints,
   X,
   type LucideIcon,
 } from 'lucide-react';
@@ -19,9 +23,11 @@ import { BacklinksPanel, BookmarksPanel, TagsPanel } from '@/components/panels/C
 import { FolderHighlights, ItemHighlights } from '@/components/highlights/HighlightList';
 import { FolderDetails, ItemDetails } from '@/components/panels/DetailsPanel';
 import { OutlinePanel } from '@/components/panels/OutlinePanel';
+import { PropertiesPanel } from '@/components/panels/PropertiesPanel';
 import { SourcePanel } from '@/components/panels/SourcePanel';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
+import { youtubeId } from '@/lib/embed';
 import { useIsDesktop } from '@/lib/media';
 import type { Folder, Item } from '@/lib/types';
 import { cn } from '@/lib/utils';
@@ -34,6 +40,12 @@ import { useUi } from '@/store/ui';
 // The column on the right of a page: tools that work alongside it, chosen from a rail of icons
 // (Outline, Source, Highlights, Ask AI and the rest). Phones get the same panels in a bottom sheet.
 
+const HistoryPanel = lazy(() => import('@/components/panels/HistoryPanel').then((m) => ({ default: m.HistoryPanel })));
+// The graph library is large; it loads with the panel.
+const LocalGraph = lazy(() => import('@/components/graph/LocalGraph').then((m) => ({ default: m.LocalGraph })));
+const TranscriptPanel = lazy(() =>
+  import('@/components/panels/TranscriptPanel').then((m) => ({ default: m.TranscriptPanel }))
+);
 const AskPanel = lazy(() => import('@/components/ai/AskPanel').then((m) => ({ default: m.AskPanel })));
 // The note editors are large; they load when a panel that needs one is opened.
 const ItemNotes = lazy(() => import('@/components/editor/Notes').then((m) => ({ default: m.ItemNotes })));
@@ -102,8 +114,21 @@ const PANELS: PanelDef[] = [
     id: 'highlights',
     label: 'Highlights',
     icon: Highlighter,
-    show: (c) => (c.item ? c.item.kind === 'link' : !!c.folder),
+    // Reader copies and PDFs (uploaded or linked).
+    show: (c) => (c.item ? c.item.kind === 'link' || c.item.kind === 'pdf' : !!c.folder),
     render: (c) => (c.item ? <ItemHighlights item={c.item} /> : <FolderHighlights folder={c.folder!} />),
+  },
+  {
+    id: 'transcript',
+    label: 'Transcript',
+    icon: Captions,
+    show: (c) => !!c.item && c.kind !== 'note' && !!youtubeId(c.item.url),
+    render: (c) => (
+      <Suspense>
+        <TranscriptPanel key={c.item!.id} item={c.item!} />
+      </Suspense>
+    ),
+    fills: true,
   },
   {
     id: 'ask',
@@ -154,6 +179,36 @@ const PANELS: PanelDef[] = [
     icon: Hash,
     show: () => true,
     render: () => <TagsPanel />,
+  },
+  {
+    id: 'history',
+    label: 'History',
+    icon: History,
+    show: (c) => !!c.linkKey,
+    render: (c) => (
+      <Suspense>
+        <HistoryPanel key={c.linkKey} docKey={c.linkKey!} />
+      </Suspense>
+    ),
+  },
+  {
+    id: 'properties',
+    label: 'Properties',
+    icon: SlidersHorizontal,
+    show: (c) => !!c.linkKey,
+    render: (c) => <PropertiesPanel key={c.linkKey} docKey={c.linkKey!} />,
+  },
+  {
+    id: 'graph',
+    label: 'Graph',
+    icon: Waypoints,
+    show: (c) => !!c.linkKey,
+    render: (c) => (
+      <Suspense>
+        <LocalGraph key={c.linkKey} docKey={c.linkKey!} />
+      </Suspense>
+    ),
+    fills: true,
   },
   {
     id: 'details',

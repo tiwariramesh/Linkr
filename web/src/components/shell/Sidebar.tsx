@@ -18,6 +18,7 @@ import {
   Trash2,
   UserRound,
   Users,
+  Waypoints,
 } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
 import { NavLink, useParams } from 'react-router';
@@ -205,7 +206,7 @@ function UserMenu() {
           <Settings /> Settings
         </DropdownMenuItem>
         <DropdownMenuItem onSelect={() => openSettings('import')}>
-          <Import /> Import bookmarks
+          <Import /> Import
         </DropdownMenuItem>
         <DropdownMenuItem onSelect={() => openSettings('browser')}>
           <Puzzle /> Browser extension
@@ -301,6 +302,7 @@ export function Sidebar() {
             <CalendarCheck className="size-4" />
             <span className="flex-1">Today</span>
           </button>
+          <NavItem to={`${base}/graph`} icon={<Waypoints className="size-4" />} label="Graph" />
           <NavItem
             to={base}
             end

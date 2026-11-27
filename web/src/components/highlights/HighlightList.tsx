@@ -14,6 +14,9 @@ import { cn } from '@/lib/utils';
 import { deleteHighlight, useStore } from '@/store/store';
 import { focusHighlight, useUi } from '@/store/ui';
 
+// Page by page for PDFs, then by position in the text.
+const readingOrder = (a: Highlight, b: Highlight) => (a.page ?? 0) - (b.page ?? 0) || a.start - b.start;
+
 // Highlights as Markdown: a quote per highlight, its comment underneath.
 const asMarkdown = (list: Highlight[]) =>
   list.map((h) => `> ${h.quote.replace(/\n+/g, ' ')}${h.comment ? `\n\n${h.comment}` : ''}`).join('\n\n');
@@ -35,6 +38,7 @@ function Entry({ highlight, lost, onOpen }: { highlight: Highlight; lost?: boole
         )}
       >
         <p className="line-clamp-4 text-sm leading-relaxed">{highlight.quote}</p>
+        {highlight.page && <p className="text-muted-foreground mt-0.5 text-[11px]">Page {highlight.page}</p>}
         {highlight.comment && (
           <p className="text-muted-foreground mt-1 text-sm whitespace-pre-line">{highlight.comment}</p>
         )}
@@ -84,7 +88,7 @@ export function ItemHighlights({ item }: { item: Item }) {
     useShallow((s) =>
       Object.values(s.highlights)
         .filter((h) => h.itemId === item.id)
-        .sort((a, b) => a.start - b.start)
+        .sort(readingOrder)
     )
   );
   const lost = useUi((s) => s.lostHighlightIds);
@@ -112,7 +116,7 @@ export function FolderHighlights({ folder }: { folder: Folder }) {
     for (const h of Object.values(highlights)) byItem.set(h.itemId, [...(byItem.get(h.itemId) ?? []), h]);
     return itemsInFolder(items, folder.id, folder.view.sort ?? 'manual')
       .filter((item) => byItem.has(item.id))
-      .map((item) => ({ item, list: byItem.get(item.id)!.sort((a, b) => a.start - b.start) }));
+      .map((item) => ({ item, list: byItem.get(item.id)!.sort(readingOrder) }));
   }, [items, highlights, folder.id, folder.view.sort]);
 
   if (groups.length === 0) {

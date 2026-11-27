@@ -27,6 +27,10 @@ import {
   type PartialBlock,
   type Stored,
 } from '@/components/editor/schema';
+import { attrsStyle, cleanAttrs, noteJson } from '@/components/editor/blockAttrs';
+import { BlockPropertiesDialog } from '@/components/editor/BlockProperties';
+import { blocksToMarkdown } from '@/components/editor/blocks/markdown';
+import { extraSlashItems } from '@/components/editor/blocks/slash';
 import {
   EmbedPicker,
   mentionItems,
@@ -43,14 +47,14 @@ import { fileUrl } from '@/lib/items';
 import { useTheme } from '@/lib/theme';
 import { cn } from '@/lib/utils';
 import { useAiOn } from '@/store/ai';
-import { bumpEditor, registerEditor, setSaveStatus } from '@/store/editors';
+import { bumpEditor, registerEditor, setSaveStatus, type BlockAttrs } from '@/store/editors';
 import { useStore } from '@/store/store';
 import { keepActiveTab } from '@/store/workspace';
 import { uploadFiles, whenUploaded } from '@/store/uploads';
 
 // Notes use BlockNote: a Notion-style block editor on ProseMirror. Type "/" for any kind of block, drag
 // blocks by the handle on their left, select text for formatting. Notes are stored as
-// { type: 'blocks', blocks } and saved as you type.
+// { type: 'blocks', blocks, attrs? } (attrs: block properties, see blockAttrs.ts) and saved as you type.
 
 export type EditorSave = { body: string; text: string };
 
@@ -93,7 +97,7 @@ export async function appendMarkdown(body: string | null, fallbackText: string, 
   const added = editor.tryParseMarkdownToBlocks(markdown);
   const before = stored ? blocksToText(existing as Block[]) : fallbackText.trim();
   return {
-    body: JSON.stringify({ type: 'blocks', blocks: [...existing, ...added] }),
+    body: noteJson([...existing, ...added] as Block[], stored?.type === 'blocks' ? cleanAttrs(stored.attrs) : {}),
     text: [before, blocksToText(added)].filter(Boolean).join('\n'),
   };
 }
@@ -146,7 +150,12 @@ function useNoteEditor(
 type SlashExtras = { askAi: (() => void) | null; link: () => void; embed: () => void; template: () => void };
 
 function slashItems(editor: Editor, extras: SlashExtras) {
+  // Linkr's extra blocks (callouts, columns, maths, diagrams, web pages) join their groups.
   const items = getDefaultReactSlashMenuItems(editor);
+  for (const extra of extraSlashItems(editor)) {
+    const at = items.findLastIndex((item) => item.group === extra.group);
+    items.splice(at < 0 ? items.length : at + 1, 0, extra);
+  }
   const askAi = extras.askAi;
   if (askAi) {
     items.unshift({
@@ -263,6 +272,14 @@ const startsWord = (tr: Transaction) => {
 
 type WriterState = { selection: string | null; range: { from: number; to: number } | null; blockId: string | null };
 
+// Puts a whole saved body into the editor (a change from elsewhere, or a restored version).
+function applyStored(editor: Editor, next: Stored, applying: { current: boolean }) {
+  if (next.type !== 'blocks') return;
+  applying.current = true;
+  editor.replaceBlocks(editor.document, next.blocks.length ? next.blocks : [{ type: 'paragraph' }]);
+  applying.current = false;
+}
+
 const blockIsEmpty = (block: Block) =>
   block.type === 'paragraph' && !inlineText(block.content).trim() && block.children.length === 0;
 
@@ -319,6 +336,16 @@ export function BlockEditor({
   const timer = useRef<number | undefined>(undefined);
   const onSaveRef = useRef(onSave);
   const [status, setStatus] = useState<'idle' | 'editing' | 'saved'>('idle');
+  // Block properties, saved beside the blocks. The ref is what the next save writes.
+  const [attrs, setAttrsState] = useState<BlockAttrs>(() =>
+    stored?.type === 'blocks' ? cleanAttrs(stored.attrs) : {}
+  );
+  const attrsRef = useRef(attrs);
+  const setAttrs = (next: BlockAttrs) => {
+    attrsRef.current = next;
+    setAttrsState(next);
+  };
+  const [propertiesFor, setPropertiesFor] = useState<string | null>(null);
   useEffect(() => {
     onSaveRef.current = onSave;
   });
@@ -353,6 +380,8 @@ export function BlockEditor({
     folderId: folderId ?? null,
     editable,
     zoom: (blockId) => setZoomId(blockId),
+    properties: (blockId) => setPropertiesFor(blockId),
+    attrs: () => attrsRef.current,
   };
   const zoomCss = zoomId ? zoomStyle(editor, zoomId, `.${scope}`, zoomExtra) : null;
   // The zoomed block was deleted: show the whole note again.
@@ -371,16 +400,38 @@ export function BlockEditor({
     const folder = kind === 'folder' ? folders[id] : item?.folderId ? folders[item.folderId] : undefined;
     return { title: item?.title ?? folder?.title ?? '', folder: folder?.title ?? 'Inbox' };
   };
+  // Sets (or with null, clears) one block's properties, saved like any other edit.
+  const setBlockAttrs = (blockId: string, pairs: Record<string, string> | null) => {
+    if (!editable) return;
+    const next = { ...attrsRef.current };
+    if (pairs && Object.keys(pairs).length) next[blockId] = pairs;
+    else delete next[blockId];
+    setAttrs(next);
+    if (docKey && isPage) bumpEditor(docKey);
+    dirty.current = true;
+    setStatus('editing');
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => flushRef.current(), SAVE_DELAY_MS);
+  };
+  const setBlockAttrsRef = useRef(setBlockAttrs);
+  useEffect(() => {
+    setBlockAttrsRef.current = setBlockAttrs;
+  });
   useEffect(() => {
     if (!isPage || !docKey) return;
-    return registerEditor(docKey, { editor, openWriter: (withSelection) => openWriterRef.current(withSelection) });
+    return registerEditor(docKey, {
+      editor,
+      openWriter: (withSelection) => openWriterRef.current(withSelection),
+      attrs: () => attrsRef.current,
+      setAttrs: (blockId, pairs) => setBlockAttrsRef.current(blockId, pairs),
+    });
   }, [isPage, docKey, editor]);
   useEffect(() => {
     if (docKey) setSaveStatus(docKey, status);
   }, [docKey, status]);
 
   const writerActions: WriterActions = {
-    current: () => editor.blocksToMarkdownLossy(editor.document),
+    current: () => blocksToMarkdown(editor, editor.document),
     insert: (markdown) => {
       const blocks = editor.tryParseMarkdownToBlocks(markdown);
       const at = (writer?.blockId && editor.getBlock(writer.blockId)) || editor.document.at(-1);
@@ -400,7 +451,7 @@ export function BlockEditor({
     window.clearTimeout(timer.current);
     if (!dirty.current) return;
     dirty.current = false;
-    const json = JSON.stringify({ type: 'blocks', blocks: editor.document });
+    const json = noteJson(editor.document, attrsRef.current);
     if (json === savedBody.current) return;
     savedBody.current = json;
     onSaveRef.current({ body: json, text: blocksToText(editor.document) });
@@ -420,10 +471,29 @@ export function BlockEditor({
     savedBody.current = body;
     const next = parseBody(body);
     if (next?.type !== 'blocks') return;
-    applying.current = true;
-    editor.replaceBlocks(editor.document, next.blocks.length ? next.blocks : [{ type: 'paragraph' }]);
-    applying.current = false;
+    setAttrs(cleanAttrs(next.attrs));
+    applyStored(editor, next, applying);
   }, [editor, body]);
+
+  // An earlier version was restored (the History panel): it replaces the note here, even over
+  // changes not saved yet, which would otherwise undo the restore when they save.
+  useEffect(() => {
+    if (!docKey) return;
+    const onRestored = (event: Event) => {
+      const detail = (event as CustomEvent<{ docKey: string; body: string }>).detail;
+      if (detail?.docKey !== docKey) return;
+      const next = parseBody(detail.body);
+      if (next?.type !== 'blocks') return;
+      window.clearTimeout(timer.current);
+      dirty.current = false;
+      savedBody.current = detail.body;
+      setAttrs(cleanAttrs(next.attrs));
+      applyStored(editor, next, applying);
+      setStatus('saved');
+    };
+    window.addEventListener('linkr:restored', onRestored);
+    return () => window.removeEventListener('linkr:restored', onRestored);
+  }, [editor, docKey]);
 
   const view = (
     <BlockNoteView
@@ -502,9 +572,20 @@ export function BlockEditor({
     />
   );
 
+  const attrsCss = attrsStyle(`.${scope}`, attrs, editor.document);
+  const propertiesBlock = propertiesFor ? editor.getBlock(propertiesFor) : undefined;
   const extras = (
     <>
       {zoomCss && <style>{zoomCss}</style>}
+      {attrsCss && <style>{attrsCss}</style>}
+      <BlockPropertiesDialog
+        blockId={propertiesBlock ? propertiesFor : null}
+        label={propertiesBlock ? inlineText(propertiesBlock.content).trim().slice(0, 120) : ''}
+        pairs={(propertiesFor && attrs[propertiesFor]) || {}}
+        editable={editable}
+        onSave={(pairs) => propertiesFor && setBlockAttrs(propertiesFor, pairs)}
+        onClose={() => setPropertiesFor(null)}
+      />
       <EmbedPicker
         open={picker === 'embed'}
         onClose={() => setPicker(null)}

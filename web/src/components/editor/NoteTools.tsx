@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronUp, Copy, Download, FileSearch, MoreHorizontal, X } from 'lucide-react';
+import { ChevronDown, ChevronUp, Copy, Download, FileSearch, FileText, MoreHorizontal, Printer, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { toast } from 'sonner';
@@ -9,6 +9,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { blocksToMarkdown } from '@/components/editor/blocks/markdown';
 import { useEditors } from '@/store/editors';
 
 // Tools for a note page: find and replace, Markdown export, and going to a linked block (?b=<id>).
@@ -181,10 +182,11 @@ export function FindReplace({ docKey, editable, onClose }: { docKey: string; edi
 export function noteMarkdown(docKey: string, title: string): string | null {
   const editor = useEditors.getState().entries[docKey]?.editor;
   if (!editor) return null;
-  return `# ${title}\n\n${editor.blocksToMarkdownLossy(editor.document).trim()}\n`;
+  return `# ${title}\n\n${blocksToMarkdown(editor, editor.document).trim()}\n`;
 }
 
 export function NoteMenu({ docKey, title, onFind }: { docKey: string; title: string; onFind: () => void }) {
+  const findChosen = useRef(false);
   const download = () => {
     const markdown = noteMarkdown(docKey, title);
     if (!markdown) return;
@@ -193,6 +195,21 @@ export function NoteMenu({ docKey, title, onFind }: { docKey: string; title: str
     link.download = `${title.replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'Note'}.md`;
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  };
+  // HTML, Word and printing (lib/note-export.ts, loaded when first used).
+  const exportAs = (kind: 'html' | 'docx' | 'print') => {
+    const editor = useEditors.getState().entries[docKey]?.editor;
+    if (!editor) return;
+    const blocks = editor.document;
+    void import('@/lib/note-export')
+      .then((m) =>
+        kind === 'html'
+          ? m.downloadHtml(blocks, title)
+          : kind === 'docx'
+            ? m.downloadDocx(blocks, title)
+            : m.printNote(blocks, title)
+      )
+      .catch(() => toast.error('Couldn’t export this note'));
   };
   const copy = () => {
     const markdown = noteMarkdown(docKey, title);
@@ -211,8 +228,21 @@ export function NoteMenu({ docKey, title, onFind }: { docKey: string; title: str
           <MoreHorizontal />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-52">
-        <DropdownMenuItem onSelect={onFind}>
+      <DropdownMenuContent
+        align="end"
+        className="w-52"
+        // Find opens its own box: the menu mustn't take the focus back to its button as it closes.
+        onCloseAutoFocus={(event) => {
+          if (findChosen.current) event.preventDefault();
+          findChosen.current = false;
+        }}
+      >
+        <DropdownMenuItem
+          onSelect={() => {
+            findChosen.current = true;
+            onFind();
+          }}
+        >
           <FileSearch /> Find and replace
         </DropdownMenuItem>
         <DropdownMenuItem onSelect={download}>
@@ -220,6 +250,15 @@ export function NoteMenu({ docKey, title, onFind }: { docKey: string; title: str
         </DropdownMenuItem>
         <DropdownMenuItem onSelect={copy}>
           <Copy /> Copy as Markdown
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => exportAs('html')}>
+          <Download /> Download as web page
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => exportAs('docx')}>
+          <FileText /> Download as Word
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => exportAs('print')}>
+          <Printer /> Print or save as PDF
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

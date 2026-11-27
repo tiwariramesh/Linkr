@@ -1,13 +1,23 @@
 import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
-import { HttpError, type AppEnv } from '../http.ts';
+import { HttpError, parseInput, type AppEnv } from '../http.ts';
 import { requireRole } from '../lib/access.ts';
 import { importBookmarkHtml, importPocketZip } from '../lib/importers.ts';
+import { importNoteBatch, noteBatchSchema } from '../lib/note-import.ts';
 
 const limit = bodyLimit({
   maxSize: 50 * 1024 * 1024,
   onError: () => {
     throw new HttpError(413, 'The file is too large (50 MB maximum)');
+  },
+});
+
+// One batch of a Markdown or Obsidian import (see lib/note-import.ts): a little under the largest
+// batch the browser sends.
+const batchLimit = bodyLimit({
+  maxSize: 24 * 1024 * 1024,
+  onError: () => {
+    throw new HttpError(413, 'This batch of notes is too large');
   },
 });
 
@@ -37,4 +47,10 @@ export const importRoutes = new Hono<AppEnv>()
       throw new HttpError(422, 'Choose the .zip file Pocket exported');
     }
     return c.json(importPocketZip(c.var.user.id, spaceId, new Uint8Array(await file.arrayBuffer())));
+  })
+  .post('/spaces/:id/import/notes', batchLimit, async (c) => {
+    const spaceId = c.req.param('id');
+    requireRole(c.var.user.id, spaceId, 'editor');
+    const batch = parseInput(noteBatchSchema, await c.req.json());
+    return c.json(importNoteBatch(c.var.user.id, spaceId, batch), 201);
   });

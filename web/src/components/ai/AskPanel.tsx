@@ -1,3 +1,4 @@
+import { confirmAction } from '@/components/ConfirmHost';
 import { ArrowUp, Check, Loader2, NotebookPen, Sparkles, Square, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
@@ -113,7 +114,14 @@ export function AskPanel({ item }: { item: Item }) {
   };
 
   const clear = async () => {
-    if (!confirm('Clear this conversation?')) return;
+    if (
+      !(await confirmAction({
+        title: 'Clear this conversation?',
+        description: 'The whole chat about this item is deleted.',
+        confirmLabel: 'Clear',
+      }))
+    )
+      return;
     try {
       await api.delete(`/ai/items/${item.id}/chat`);
       setMessages([]);

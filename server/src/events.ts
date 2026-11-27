@@ -1,6 +1,7 @@
 import { db, nowIso } from './db/client.ts';
 import { changes } from './db/schema.ts';
 import { memberIds } from './lib/access.ts';
+import { recordVersion } from './lib/note-history.ts';
 import { reindexNote } from './lib/note-index.ts';
 
 // Every write records which rows it touched in the `changes` log, then pings the space's members.
@@ -60,6 +61,8 @@ export function mutate<T>(spaceId: string, actorId: string | null, work: (tx: Tx
     for (const key of notes) {
       const [kind, id] = key.split(':') as ['item' | 'folder', string];
       reindexNote(tx, kind, id);
+      // And their history (see lib/note-history.ts).
+      recordVersion(tx, kind, id, actorId);
     }
     const at = nowIso();
     for (const change of touched) {

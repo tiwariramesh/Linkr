@@ -90,6 +90,8 @@ export const highlightWire = (highlight: HighlightRow) => ({
   start: highlight.start,
   color: highlight.color,
   comment: highlight.comment,
+  page: highlight.page,
+  rects: highlight.rects,
   createdBy: highlight.createdBy,
   createdAt: highlight.createdAt,
   updatedAt: highlight.updatedAt,

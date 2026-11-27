@@ -1,5 +1,6 @@
 import { generateKeyBetween, generateNKeysBetween } from 'fractional-indexing';
 import { toast } from 'sonner';
+import { confirmAction } from '@/components/ConfirmHost';
 import { create } from 'zustand';
 import { api, ApiError, setUnauthorizedHandler } from '@/lib/api';
 import { loadAi, setAiSettings } from '@/store/ai';
@@ -361,6 +362,16 @@ export async function createFolder(input: { parentId: string | null; title: stri
 
 // Turns a folder's public read-only page on or off, and whether it shows the session notes.
 export async function shareFolder(id: string, options: { enabled: boolean; notes?: boolean }) {
+  if (
+    !options.enabled &&
+    get().folders[id]?.shareToken &&
+    !(await confirmAction({
+      title: 'Stop sharing this folder?',
+      description: 'The link stops working for everyone who has it. Sharing again makes a new link.',
+      confirmLabel: 'Stop sharing',
+    }))
+  )
+    return;
   const folder = await save([id], () => api.patch<Folder>(`/folders/${id}/share`, options));
   if (folder) set((state) => ({ folders: { ...state.folders, [id]: folder } }));
   return folder;
@@ -427,12 +438,32 @@ export async function setFolderCover(id: string, file: File) {
 export async function trashFolder(id: string) {
   const before = get().folders[id];
   if (!before) return;
+  // A folder with things in it takes all of them along: say so first.
+  const { folders, items } = get();
+  const inside = new Set([id]);
+  for (let grew = true; grew;) {
+    grew = false;
+    for (const f of Object.values(folders))
+      if (!f.deletedAt && f.parentId && inside.has(f.parentId) && !inside.has(f.id)) (inside.add(f.id), (grew = true));
+  }
+  const count = Object.values(items).filter((i) => !i.deletedAt && i.folderId && inside.has(i.folderId)).length;
+  const subfolders = inside.size - 1;
+  if (
+    (count || subfolders) &&
+    !(await confirmAction({
+      title: `Move “${before.title}” to Trash?`,
+      description: `It holds ${[count && `${count} ${count === 1 ? 'item' : 'items'}`, subfolders && `${subfolders} ${subfolders === 1 ? 'folder' : 'folders'}`].filter(Boolean).join(' and ')}, which go with it. You can restore it from the Trash.`,
+      confirmLabel: 'Move to Trash',
+    }))
+  )
+    return;
   set((state) => ({ folders: { ...state.folders, [id]: { ...before, deletedAt: new Date().toISOString() } } }));
   await save(
     [id],
     () => api.post(`/folders/${id}/trash`),
     () => set((state) => ({ folders: { ...state.folders, [id]: before } }))
   );
+  toast(`“${before.title}” moved to Trash`, { action: { label: 'Undo', onClick: () => void restoreFolder(id) } });
 }
 
 export async function restoreFolder(id: string) {
@@ -442,7 +473,17 @@ export async function restoreFolder(id: string) {
   await save([id], () => api.post(`/folders/${id}/restore`));
 }
 
-export async function purgeFolder(id: string) {
+export async function purgeFolder(id: string, { confirmed = false } = {}) {
+  const folder = get().folders[id];
+  if (
+    !confirmed &&
+    !(await confirmAction({
+      title: `Delete “${folder?.title ?? 'this folder'}” forever?`,
+      description: 'The folder and everything in it are deleted for good on every device. This can’t be undone.',
+      confirmLabel: 'Delete forever',
+    }))
+  )
+    return;
   await save([id], () => api.delete(`/folders/${id}`));
 }
 
@@ -587,6 +628,16 @@ function setDeleted(ids: string[], deletedAt: string | null) {
 
 export async function trashItems(ids: string[]) {
   if (ids.length === 0) return;
+  // One item has Undo; many at once is easy to do by mistake.
+  if (
+    ids.length >= 5 &&
+    !(await confirmAction({
+      title: `Move ${ids.length} items to Trash?`,
+      description: 'You can restore them from the Trash.',
+      confirmLabel: 'Move to Trash',
+    }))
+  )
+    return;
   setDeleted(ids, new Date().toISOString());
   await save(ids, () => api.post('/items/trash', { ids }));
   toast(`${ids.length === 1 ? 'Item' : `${ids.length} items`} moved to Trash`, {
@@ -599,8 +650,17 @@ export async function restoreItems(ids: string[]) {
   await save(ids, () => api.post('/items/restore', { ids }));
 }
 
-export async function purgeItems(ids: string[]) {
+export async function purgeItems(ids: string[], { confirmed = false } = {}) {
   if (ids.length === 0) return;
+  if (
+    !confirmed &&
+    !(await confirmAction({
+      title: ids.length === 1 ? 'Delete this item forever?' : `Delete ${ids.length} items forever?`,
+      description: 'They’re deleted for good on every device, with their notes and highlights. This can’t be undone.',
+      confirmLabel: 'Delete forever',
+    }))
+  )
+    return;
   set((state) => ({ items: without(state.items, ids) }));
   await save(ids, () => api.post('/items/purge', { ids }));
 }
@@ -630,6 +690,17 @@ export async function createTag(title: string): Promise<Tag | undefined> {
 }
 
 export async function deleteTag(id: string) {
+  const { tags, items } = get();
+  const used = Object.values(items).filter((item) => !item.deletedAt && item.tagIds.includes(id)).length;
+  if (
+    used &&
+    !(await confirmAction({
+      title: `Delete the tag “${tags[id]?.title ?? ''}”?`,
+      description: `It comes off ${used} ${used === 1 ? 'item' : 'items'}. The items themselves stay.`,
+      confirmLabel: 'Delete tag',
+    }))
+  )
+    return;
   set((state) => ({
     tags: without(state.tags, [id]),
     items: Object.fromEntries(
@@ -663,7 +734,7 @@ export async function runAgain(
 // ---- Highlights ----
 
 export type NewHighlight = Pick<Highlight, 'itemId' | 'quote' | 'prefix' | 'suffix' | 'start'> &
-  Partial<Pick<Highlight, 'color' | 'comment'>>;
+  Partial<Pick<Highlight, 'color' | 'comment' | 'page' | 'rects'>>;
 
 export async function createHighlight(input: NewHighlight): Promise<Highlight | undefined> {
   const { spaceId, user } = get();
@@ -702,6 +773,16 @@ export async function updateHighlight(id: string, patch: { color?: HighlightColo
 export async function deleteHighlight(id: string) {
   const before = get().highlights[id];
   if (!before) return;
+  // A comment is writing of its own; a bare highlight is quick to make again.
+  if (
+    before.comment.trim() &&
+    !(await confirmAction({
+      title: 'Remove this highlight and its comment?',
+      description: 'The comment is deleted with it.',
+      confirmLabel: 'Remove',
+    }))
+  )
+    return;
   set((state) => ({ highlights: without(state.highlights, [id]) }));
   await save(
     [id],

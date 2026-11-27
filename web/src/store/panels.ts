@@ -11,10 +11,14 @@ export type PanelId =
   | 'backlinks'
   | 'highlights'
   | 'ask'
+  | 'transcript'
   | 'session'
   | 'draft'
   | 'bookmarks'
   | 'tags'
+  | 'history'
+  | 'properties'
+  | 'graph'
   | 'details';
 type Placement = { open: boolean; active: PanelId };
 

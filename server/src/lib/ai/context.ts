@@ -5,6 +5,8 @@ import { files, folders, highlights, itemContent, items } from '../../db/schema.
 import { filePath } from '../files.ts';
 import { fetchReaderCopy } from '../link-queue.ts';
 import { isVideoUrl } from '../metadata.ts';
+import { ensurePdfText, fitChunks, fitPages, pdfSource } from '../pdf-text.ts';
+import { getTranscript, timestamp, youtubeId } from '../transcripts.ts';
 
 // What the model is given to read: an item (its page text, description, notes and highlights) or a
 // folder (its session notes and what's saved in it). Wrapped in <source> so the prompts can tell the
@@ -22,9 +24,51 @@ const clip = (text: string, max: number) => (text.length > max ? `${text.slice(0
 const safe = (text: string) => text.replace(/<\/?source/gi, '‹source');
 const attr = (value: string) => value.replace(/["\n]/g, ' ').trim();
 
+// A transcript in five-minute chunks, each labelled with its start time, so long talks can be fitted.
+function transcriptChunks(segments: { start: number; text: string }[]) {
+  const chunks: { label: string; text: string }[] = [];
+  for (const segment of segments) {
+    const last = chunks.at(-1);
+    if (last && segment.start < chunks.length * 300) last.text += ` ${segment.text}`;
+    else chunks.push({ label: `[${timestamp(segment.start)}]`, text: segment.text });
+  }
+  return chunks;
+}
+
 // The readable text behind an item, fetching a link's reader copy first if it hasn't got one.
-async function itemText(item: ItemRow): Promise<{ text: string; missing?: string }> {
+// PDFs give their text and YouTube videos their transcript, read once and kept. Long ones are cut
+// down to the parts that best match `question`. `fitted` text is already within the limit.
+async function itemText(item: ItemRow, question = ''): Promise<{ text: string; missing?: string; fitted?: boolean }> {
   if (item.kind === 'note') return { text: item.notes };
+  if (pdfSource(item)) {
+    const read = await ensurePdfText(item);
+    if (read?.status === 'ready') {
+      const pages = ((read.data ?? {}) as { pages?: number[] }).pages ?? [0];
+      return { text: fitPages(read.text, pages, MAX_SOURCE_CHARS, question), fitted: true };
+    }
+    return {
+      text: '',
+      missing:
+        read?.reason === 'locked'
+          ? 'This PDF is locked with a password, so its text can’t be read; only its title and notes are available.'
+          : read?.reason === 'scanned'
+            ? 'This PDF is scanned pages without a text layer, so its text can’t be read; only its title and notes are available.'
+            : 'The text of this PDF couldn’t be read; only its title and notes are available.',
+    };
+  }
+  if (youtubeId(item.url)) {
+    const transcript = await getTranscript(item).catch(() => null);
+    if (transcript?.status === 'ready' && transcript.segments.length) {
+      const language = transcript.languageName
+        ? ` (${transcript.languageName}${transcript.auto ? ', auto-generated' : ''})`
+        : '';
+      return {
+        text: `Transcript${language}, with start times:
+${fitChunks(transcriptChunks(transcript.segments), MAX_SOURCE_CHARS, question)}`,
+        fitted: true,
+      };
+    }
+  }
   const read = () => db.select().from(itemContent).where(eq(itemContent.itemId, item.id)).get();
   let content = read();
   if (!content && item.kind === 'link' && item.url && !isVideoUrl(item.url)) {
@@ -49,8 +93,8 @@ async function itemText(item: ItemRow): Promise<{ text: string; missing?: string
   return { text: '', missing: 'The page’s text couldn’t be read (it may need a sign-in or be mostly images).' };
 }
 
-export async function itemSource(item: ItemRow): Promise<string> {
-  const { text, missing } = await itemText(item);
+export async function itemSource(item: ItemRow, question = ''): Promise<string> {
+  const { text, missing, fitted } = await itemText(item, question);
   const marks = db
     .select({ quote: highlights.quote, comment: highlights.comment })
     .from(highlights)
@@ -66,7 +110,7 @@ export async function itemSource(item: ItemRow): Promise<string> {
         .map((mark) => `- “${mark.quote}”${mark.comment ? ` (their comment: ${mark.comment})` : ''}`)
         .join('\n')}`,
     missing,
-    text && `${item.kind === 'note' ? 'Note' : 'Content'}:\n${clip(text, MAX_SOURCE_CHARS)}`,
+    text && `${item.kind === 'note' ? 'Note' : 'Content'}:\n${fitted ? text : clip(text, MAX_SOURCE_CHARS)}`,
   ].filter(Boolean);
   const attrs = [
     `type="${item.kind}"`,
