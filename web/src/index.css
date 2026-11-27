@@ -24,12 +24,22 @@ html .bn-root .bn-default-styles {
 }
 .bn-container [data-content-type='heading'] {
   --level: 1.75em;
+  --weight: 700;
+  letter-spacing: -0.01em;
 }
 .bn-container [data-content-type='heading'][data-level='2'] {
   --level: 1.4em;
+  --weight: 650;
 }
 .bn-container [data-content-type='heading'][data-level='3'] {
   --level: 1.15em;
+  --weight: 600;
+  letter-spacing: 0;
+}
+/* One weight step per level, so smaller headings don't shout as loud as the big ones. */
+.bn-container [data-content-type='heading'],
+.bn-container [data-content-type='heading'] > :is(h1, h2, h3, h4, h5, h6) {
+  font-weight: var(--weight);
 }
 /* Phones have no drag handle gutter to leave room for. */
 @media (max-width: 639px) {
@@ -46,11 +56,11 @@ html .bn-root .bn-default-styles {
   font-size: 0.875rem;
   padding-inline: 0;
 }
-/* Notes written as a page (NoteSurface): reading size and rhythm, and room below the last line so
-   clicking under the text carries on writing. */
+/* Notes written as a page (NoteSurface): reading size (17px, about 70 characters a line in its
+   column) and rhythm, and room below the last line so clicking under the text carries on writing. */
 .bn-page .bn-editor {
-  font-size: 1rem;
-  line-height: 1.7;
+  font-size: 1.0625rem;
+  line-height: 1.65;
   min-height: 45svh;
   padding-bottom: 20svh;
 }
@@ -89,6 +99,11 @@ html .bn-root .bn-default-styles {
   background: color-mix(in oklab, var(--callout) 9%, transparent);
   border-color: color-mix(in oklab, var(--callout) 30%, transparent);
 }
+/* A plain note is neutral, so the brand orange doesn't read as a warning; only its icon is tinted. */
+.bn-callout[data-variant='note'] {
+  background: color-mix(in oklab, var(--foreground) 4%, transparent);
+  border-color: color-mix(in oklab, var(--foreground) 9%, transparent);
+}
 .bn-callout-icon,
 .bn-callout-swatch {
   color: var(--callout);
@@ -118,6 +133,10 @@ html .bn-root .bn-default-styles {
   overflow-x: auto;
   padding: 0.25rem 0;
 }
+/* KaTeX's own 1em margins left a gap of two blank lines around every equation. */
+.bn-math-display .katex-display {
+  margin: 0.25em 0;
+}
 .bn-mermaid {
   display: flex;
   justify-content: center;
@@ -134,6 +153,29 @@ html .bn-root .bn-default-styles {
 .bn-container .bn-side-menu + [role='menu'] {
   border-radius: var(--radius-lg);
   box-shadow: var(--elevation-lg);
+}
+/* ...and appear like them: a quick fade and a small lift, eased out. The individual "translate" and
+   "scale" properties leave the positioning transform alone. They vanish at once when closed. */
+@keyframes bn-menu-in {
+  from {
+    opacity: 0;
+    translate: 0 4px;
+    scale: 0.98;
+  }
+}
+.bn-container .bn-suggestion-menu,
+.bn-container .bn-toolbar,
+.bn-container .bn-grid-suggestion-menu {
+  animation: bn-menu-in var(--duration-base) var(--ease-out-soft);
+}
+/* The block handles fade in beside the block under the pointer rather than blinking on. */
+@keyframes bn-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+.bn-container .bn-side-menu {
+  animation: bn-fade-in var(--duration-fast) var(--ease-out-soft);
 }
 
 /* Highlights in reader copies (colours match HIGHLIGHT_COLORS) and in notes */

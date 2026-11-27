@@ -60,6 +60,11 @@ function replaceAt(docKey: string, match: Match, replacement: string) {
     .run();
 }
 
+// The find and replace fields: quiet until focused, then ringed like the app's inputs. The
+// Replace and All buttons are sized so both fields end at the same edge (and 40px tall on phones).
+const FIELD =
+  'bg-background placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-ring/40 h-8 min-w-0 flex-1 rounded-md border px-2 text-sm outline-none transition-[border-color,box-shadow] duration-(--duration-fast) focus-visible:ring-2 max-sm:h-10';
+
 export function FindReplace({ docKey, editable, onClose }: { docKey: string; editable: boolean; onClose: () => void }) {
   const [query, setQuery] = useState('');
   const [replacement, setReplacement] = useState('');
@@ -111,7 +116,10 @@ export function FindReplace({ docKey, editable, onClose }: { docKey: string; edi
   };
 
   return (
-    <div className="bg-card sticky top-2 z-20 mx-3 mb-3 grid gap-1.5 rounded-xl border p-2 shadow-md sm:mx-[54px]">
+    <div
+      role="search"
+      className="bg-popover animate-in fade-in slide-in-from-top-1 sticky top-2 z-20 mx-3 mb-3 grid gap-1.5 rounded-lg border p-1.5 shadow-md duration-(--duration-base) ease-(--ease-out-soft) sm:mx-[54px]"
+    >
       <div className="flex items-center gap-1.5">
         <input
           ref={input}
@@ -129,24 +137,32 @@ export function FindReplace({ docKey, editable, onClose }: { docKey: string; edi
           }}
           placeholder="Find in this note"
           aria-label="Find"
-          className="bg-background min-w-0 flex-1 rounded-md border px-2 py-1 text-sm outline-none"
+          className={FIELD}
         />
-        <span className="text-muted-foreground w-16 shrink-0 text-center text-xs tabular-nums">
+        <span className="text-muted-foreground w-14 shrink-0 text-center text-xs tabular-nums" aria-live="polite">
           {query ? `${matches.length ? Math.min(index + 1, matches.length) : 0} of ${matches.length}` : ''}
         </span>
         <Button
           variant="ghost"
           size="icon-sm"
+          className="max-sm:size-10"
           onClick={() => go(-1)}
           aria-label="Previous match"
           disabled={!matches.length}
         >
           <ChevronUp />
         </Button>
-        <Button variant="ghost" size="icon-sm" onClick={() => go(1)} aria-label="Next match" disabled={!matches.length}>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          className="max-sm:size-10"
+          onClick={() => go(1)}
+          aria-label="Next match"
+          disabled={!matches.length}
+        >
           <ChevronDown />
         </Button>
-        <Button variant="ghost" size="icon-sm" onClick={onClose} aria-label="Close find">
+        <Button variant="ghost" size="icon-sm" className="max-sm:size-10" onClick={onClose} aria-label="Close find">
           <X />
         </Button>
       </div>
@@ -164,12 +180,24 @@ export function FindReplace({ docKey, editable, onClose }: { docKey: string; edi
             }}
             placeholder="Replace with"
             aria-label="Replace with"
-            className="bg-background min-w-0 flex-1 rounded-md border px-2 py-1 text-sm outline-none"
+            className={FIELD}
           />
-          <Button variant="outline" size="sm" onClick={replaceOne} disabled={!matches.length}>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="w-[76px] max-sm:h-10 max-sm:w-[94px]"
+            onClick={replaceOne}
+            disabled={!matches.length}
+          >
             Replace
           </Button>
-          <Button variant="outline" size="sm" onClick={replaceAll} disabled={!matches.length}>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="w-[76px] max-sm:h-10 max-sm:w-[94px]"
+            onClick={replaceAll}
+            disabled={!matches.length}
+          >
             All
           </Button>
         </div>
@@ -221,7 +249,7 @@ export function NoteMenu({ docKey, title, onFind }: { docKey: string; title: str
         <Button
           variant="ghost"
           size="icon-sm"
-          className="text-muted-foreground"
+          className="text-muted-foreground max-sm:size-10"
           aria-label="Note options"
           title="Note options"
         >
