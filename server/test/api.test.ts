@@ -23,6 +23,8 @@ before(async () => {
       REGISTRATION: 'open',
       MAX_UPLOAD_MB: '1',
       AI_LOCAL_MODELS: 'everyone',
+      // Note history folds saves into one version per window; short here so tests can see it end.
+      NOTE_HISTORY_WINDOW_MS: '1500',
     },
     stdio: 'ignore',
   });
@@ -1095,6 +1097,125 @@ describe('Linkr API', () => {
     assert.ok(!note.body.includes('secret') && !note.body.includes(secret.id), 'outside links leave no trace');
     assert.ok(!note.notes.includes('secret'), 'nor in the plain text');
     assert.match(note.notes, /a private note/);
+  });
+
+  test('note history: saves fold into versions, restore is an edit, viewers can only look, trash keeps it', async () => {
+    const host = await signUp('historian');
+    const viewer = await signUp('historyviewer');
+    const team = (await host.call('POST', '/api/spaces', { name: 'History team' })).body;
+    const invite = (
+      await host.call('POST', `/api/spaces/${team.id}/invites`, { login: 'historyviewer', role: 'viewer' })
+    ).body;
+    await viewer.call('POST', `/api/invites/${invite.id}/accept`);
+    const doc = (text: string) =>
+      JSON.stringify({
+        type: 'blocks',
+        blocks: [{ id: 'p1', type: 'paragraph', props: {}, content: text, children: [] }],
+      });
+    const note = (await host.call('POST', '/api/items', { spaceId: team.id, kind: 'note', title: 'Draft' })).body;
+    const save = (text: string) => host.call('PATCH', `/api/items/${note.id}`, { body: doc(text), notes: text });
+    const versions = async () => (await host.call('GET', `/api/notes/item/${note.id}/versions`)).body.versions;
+
+    // Quick saves fold into one version; a title change makes none.
+    await save('one');
+    await save('one two');
+    await host.call('PATCH', `/api/items/${note.id}`, { title: 'Draft, renamed' });
+    let list = await versions();
+    assert.equal(list.length, 1);
+    assert.equal(list[0].preview, 'one two');
+    assert.equal(list[0].author.name, 'historian');
+
+    // Once the window has passed, the next save starts a new version.
+    await new Promise((resolve) => setTimeout(resolve, 1700));
+    await save('one two three');
+    list = await versions();
+    assert.equal(list.length, 2);
+    // A big change always starts one.
+    await save('x'.repeat(3000));
+    assert.equal((await versions()).length, 3);
+
+    // Restore: refused to viewers, an ordinary synced edit for editors, and the note before it is kept.
+    const first = list[1];
+    const got = (await viewer.call('GET', `/api/notes/item/${note.id}/versions/${first.id}`)).body;
+    assert.equal(JSON.parse(got.body).blocks[0].content, 'one two');
+    assert.equal((await viewer.call('POST', `/api/notes/item/${note.id}/versions/${first.id}/restore`)).status, 403);
+    const seq = (await host.call('GET', `/api/spaces/${team.id}/snapshot`)).body.seq;
+    const restored = await host.call('POST', `/api/notes/item/${note.id}/versions/${first.id}/restore`);
+    assert.equal(restored.status, 200);
+    const delta = (await host.call('GET', `/api/spaces/${team.id}/changes?since=${seq}`)).body;
+    assert.equal(JSON.parse(delta.items[0].body).blocks[0].content, 'one two');
+    assert.equal(delta.items[0].notes, 'one two');
+    list = await versions();
+    assert.equal(list.length, 4);
+    assert.deepEqual([list[0].reason, list[0].restoredFrom], ['restore', first.id]);
+    assert.equal(list[1].kept, true, 'the note before the restore is kept');
+    // The note index follows the restore.
+    const found = (await host.call('GET', `/api/spaces/${team.id}/blocks?q=one%20two`)).body.blocks;
+    assert.equal(found.length, 1);
+    // An edit right after a restore starts a new version rather than changing the restored one.
+    await save('after restore');
+    assert.equal((await versions()).length, 5);
+
+    // Trash keeps the version it went in with; deleting for good takes the history with it.
+    await host.call('POST', '/api/items/trash', { ids: [note.id] });
+    assert.equal((await versions())[0].kept, true);
+    const stranger = await signUp('historystranger');
+    assert.equal((await stranger.call('GET', `/api/notes/item/${note.id}/versions`)).status, 404);
+    await host.call('POST', '/api/items/purge', { ids: [note.id] });
+    assert.equal((await host.call('GET', `/api/notes/item/${note.id}/versions`)).status, 404);
+
+    // Session notes on folders have history too.
+    const folder = (await host.call('POST', '/api/folders', { spaceId: team.id, title: 'Week 1' })).body;
+    await host.call('PATCH', `/api/folders/${folder.id}`, { body: doc('plan'), notes: 'plan' });
+    assert.equal((await host.call('GET', `/api/notes/folder/${folder.id}/versions`)).body.versions.length, 1);
+  });
+
+  test('block properties are saved beside the blocks, indexed, found by query and follow edits', async () => {
+    const { call, spaceId } = await signUp('propertied');
+    const para = (id: string, text: string) => ({ id, type: 'paragraph', props: {}, content: text, children: [] });
+    const note = (await call('POST', '/api/items', { spaceId, kind: 'note', title: 'Tasks' })).body;
+    const save = (blocks: unknown[], attrs?: unknown) =>
+      call('PATCH', `/api/items/${note.id}`, { body: JSON.stringify({ type: 'blocks', blocks, attrs }), notes: 'x' });
+    const query = async (q: string) => (await call('GET', `/api/spaces/${spaceId}/block-properties?${q}`)).body;
+
+    // Odd values are skipped; properties of blocks that aren't in the note are ignored.
+    await save([para('a', 'Write the plan'), para('b', 'Book the room')], {
+      a: { status: 'done', due: 'Friday' },
+      b: { status: 'todo', bad: { nested: true }, '  ': 'blank key' },
+      gone: { status: 'done' },
+    });
+    const found = (await query('attr=status:done')).blocks;
+    assert.deepEqual(
+      found.map((b: { blockId: string }) => b.blockId),
+      ['a']
+    );
+    assert.deepEqual(found[0].attrs, { status: 'done', due: 'Friday' });
+    assert.equal(found[0].docTitle, 'Tasks');
+    assert.equal((await query('key=status')).blocks.length, 2);
+    const keys = (await query('')).keys;
+    assert.deepEqual(
+      keys.map((k: { key: string; count: number }) => [k.key, k.count]),
+      [
+        ['status', 2],
+        ['due', 1],
+      ]
+    );
+
+    // Edits that keep the properties keep them; changing or dropping them follows.
+    await save([para('a', 'Write the plan, again'), para('b', 'Book the room')], {
+      a: { status: 'done', due: 'Friday' },
+      b: { status: 'done' },
+    });
+    assert.equal((await query('attr=status:done')).blocks.length, 2);
+    await save([para('b', 'Book the room')], { b: { status: 'done' } });
+    assert.equal((await query('attr=status:done')).blocks.length, 1);
+    await save([para('b', 'Book the room')]);
+    assert.equal((await query('key=status')).blocks.length, 0);
+
+    // Notes in the Trash aren't found.
+    await save([para('b', 'Book the room')], { b: { status: 'done' } });
+    await call('POST', '/api/items/trash', { ids: [note.id] });
+    assert.equal((await query('key=status')).blocks.length, 0);
   });
 
   test('deleting an account removes its Personal space and everything in it', async () => {

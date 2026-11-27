@@ -2,6 +2,7 @@ import {
   Bookmark,
   Hash,
   Highlighter,
+  History,
   Link2,
   Info,
   ListTree,
@@ -10,6 +11,7 @@ import {
   NotebookText,
   PanelRight,
   PlaySquare,
+  SlidersHorizontal,
   Sparkles,
   X,
   type LucideIcon,
@@ -19,6 +21,7 @@ import { BacklinksPanel, BookmarksPanel, TagsPanel } from '@/components/panels/C
 import { FolderHighlights, ItemHighlights } from '@/components/highlights/HighlightList';
 import { FolderDetails, ItemDetails } from '@/components/panels/DetailsPanel';
 import { OutlinePanel } from '@/components/panels/OutlinePanel';
+import { PropertiesPanel } from '@/components/panels/PropertiesPanel';
 import { SourcePanel } from '@/components/panels/SourcePanel';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
@@ -34,6 +37,7 @@ import { useUi } from '@/store/ui';
 // The column on the right of a page: tools that work alongside it, chosen from a rail of icons
 // (Outline, Source, Highlights, Ask AI and the rest). Phones get the same panels in a bottom sheet.
 
+const HistoryPanel = lazy(() => import('@/components/panels/HistoryPanel').then((m) => ({ default: m.HistoryPanel })));
 const AskPanel = lazy(() => import('@/components/ai/AskPanel').then((m) => ({ default: m.AskPanel })));
 // The note editors are large; they load when a panel that needs one is opened.
 const ItemNotes = lazy(() => import('@/components/editor/Notes').then((m) => ({ default: m.ItemNotes })));
@@ -154,6 +158,24 @@ const PANELS: PanelDef[] = [
     icon: Hash,
     show: () => true,
     render: () => <TagsPanel />,
+  },
+  {
+    id: 'history',
+    label: 'History',
+    icon: History,
+    show: (c) => !!c.linkKey,
+    render: (c) => (
+      <Suspense>
+        <HistoryPanel key={c.linkKey} docKey={c.linkKey!} />
+      </Suspense>
+    ),
+  },
+  {
+    id: 'properties',
+    label: 'Properties',
+    icon: SlidersHorizontal,
+    show: (c) => !!c.linkKey,
+    render: (c) => <PropertiesPanel key={c.linkKey} docKey={c.linkKey!} />,
   },
   {
     id: 'details',
