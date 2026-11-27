@@ -89,7 +89,7 @@ function FolderNode({ folder, depth, counts }: { folder: Folder; depth: number; 
             {...draggable.listeners}
             data-drop-folder={folder.id}
             className={cn(
-              'group/row data-[file-over]:bg-primary/10 data-[file-over]:ring-primary relative flex h-8 items-center rounded-md pr-1 text-sm outline-none data-[file-over]:ring-2',
+              'group/row data-[file-over]:bg-primary/10 data-[file-over]:ring-primary relative flex h-8 items-center rounded-md pr-1 text-sm transition-colors duration-(--duration-fast) outline-none data-[file-over]:ring-2 max-md:h-10',
               activeId === folder.id
                 ? 'bg-sidebar-accent text-sidebar-accent-foreground font-medium'
                 : 'hover:bg-sidebar-accent/60',
@@ -105,11 +105,16 @@ function FolderNode({ folder, depth, counts }: { folder: Folder; depth: number; 
               aria-label={expanded ? 'Collapse' : 'Expand'}
               onClick={() => setExpanded(folder.id, !expanded)}
               className={cn(
-                'text-muted-foreground hover:text-foreground flex size-5 shrink-0 items-center justify-center rounded',
+                'text-muted-foreground hover:text-foreground flex size-5 shrink-0 items-center justify-center rounded max-md:size-8',
                 !children.length && 'invisible'
               )}
             >
-              <ChevronRight className={cn('size-3.5 transition-transform', expanded && 'rotate-90')} />
+              <ChevronRight
+                className={cn(
+                  'size-3.5 transition-transform duration-(--duration-base) ease-(--ease-out-soft)',
+                  expanded && 'rotate-90'
+                )}
+              />
             </button>
             {renaming ? (
               <div className="flex min-w-0 flex-1 items-center gap-2 pl-0.5">
@@ -136,7 +141,7 @@ function FolderNode({ folder, depth, counts }: { folder: Folder; depth: number; 
                 <span className="truncate">{folder.title}</span>
                 {/* Sessions run in several terms share a name; the date tells them apart. */}
                 {folder.sessionDate && (
-                  <span className="text-muted-foreground shrink-0 text-[11px] font-normal">
+                  <span className="text-muted-foreground shrink-0 text-xs font-normal">
                     {new Date(`${folder.sessionDate}T00:00:00`).toLocaleDateString(undefined, {
                       day: 'numeric',
                       month: 'short',
@@ -158,7 +163,7 @@ function FolderNode({ folder, depth, counts }: { folder: Folder; depth: number; 
                     <button
                       type="button"
                       aria-label={`Options for ${folder.title}`}
-                      className="text-muted-foreground hover:text-foreground hover:bg-sidebar-accent hidden size-6 items-center justify-center rounded group-hover/row:flex aria-expanded:flex"
+                      className="text-muted-foreground hover:text-foreground hover:bg-sidebar-accent hidden size-6 items-center justify-center rounded group-hover/row:flex aria-expanded:flex max-md:flex max-md:size-8"
                     >
                       <MoreHorizontal className="size-4" />
                     </button>
@@ -176,7 +181,7 @@ function FolderNode({ folder, depth, counts }: { folder: Folder; depth: number; 
         </ContextMenuContent>
       </ContextMenu>
       {expanded && children.length > 0 && (
-        <ul>
+        <ul className="animate-in fade-in-0 slide-in-from-top-1 duration-(--duration-base) ease-(--ease-out-soft)">
           {children.map((child) => (
             <FolderNode key={child.id} folder={child} depth={depth + 1} counts={counts} />
           ))}

@@ -21,7 +21,7 @@ import { useNavigate, useParams } from 'react-router';
 import { useDragState, type DragData, type DropData, type FolderZone } from '@/components/dnd/dnd';
 import { Capture } from '@/components/shell/Capture';
 import { Sidebar } from '@/components/shell/Sidebar';
-import { MobileTabsButton, Workspace } from '@/components/workspace/Workspace';
+import { MobileTabsButton, MobileTitle, Workspace } from '@/components/workspace/Workspace';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
 import { KIND_ICON } from '@/lib/items';
@@ -241,17 +241,28 @@ export function AppShell() {
         <Sheet open={mobileNavOpen} onOpenChange={setMobileNav}>
           <SheetContent side="left" className="bg-sidebar w-72 p-0">
             <SheetTitle className="sr-only">Navigation</SheetTitle>
-            <Sidebar />
+            <Sidebar inSheet />
           </SheetContent>
         </Sheet>
         <main className="flex min-w-0 flex-1 flex-col">
-          <div className="flex items-center gap-2 border-b px-3 py-2 md:hidden">
-            <Button variant="ghost" size="icon" onClick={() => setMobileNav(true)} aria-label="Open navigation">
+          <div className="bg-background flex h-14 shrink-0 items-center gap-1 border-b px-2 md:hidden">
+            <Button
+              variant="ghost"
+              size="icon"
+              className="size-10"
+              onClick={() => setMobileNav(true)}
+              aria-label="Open navigation"
+            >
               <Menu />
             </Button>
-            <img src="/logo.svg" alt="" className="size-5" />
-            <span className="flex-1 font-semibold">Linkr</span>
-            <Button variant="ghost" size="icon" onClick={() => openPalette(true)} aria-label="Search">
+            <MobileTitle />
+            <Button
+              variant="ghost"
+              size="icon"
+              className="size-10"
+              onClick={() => openPalette(true)}
+              aria-label="Search"
+            >
               <Search />
             </Button>
             <MobileTabsButton />

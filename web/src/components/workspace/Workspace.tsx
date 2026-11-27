@@ -198,14 +198,17 @@ function useTabShortcuts() {
 function MobileTabRow({ tabId, path, active }: { tabId: string; path: string; active: boolean }) {
   const { title, icon, detail } = useTabInfo(path);
   return (
-    <li className={cn('flex items-center gap-2 rounded-lg px-2', active && 'bg-muted')}>
+    <li
+      className={cn('flex items-center gap-1 rounded-lg pl-2', active && 'bg-muted')}
+      aria-current={active || undefined}
+    >
       <button
         type="button"
         onClick={() => {
           activateTab(0, tabId);
           useUi.setState({ mobileTabsOpen: false });
         }}
-        className="flex min-w-0 flex-1 items-center gap-2 py-2.5 text-left text-sm"
+        className={cn('flex min-h-11 min-w-0 flex-1 items-center gap-2 text-left text-sm', active && 'font-medium')}
       >
         <span className="flex size-4 shrink-0 items-center justify-center">{icon}</span>
         <span className="truncate">
@@ -213,10 +216,35 @@ function MobileTabRow({ tabId, path, active }: { tabId: string; path: string; ac
           {detail && <span className="text-muted-foreground"> · {detail}</span>}
         </span>
       </button>
-      <Button variant="ghost" size="icon-sm" onClick={() => closeTab(0, tabId)} aria-label={`Close ${title}`}>
+      <Button
+        variant="ghost"
+        size="icon"
+        className="text-muted-foreground size-10"
+        onClick={() => closeTab(0, tabId)}
+        aria-label={`Close ${title}`}
+      >
         <X />
       </Button>
     </li>
+  );
+}
+
+// Phones: the open page's name in the top bar, where desktop has its tab.
+export function MobileTitle() {
+  const path = useWorkspace((state) => {
+    const pane = state.panes[0];
+    return pane.tabs.find((tab) => tab.id === pane.activeId)?.path ?? '';
+  });
+  const { title, icon } = useTabInfo(path);
+  return (
+    <span className="flex min-w-0 flex-1 items-center gap-2 px-1">
+      {path ? (
+        <span className="text-muted-foreground flex size-4 shrink-0 items-center justify-center">{icon}</span>
+      ) : (
+        <img src="/logo.svg" alt="" className="size-5" />
+      )}
+      <span className="truncate text-[15px] font-semibold">{path ? title : 'Linkr'}</span>
+    </span>
   );
 }
 
@@ -227,10 +255,11 @@ export function MobileTabsButton() {
     <Button
       variant="ghost"
       size="icon"
+      className="size-10"
       onClick={() => useUi.setState({ mobileTabsOpen: true })}
       aria-label={`Open pages (${count})`}
     >
-      <span className="flex size-5 items-center justify-center rounded-md border-2 border-current text-[10px] font-semibold tabular-nums">
+      <span className="flex h-5 min-w-5 items-center justify-center rounded-md border-[1.5px] border-current px-1 text-xs font-semibold tabular-nums">
         {count}
       </span>
     </Button>
@@ -255,7 +284,7 @@ function MobileTabsSheet() {
           ))}
         </ul>
         {closedCount > 0 && (
-          <Button variant="ghost" className="mx-4 mb-4 justify-start" onClick={reopenClosedTab}>
+          <Button variant="ghost" className="mx-4 mb-4 h-10 justify-start" onClick={reopenClosedTab}>
             <RotateCcw /> Reopen closed page
           </Button>
         )}

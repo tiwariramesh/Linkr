@@ -75,7 +75,7 @@ function NavItem({
       {...linkHandlers(to, () => setMobileNav(false))}
       className={({ isActive }) =>
         cn(
-          'data-[file-over]:bg-primary/10 data-[file-over]:ring-primary flex h-8 items-center gap-2 rounded-md px-2 text-sm data-[file-over]:ring-2',
+          'data-[file-over]:bg-primary/10 data-[file-over]:ring-primary flex h-8 items-center gap-2 rounded-md px-2 text-sm transition-colors duration-(--duration-fast) data-[file-over]:ring-2 max-md:h-10',
           isActive ? 'bg-sidebar-accent text-sidebar-accent-foreground font-medium' : 'hover:bg-sidebar-accent/60',
           highlight && 'bg-primary/10 ring-primary/40 ring-1'
         )
@@ -109,7 +109,7 @@ function SpaceSwitcher() {
         <DropdownMenuTrigger asChild>
           <button
             type="button"
-            className="hover:bg-sidebar-accent/60 flex w-full items-center gap-2 rounded-lg p-2 text-left"
+            className="hover:bg-sidebar-accent/60 aria-expanded:bg-sidebar-accent/60 flex w-full items-center gap-2 rounded-lg p-2 text-left transition-colors duration-(--duration-fast)"
           >
             <img src="/logo.svg" alt="" className="size-7 shrink-0" />
             <span className="min-w-0 flex-1">
@@ -129,7 +129,7 @@ function SpaceSwitcher() {
           <DropdownMenuLabel>Spaces</DropdownMenuLabel>
           {spaces.map((space) => (
             <DropdownMenuItem key={space.id} onSelect={() => navigateMain(`/s/${space.id}`)}>
-              <span className="flex size-5 items-center justify-center rounded bg-orange-500/15 text-xs font-semibold text-orange-600">
+              <span className="bg-primary/12 text-primary flex size-5 items-center justify-center rounded text-xs font-semibold">
                 {space.icon ?? space.name[0]?.toUpperCase()}
               </span>
               <span className="flex-1 truncate">{space.name}</span>
@@ -191,7 +191,8 @@ function UserMenu() {
       <DropdownMenuTrigger asChild>
         <button
           type="button"
-          className="hover:bg-sidebar-accent/60 flex w-full items-center gap-2 rounded-lg p-2 text-left text-sm"
+          className="hover:bg-sidebar-accent/60 aria-expanded:bg-sidebar-accent/60 flex w-full items-center gap-2 rounded-lg p-2 text-left text-sm transition-colors duration-(--duration-fast)"
+          aria-label="Account and settings"
         >
           <span className="bg-muted flex size-7 items-center justify-center rounded-full">
             <UserRound className="size-4" />
@@ -230,7 +231,8 @@ function UserMenu() {
   );
 }
 
-export function Sidebar() {
+// inSheet: shown in the phone's slide-over, whose close button sits at the top right.
+export function Sidebar({ inSheet = false }: { inSheet?: boolean }) {
   const { spaceId } = useParams();
   const canEdit = useCanEdit();
   const items = useStore((state) => state.items);
@@ -269,7 +271,9 @@ export function Sidebar() {
   return (
     <div className="flex h-full w-full flex-col">
       <div className="flex flex-col gap-1 p-2">
-        <SpaceSwitcher />
+        <div className={cn(inSheet && 'pr-10')}>
+          <SpaceSwitcher />
+        </div>
         <div className="flex items-center gap-1">
           <button
             type="button"
@@ -277,11 +281,11 @@ export function Sidebar() {
               setMobileNav(false);
               openPalette(true);
             }}
-            className="text-muted-foreground hover:text-foreground hover:bg-sidebar-accent/60 flex h-8 flex-1 items-center gap-2 rounded-md px-2 text-sm"
+            className="text-muted-foreground hover:text-foreground hover:bg-sidebar-accent/60 flex h-8 flex-1 items-center gap-2 rounded-md px-2 text-sm transition-colors duration-(--duration-fast) max-md:h-10"
           >
             <Search className="size-4" />
             <span className="flex-1 text-left">Search</span>
-            <kbd className="bg-background rounded border px-1.5 font-sans text-[10px] font-medium">
+            <kbd className="bg-background text-muted-foreground rounded border px-1.5 font-sans text-xs leading-5 max-md:hidden">
               {/Mac|iPhone|iPad/.test(navigator.userAgent) ? '⌘K' : 'Ctrl K'}
             </kbd>
           </button>
@@ -296,7 +300,7 @@ export function Sidebar() {
               setMobileNav(false);
               void import('@/lib/templates').then((m) => m.openTodaysNote());
             }}
-            className="hover:bg-sidebar-accent/60 flex h-8 items-center gap-2 rounded-md px-2 text-left text-sm"
+            className="hover:bg-sidebar-accent/60 flex h-8 items-center gap-2 rounded-md px-2 text-left text-sm transition-colors duration-(--duration-fast) max-md:h-10"
             title="Today's note, in your Daily notes folder"
           >
             <CalendarCheck className="size-4" />
