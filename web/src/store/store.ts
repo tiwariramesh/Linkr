@@ -443,8 +443,12 @@ export async function trashFolder(id: string) {
   const inside = new Set([id]);
   for (let grew = true; grew;) {
     grew = false;
-    for (const f of Object.values(folders))
-      if (!f.deletedAt && f.parentId && inside.has(f.parentId) && !inside.has(f.id)) (inside.add(f.id), (grew = true));
+    for (const f of Object.values(folders)) {
+      if (!f.deletedAt && f.parentId && inside.has(f.parentId) && !inside.has(f.id)) {
+        inside.add(f.id);
+        grew = true;
+      }
+    }
   }
   const count = Object.values(items).filter((i) => !i.deletedAt && i.folderId && inside.has(i.folderId)).length;
   const subfolders = inside.size - 1;
