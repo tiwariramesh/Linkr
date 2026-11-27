@@ -454,6 +454,58 @@ export const bookmarks = sqliteTable(
   ]
 );
 
+// Note history: earlier versions of each note's body, kept by lib/note-history.ts as notes change.
+// Steady typing folds into one version per few minutes; see that file for what is kept and for how
+// long.
+export const noteVersions = sqliteTable(
+  'note_versions',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    spaceId: text('space_id')
+      .notNull()
+      .references(() => spaces.id, { onDelete: 'cascade' }),
+    docKind: text('doc_kind', { enum: ['item', 'folder'] }).notNull(),
+    docId: text('doc_id').notNull(),
+    // The note as it was (editor JSON), and its plain text.
+    body: text('body').notNull(),
+    notes: text('notes').notNull().default(''),
+    // A hash of the body ('' for versions made by the migration, filled in when first compared).
+    hash: text('hash').notNull(),
+    size: integer('size').notNull(),
+    authorId: text('author_id').references(() => user.id, { onDelete: 'set null' }),
+    // When the version's few minutes of editing began, and its last save.
+    startedAt: text('started_at').notNull(),
+    savedAt: text('saved_at').notNull(),
+    // edit, restore (a restored version), or earlier (the note as it was when history began).
+    reason: text('reason', { enum: ['edit', 'restore', 'earlier'] }).notNull(),
+    restoredFrom: integer('restored_from'),
+    // Sealed versions take no more edits (the next save starts a new one); kept ones are never
+    // thinned out (the note just before a restore or before it went to the Trash).
+    sealed: integer('sealed', { mode: 'boolean' }).notNull().default(false),
+    kept: integer('kept', { mode: 'boolean' }).notNull().default(false),
+  },
+  (t) => [index('note_versions_doc_idx').on(t.docKind, t.docId, t.id), index('note_versions_space_idx').on(t.spaceId)]
+);
+
+// Block properties: key/value pairs on blocks, stored beside the blocks in the note body
+// ({ type: 'blocks', blocks, attrs: { [blockId]: { key: value } } }) and indexed here so blocks can
+// be found by property. Kept by lib/note-index.ts with the rest of the note index.
+export const noteBlockAttrs = sqliteTable(
+  'note_block_attrs',
+  {
+    spaceId: text('space_id').notNull(),
+    docKind: text('doc_kind', { enum: ['item', 'folder'] }).notNull(),
+    docId: text('doc_id').notNull(),
+    blockId: text('block_id').notNull(),
+    key: text('key').notNull(),
+    value: text('value').notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.docKind, t.docId, t.blockId, t.key] }),
+    index('note_block_attrs_space_idx').on(t.spaceId, t.key, t.value),
+  ]
+);
+
 // Append-only change log. Devices sync by asking for everything after the last `seq` they saw;
 // later phases read it for activity history.
 export const changes = sqliteTable(

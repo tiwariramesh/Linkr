@@ -35,7 +35,7 @@ function trashedFolders(spaceId: string): Set<string> {
 }
 
 // Titles of the notes blocks belong to, leaving out anything in the Trash (or in a trashed folder).
-function liveDocs(spaceId: string, rows: { docKind: DocKind; docId: string }[]) {
+export function liveDocs(spaceId: string, rows: { docKind: DocKind; docId: string }[]) {
   const itemIds = [...new Set(rows.filter((r) => r.docKind === 'item').map((r) => r.docId))];
   const folderIds = [...new Set(rows.filter((r) => r.docKind === 'folder').map((r) => r.docId))];
   const titles = new Map<string, string>();

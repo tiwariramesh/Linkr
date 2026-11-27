@@ -18,11 +18,13 @@ import {
   NotebookPen,
   Pilcrow,
   Plus,
+  SlidersHorizontal,
   Tag as TagIcon,
   ZoomIn,
 } from 'lucide-react';
 import { createContext, useContext, useEffect, useState } from 'react';
 import { toast } from 'sonner';
+import { noteJson } from '@/components/editor/blockAttrs';
 import { blocksToText, inlineText, pickBlocks, type Block, type Editor } from '@/components/editor/schema';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
@@ -30,6 +32,7 @@ import { api, ApiError } from '@/lib/api';
 import { KIND_ICON } from '@/lib/items';
 import { makeTarget, parseTarget, targetPath } from '@/lib/targets';
 import { listTemplates, type Template } from '@/lib/templates';
+import type { BlockAttrs } from '@/store/editors';
 import { createItem, createTag, updateItem, useStore } from '@/store/store';
 
 // The connected-notes menus inside the editor: "@" (or "[[") links a note, folder or block, "#" adds
@@ -43,6 +46,9 @@ export type NoteContextValue = {
   folderId: string | null;
   editable: boolean;
   zoom: (blockId: string) => void;
+  // Opens a block's properties (key/value pairs), and all of the note's.
+  properties?: (blockId: string) => void;
+  attrs?: () => BlockAttrs;
 };
 export const NoteContext = createContext<NoteContextValue>({ folderId: null, editable: false, zoom: () => {} });
 
@@ -185,14 +191,15 @@ function MenuItem({ onClick, children }: { onClick: () => void; children: React.
 const label = (block: Block) => inlineText(block.content).trim().slice(0, 120) || 'Untitled block';
 
 // A heading and everything under it become a note of their own; a link to it takes their place.
-async function moveSectionToNote(editor: Editor, block: Block, folderId: string | null) {
+async function moveSectionToNote(editor: Editor, block: Block, folderId: string | null, attrs: BlockAttrs) {
   const section = (pickBlocks(editor.document as never, block.id) ?? [block]) as Block[];
   const title = label(block);
   const rest = [...(block.children ?? []), ...section.slice(1)] as Block[];
   const item = await createItem({ kind: 'note', title, folderId });
   if (!item) return;
   if (rest.length) {
-    await updateItem(item.id, { body: JSON.stringify({ type: 'blocks', blocks: rest }), notes: blocksToText(rest) });
+    // The blocks take their properties with them.
+    await updateItem(item.id, { body: noteJson(rest, attrs), notes: blocksToText(rest) });
   }
   editor.replaceBlocks(
     section.map((b) => b.id),
@@ -252,6 +259,13 @@ function BlockMenu() {
           </span>
         </MenuItem>
       )}
+      {context.properties && (
+        <MenuItem onClick={() => context.properties?.(block.id)}>
+          <span className="flex items-center gap-2">
+            <SlidersHorizontal size={16} /> Properties…
+          </span>
+        </MenuItem>
+      )}
       {isHeading && context.editable && (
         <MenuItem
           onClick={() => editor.updateBlock(block, { props: { isToggleable: !block.props.isToggleable } } as never)}
@@ -262,7 +276,7 @@ function BlockMenu() {
         </MenuItem>
       )}
       {isHeading && context.editable && context.docKey && (
-        <MenuItem onClick={() => void moveSectionToNote(editor, block, context.folderId)}>
+        <MenuItem onClick={() => void moveSectionToNote(editor, block, context.folderId, context.attrs?.() ?? {})}>
           <span className="flex items-center gap-2">
             <NotebookPen size={16} /> Move into a new note
           </span>

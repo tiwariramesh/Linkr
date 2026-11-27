@@ -6,7 +6,15 @@ import { create } from 'zustand';
 // the writer, and tabs show a dot while changes are being saved.
 
 type AnyEditor = BlockNoteEditor<any, any, any>;
-export type EditorEntry = { editor: AnyEditor; openWriter: (withSelection: boolean) => void };
+// Block properties: key/value pairs by block id, saved beside the blocks in the note body.
+export type BlockAttrs = Record<string, Record<string, string>>;
+export type EditorEntry = {
+  editor: AnyEditor;
+  openWriter: (withSelection: boolean) => void;
+  // The note's block properties, and changing one block's (null or {} removes them all).
+  attrs?: () => BlockAttrs;
+  setAttrs?: (blockId: string, pairs: Record<string, string> | null) => void;
+};
 export type SaveStatus = 'idle' | 'editing' | 'saved';
 
 type State = {

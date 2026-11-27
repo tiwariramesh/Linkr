@@ -7,6 +7,7 @@ import { LinkContext } from '@/components/editor/linkContext';
 import { videoEmbedUrl } from '@/lib/embed';
 import { openTarget, parseTarget, targetPath, useTargetTitle } from '@/lib/targets';
 import { cn } from '@/lib/utils';
+import type { BlockAttrs } from '@/store/editors';
 import { useStore } from '@/store/store';
 import { useUi } from '@/store/ui';
 
@@ -269,7 +270,8 @@ export type Editor = typeof schema.BlockNoteEditor;
 export type Block = typeof schema.Block;
 export type PartialBlock = typeof schema.PartialBlock;
 
-export type Stored = { type: 'blocks'; blocks: PartialBlock[] } | { type: 'doc' };
+// Block properties sit beside the blocks, by block id (BlockNote's blocks have a fixed set of props).
+export type Stored = { type: 'blocks'; blocks: PartialBlock[]; attrs?: BlockAttrs } | { type: 'doc' };
 
 export function parseBody(body: string | null): Stored | null {
   try {
