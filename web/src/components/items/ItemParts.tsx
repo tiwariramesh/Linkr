@@ -15,6 +15,7 @@ import {
   Trash2,
   FileDown,
   PenLine,
+  SquareCheck,
 } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
@@ -31,7 +32,7 @@ import { documentFormat, editAsNote, saveBack } from '@/lib/document-files';
 import { fileExtension, fileUrl, KIND_ICON, notePreview, openInNewTab, openItem } from '@/lib/items';
 import type { Item } from '@/lib/types';
 import { cn } from '@/lib/utils';
-import { refetchItem, trashItems, useCanEdit, useStore } from '@/store/store';
+import { refetchItem, toggleSelected, trashItems, useCanEdit, useStore } from '@/store/store';
 import { askMoveItems, askSendItem, editItem } from '@/store/ui';
 import { useUploads } from '@/store/uploads';
 
@@ -54,6 +55,7 @@ export function Favicon({ item, className }: { item: Item; className?: string })
 // Preview area of a card: the page's image, a note's text, or a tinted placeholder.
 export function ItemThumb({ item, className }: { item: Item; className?: string }) {
   const [failed, setFailed] = useState(false);
+  const [loaded, setLoaded] = useState(false);
   const preview = useUploads((state) => state.previews[item.id]);
   const progress = useUploads((state) => state.progress[item.id]);
   const Icon = KIND_ICON[item.kind];
@@ -62,12 +64,12 @@ export function ItemThumb({ item, className }: { item: Item; className?: string 
     return (
       <div
         className={cn(
-          'bg-amber-50 p-3 text-sm leading-relaxed text-amber-950/80 dark:bg-amber-950/30 dark:text-amber-100/80',
+          'bg-amber-50 p-3 text-sm leading-relaxed text-amber-950 pointer-coarse:pr-11 dark:bg-amber-950/30 dark:text-amber-50',
           className
         )}
       >
         <p className="line-clamp-5 whitespace-pre-line">
-          {notePreview(item) || <span className="italic opacity-60">Empty note</span>}
+          {notePreview(item) || <span className="text-amber-900 italic dark:text-amber-200">Empty note</span>}
         </p>
       </div>
     );
@@ -91,7 +93,21 @@ export function ItemThumb({ item, className }: { item: Item; className?: string 
       )}
     >
       {showImage ? (
-        <img src={src} alt="" loading="lazy" onError={() => setFailed(true)} className="size-full object-cover" />
+        // Fades in once loaded rather than painting in strips; a cached image is shown at once.
+        <img
+          src={src}
+          alt=""
+          loading="lazy"
+          ref={(img) => {
+            if (img?.complete && img.naturalWidth > 0 && !loaded) setLoaded(true);
+          }}
+          onLoad={() => setLoaded(true)}
+          onError={() => setFailed(true)}
+          className={cn(
+            'size-full object-cover transition-opacity duration-(--duration-slow) ease-(--ease-out-soft)',
+            loaded ? 'opacity-100' : 'opacity-0'
+          )}
+        />
       ) : item.fetchStatus === 'pending' ? (
         <Loader2 className="text-muted-foreground size-5 animate-spin" />
       ) : (
@@ -119,7 +135,7 @@ export function ItemThumb({ item, className }: { item: Item; className?: string 
         </span>
       )}
       {item.kind === 'pdf' && (
-        <span className="absolute top-2 left-2 rounded bg-red-600 px-1.5 py-0.5 text-[10px] font-bold text-white">
+        <span className="absolute top-2 left-2 rounded bg-red-600 px-1.5 py-0.5 text-xs leading-none font-semibold text-white">
           PDF
         </span>
       )}
@@ -133,16 +149,17 @@ export function TagChips({ item, max = 3 }: { item: Item; max?: number }) {
   return (
     <div className="flex flex-wrap gap-1">
       {tags.slice(0, max).map((tag) => (
-        <span key={tag.id} className="bg-muted text-muted-foreground rounded px-1.5 py-0.5 text-[11px] font-medium">
+        <span key={tag.id} className="bg-muted text-muted-foreground rounded-md px-1.5 py-0.5 text-xs leading-4">
           #{tag.title}
         </span>
       ))}
-      {tags.length > max && <span className="text-muted-foreground text-[11px]">+{tags.length - max}</span>}
+      {tags.length > max && <span className="text-muted-foreground text-xs leading-5">+{tags.length - max}</span>}
     </div>
   );
 }
 
-export function ItemMenu({ item, className }: { item: Item; className?: string }) {
+// `selectable`: in a folder's grid or list, where it also offers Select (the way in on touch screens).
+export function ItemMenu({ item, className, selectable }: { item: Item; className?: string; selectable?: boolean }) {
   const selection = useStore((state) => state.selection);
   const ids = selection.includes(item.id) ? selection : [item.id];
   const canEdit = useCanEdit();
@@ -155,7 +172,7 @@ export function ItemMenu({ item, className }: { item: Item; className?: string }
           onClick={(event) => event.stopPropagation()}
           onPointerDown={(event) => event.stopPropagation()}
           className={cn(
-            'bg-background/90 hover:bg-background text-muted-foreground hover:text-foreground flex size-7 items-center justify-center rounded-md border shadow-sm backdrop-blur',
+            "bg-background/90 hover:bg-background text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 relative flex size-7 items-center justify-center rounded-md border shadow-xs backdrop-blur transition-opacity duration-(--duration-fast) after:absolute after:-inset-1.5 after:content-[''] focus-visible:opacity-100 focus-visible:ring-3 focus-visible:outline-none",
             className
           )}
         >
@@ -182,6 +199,11 @@ export function ItemMenu({ item, className }: { item: Item; className?: string }
               </a>
             </DropdownMenuItem>
           </>
+        )}
+        {selectable && (
+          <DropdownMenuItem onSelect={() => toggleSelected(item.id)}>
+            <SquareCheck /> {selection.includes(item.id) ? 'Deselect' : 'Select'}
+          </DropdownMenuItem>
         )}
         {canEdit && (
           <>
