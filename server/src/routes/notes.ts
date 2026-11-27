@@ -6,6 +6,7 @@ import { bookmarks, folders, items, noteBlocks, noteLinks } from '../db/schema.t
 import { HttpError, parseInput, type AppEnv } from '../http.ts';
 import { loadFolder, loadItem, loadTag, requireRole } from '../lib/access.ts';
 import { idSchema, newId } from '../lib/ids.ts';
+import { fetchLinkMetadata } from '../lib/metadata.ts';
 import type { DocKind } from '../lib/note-index.ts';
 
 // Connected notes: finding blocks to link to, what links to a note (backlinks), where a note is
@@ -13,6 +14,9 @@ import type { DocKind } from '../lib/note-index.ts';
 // index kept by lib/note-index.ts.
 
 const kindSchema = z.enum(['item', 'folder']);
+
+const PREVIEW_TTL_MS = 30 * 60 * 1000;
+const previews = new Map<string, { at: number; preview: object }>();
 
 function loadDoc(userId: string, kind: DocKind, id: string, minimum: 'viewer' | 'editor') {
   if (kind === 'item') {
@@ -285,4 +289,24 @@ export const noteRoutes = new Hono<AppEnv>()
       .limit(200)
       .all();
     return c.json({ notes: byDoc(rows, liveDocs(tag.spaceId, rows)) });
+  })
+  // A web page embedded in a note: its title, picture and whether it may be shown in a frame. The
+  // page is fetched by the server (SSRF-guarded) and remembered for a while.
+  .get('/link-preview', async (c) => {
+    const { url } = parseInput(z.object({ url: z.url({ protocol: /^https?$/ }).max(4000) }), c.req.query());
+    const cached = previews.get(url);
+    if (cached && cached.at > Date.now() - PREVIEW_TTL_MS) return c.json(cached.preview);
+    const meta = await fetchLinkMetadata(url);
+    const preview = {
+      title: meta.title,
+      description: meta.description,
+      image: meta.image,
+      favicon: meta.favicon,
+      siteName: meta.siteName,
+      frameable: meta.frameable && meta.kind !== 'pdf',
+    };
+    previews.delete(url);
+    previews.set(url, { at: Date.now(), preview });
+    if (previews.size > 500) previews.delete(previews.keys().next().value!);
+    return c.json(preview);
   });

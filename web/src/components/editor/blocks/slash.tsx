@@ -1,0 +1,96 @@
+import { insertOrUpdateBlockForSlashMenu } from '@blocknote/core';
+import { SourceBlockWithPreviewExtension } from '@blocknote/core/extensions';
+import { TextSelection } from '@tiptap/pm/state';
+import type { DefaultReactSuggestionItem } from '@blocknote/react';
+import { Columns2, Columns3, Globe, Info, Radical, Sigma, Workflow } from 'lucide-react';
+import type { Editor } from '@/components/editor/schema';
+import { columnsBlock } from './columns';
+
+// "/" menu items for Linkr's extra blocks, in the groups the standard items use.
+export function extraSlashItems(editor: Editor): DefaultReactSuggestionItem[] {
+  const insert = (block: object) => insertOrUpdateBlockForSlashMenu(editor, block as never);
+  // Opens the source popup of a new maths or diagram block, ready to type.
+  const insertSource = (type: 'math' | 'mermaid') => {
+    const block = insert({ type });
+    window.setTimeout(() => {
+      editor.setTextCursorPosition(block, 'end');
+      editor
+        .getExtension(SourceBlockWithPreviewExtension)
+        ?.store.setState((state) => ({ ...state, popupOpen: block.id }));
+      editor.focus();
+    }, 0);
+  };
+  const columns = (count: number) => {
+    const block = insert(columnsBlock(count));
+    const first = editor.getBlock(block.id)?.children[0]?.children[0];
+    if (first) editor.setTextCursorPosition(first, 'start');
+  };
+  return [
+    {
+      title: 'Callout',
+      subtext: 'A coloured box for a note, tip or warning',
+      aliases: ['callout', 'note', 'tip', 'warning', 'danger', 'info', 'alert', 'box'],
+      group: 'Basic blocks',
+      icon: <Info size={18} />,
+      onItemClick: () => insert({ type: 'callout' }),
+    },
+    {
+      title: '2 columns',
+      subtext: 'Put blocks side by side',
+      aliases: ['columns', 'two columns', 'side by side', 'layout'],
+      group: 'Basic blocks',
+      icon: <Columns2 size={18} />,
+      onItemClick: () => columns(2),
+    },
+    {
+      title: '3 columns',
+      subtext: 'Three blocks side by side',
+      aliases: ['columns', 'three columns', 'side by side', 'layout'],
+      group: 'Basic blocks',
+      icon: <Columns3 size={18} />,
+      onItemClick: () => columns(3),
+    },
+    {
+      title: 'Equation',
+      subtext: 'Maths on its own line, written in LaTeX',
+      aliases: ['math', 'maths', 'equation', 'latex', 'katex', 'formula', '$$'],
+      group: 'Advanced',
+      icon: <Radical size={18} />,
+      onItemClick: () => insertSource('math'),
+    },
+    {
+      title: 'Inline maths',
+      subtext: 'Maths inside a line (or type $x^2$)',
+      aliases: ['math', 'maths', 'inline', 'latex', 'formula', '$'],
+      group: 'Advanced',
+      icon: <Sigma size={18} />,
+      onItemClick: () => {
+        const view = editor.prosemirrorView;
+        const type = view?.state.schema.nodes.math;
+        if (!view || !type) return;
+        // An empty maths node with the cursor inside it, which opens its source popup.
+        const { from } = view.state.selection;
+        const tr = view.state.tr.replaceSelectionWith(type.create(), false);
+        tr.setSelection(TextSelection.create(tr.doc, from + 1));
+        view.dispatch(tr);
+        view.focus();
+      },
+    },
+    {
+      title: 'Mermaid diagram',
+      subtext: 'Flowcharts, sequences and more, drawn from text',
+      aliases: ['mermaid', 'diagram', 'flowchart', 'chart', 'graph', 'sequence'],
+      group: 'Advanced',
+      icon: <Workflow size={18} />,
+      onItemClick: () => insertSource('mermaid'),
+    },
+    {
+      title: 'Web page',
+      subtext: 'Show a web page, or a card linking to it',
+      aliases: ['web', 'embed', 'iframe', 'website', 'page', 'link card', 'bookmark'],
+      group: 'Media',
+      icon: <Globe size={18} />,
+      onItemClick: () => insert({ type: 'webEmbed' }),
+    },
+  ];
+}
