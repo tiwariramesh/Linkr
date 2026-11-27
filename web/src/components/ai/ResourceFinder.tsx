@@ -250,7 +250,7 @@ function Finder({ folderId, onClose }: { folderId: string | null; onClose: () =>
     if (id) {
       // Just added, so it goes for good rather than into the Trash.
       await api.post('/items/trash', { ids: [id] }).catch(() => {});
-      await purgeItems([id]);
+      await purgeItems([id], { confirmed: true });
     }
   };
 

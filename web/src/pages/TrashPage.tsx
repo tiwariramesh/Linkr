@@ -42,8 +42,11 @@ export function TrashPage() {
 
   const emptyTrash = async () => {
     setConfirmEmpty(false);
-    await purgeItems(trashedItems.map((item) => item.id));
-    for (const folder of trashedFolders) await purgeFolder(folder.id);
+    await purgeItems(
+      trashedItems.map((item) => item.id),
+      { confirmed: true }
+    );
+    for (const folder of trashedFolders) await purgeFolder(folder.id, { confirmed: true });
   };
 
   const isEmpty = trashedFolders.length === 0 && trashedItems.length === 0;

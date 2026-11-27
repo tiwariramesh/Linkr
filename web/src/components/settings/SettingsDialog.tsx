@@ -1,3 +1,4 @@
+import { confirmAction } from '@/components/ConfirmHost';
 import { Monitor, Moon, Puzzle, Sun, Upload } from 'lucide-react';
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { navigateTo } from '@/lib/navigation';
@@ -210,7 +211,14 @@ function BrowserTab() {
   }, [load]);
 
   const disconnect = async (token: BrowserToken) => {
-    if (!confirm(`Disconnect ${token.name}? Its Linkr extension will stop saving until you connect it again.`)) return;
+    if (
+      !(await confirmAction({
+        title: `Disconnect ${token.name}?`,
+        description: 'Its Linkr extension stops saving until you connect it again.',
+        confirmLabel: 'Disconnect',
+      }))
+    )
+      return;
     if (await attempt(() => api.delete(`/extension/tokens/${token.id}`), `${token.name} disconnected`)) await load();
   };
 

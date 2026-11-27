@@ -1,3 +1,4 @@
+import { confirmAction } from '@/components/ConfirmHost';
 import { LogOut, Trash2, UserPlus } from 'lucide-react';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { navigateMain } from '@/lib/navigation';
@@ -81,6 +82,20 @@ function SharedSpace({ space }: { space: Space }) {
     }
   };
   const changeRole = async (member: Member, next: Role) => {
+    // Handing over the space, or taking editing away, is worth a second look.
+    if (
+      (next === 'owner' || (member.role !== 'viewer' && next === 'viewer')) &&
+      !(await confirmAction({
+        title: next === 'owner' ? `Make ${member.username} an owner?` : `Make ${member.username} a viewer?`,
+        description:
+          next === 'owner'
+            ? 'Owners can invite and remove people and change everyone’s role.'
+            : 'They’ll be able to read this space but no longer change anything in it.',
+        confirmLabel: 'Change role',
+        destructive: false,
+      }))
+    )
+      return;
     try {
       const result = await api.patch<{ members: Member[] }>(`/spaces/${space.id}/members/${member.userId}`, {
         role: next,
@@ -94,11 +109,19 @@ function SharedSpace({ space }: { space: Space }) {
   const remove = async (member: Member) => {
     const leaving = member.userId === me?.id;
     if (
-      !confirm(
+      !(await confirmAction(
         leaving
-          ? `Leave “${space.name}”? You’ll need a new invitation to come back.`
-          : `Remove ${member.username} from “${space.name}”?`
-      )
+          ? {
+              title: `Leave “${space.name}”?`,
+              description: 'You’ll need a new invitation to come back.',
+              confirmLabel: 'Leave',
+            }
+          : {
+              title: `Remove ${member.username} from “${space.name}”?`,
+              description: 'They lose access to everything in this space.',
+              confirmLabel: 'Remove',
+            }
+      ))
     )
       return;
     try {
