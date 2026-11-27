@@ -186,6 +186,7 @@ export function noteMarkdown(docKey: string, title: string): string | null {
 }
 
 export function NoteMenu({ docKey, title, onFind }: { docKey: string; title: string; onFind: () => void }) {
+  const findChosen = useRef(false);
   const download = () => {
     const markdown = noteMarkdown(docKey, title);
     if (!markdown) return;
@@ -227,8 +228,21 @@ export function NoteMenu({ docKey, title, onFind }: { docKey: string; title: str
           <MoreHorizontal />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-52">
-        <DropdownMenuItem onSelect={onFind}>
+      <DropdownMenuContent
+        align="end"
+        className="w-52"
+        // Find opens its own box: the menu mustn't take the focus back to its button as it closes.
+        onCloseAutoFocus={(event) => {
+          if (findChosen.current) event.preventDefault();
+          findChosen.current = false;
+        }}
+      >
+        <DropdownMenuItem
+          onSelect={() => {
+            findChosen.current = true;
+            onFind();
+          }}
+        >
           <FileSearch /> Find and replace
         </DropdownMenuItem>
         <DropdownMenuItem onSelect={download}>
