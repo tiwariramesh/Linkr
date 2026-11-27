@@ -104,7 +104,7 @@ export function readNote(body: string | null): { blocks: Row[]; links: Link[]; a
     const id = typeof block.id === 'string' ? block.id : null;
     if (!id) return;
     const props = isObject(block.props) ? block.props : {};
-    const text = inlineText(block.content, (part) => {
+    let text = inlineText(block.content, (part) => {
       const partProps = isObject(part.props) ? part.props : {};
       if (part.type === 'tag' && typeof partProps.tagId === 'string') {
         links.push({ fromBlock: id, toKind: 'tag', toId: partProps.tagId, toBlock: null, via: 'tag' });
@@ -113,6 +113,10 @@ export function readNote(body: string | null): { blocks: Row[]; links: Link[]; a
       if (target)
         links.push({ fromBlock: id, toKind: target.kind, toId: target.id, toBlock: target.block, via: 'ref' });
     });
+    // Blocks without text read as what they show: a web page's title and address, a file's caption.
+    // (Maths, diagrams and callouts keep their source or words as text, so they need nothing here.)
+    if (block.type === 'webEmbed') text = [props.title, props.url].filter((v) => typeof v === 'string' && v).join(' ');
+    else if (block.type === 'audio') text = String(props.caption || props.name || '');
     if (block.type === 'blockEmbed') {
       const target = parseTarget(props.target);
       if (target)

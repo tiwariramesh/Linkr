@@ -3,6 +3,11 @@ import { createReactBlockSpec, createReactInlineContentSpec } from '@blocknote/r
 import DOMPurify from 'dompurify';
 import { CornerDownRight, FileText, Folder as FolderIcon, Link2Off } from 'lucide-react';
 import { useContext, useEffect, useState, type FormEvent, type MouseEvent } from 'react';
+import { Callout } from '@/components/editor/blocks/callout';
+import { Column, ColumnList } from '@/components/editor/blocks/columns';
+import { MathBlock, MathInline } from '@/components/editor/blocks/math';
+import { MermaidBlock } from '@/components/editor/blocks/mermaid';
+import { WebEmbed } from '@/components/editor/blocks/webEmbed';
 import { LinkContext } from '@/components/editor/linkContext';
 import { videoEmbedUrl } from '@/lib/embed';
 import { openTarget, parseTarget, targetPath, useTargetTitle } from '@/lib/targets';
@@ -263,8 +268,19 @@ const BlockEmbed = createReactBlockSpec(
 );
 
 export const schema = BlockNoteSchema.create({
-  blockSpecs: { ...defaultBlockSpecs, embed: VideoEmbed(), blockEmbed: BlockEmbed() },
-  inlineContentSpecs: { ...defaultInlineContentSpecs, ref: RefInline, tag: TagInline },
+  blockSpecs: {
+    ...defaultBlockSpecs,
+    embed: VideoEmbed(),
+    blockEmbed: BlockEmbed(),
+    // Phase 9c blocks: see components/editor/blocks/.
+    callout: Callout(),
+    math: MathBlock(),
+    mermaid: MermaidBlock(),
+    columnList: ColumnList(),
+    column: Column(),
+    webEmbed: WebEmbed(),
+  },
+  inlineContentSpecs: { ...defaultInlineContentSpecs, ref: RefInline, tag: TagInline, math: MathInline },
 });
 export type Editor = typeof schema.BlockNoteEditor;
 export type Block = typeof schema.Block;
@@ -309,8 +325,17 @@ export const inlineText = (content: unknown): string => {
 export function blocksToText(blocks: Block[]): string {
   const lines: string[] = [];
   const walk = (block: Block) => {
+    const props = block.props as { url?: string; title?: string; caption?: string; name?: string };
     const text =
-      block.type === 'embed' ? block.props.url : block.type === 'blockEmbed' ? '' : inlineText(block.content);
+      block.type === 'embed'
+        ? block.props.url
+        : block.type === 'webEmbed'
+          ? [props.title, props.url].filter(Boolean).join(' ')
+          : block.type === 'audio'
+            ? props.caption || props.name || ''
+            : block.type === 'blockEmbed'
+              ? ''
+              : inlineText(block.content);
     if (text.trim()) lines.push(text);
     (block.children ?? []).forEach(walk);
   };

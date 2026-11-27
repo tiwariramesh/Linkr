@@ -29,6 +29,8 @@ import {
 } from '@/components/editor/schema';
 import { attrsStyle, cleanAttrs, noteJson } from '@/components/editor/blockAttrs';
 import { BlockPropertiesDialog } from '@/components/editor/BlockProperties';
+import { blocksToMarkdown } from '@/components/editor/blocks/markdown';
+import { extraSlashItems } from '@/components/editor/blocks/slash';
 import {
   EmbedPicker,
   mentionItems,
@@ -148,7 +150,12 @@ function useNoteEditor(
 type SlashExtras = { askAi: (() => void) | null; link: () => void; embed: () => void; template: () => void };
 
 function slashItems(editor: Editor, extras: SlashExtras) {
+  // Linkr's extra blocks (callouts, columns, maths, diagrams, web pages) join their groups.
   const items = getDefaultReactSlashMenuItems(editor);
+  for (const extra of extraSlashItems(editor)) {
+    const at = items.findLastIndex((item) => item.group === extra.group);
+    items.splice(at < 0 ? items.length : at + 1, 0, extra);
+  }
   const askAi = extras.askAi;
   if (askAi) {
     items.unshift({
@@ -424,7 +431,7 @@ export function BlockEditor({
   }, [docKey, status]);
 
   const writerActions: WriterActions = {
-    current: () => editor.blocksToMarkdownLossy(editor.document),
+    current: () => blocksToMarkdown(editor, editor.document),
     insert: (markdown) => {
       const blocks = editor.tryParseMarkdownToBlocks(markdown);
       const at = (writer?.blockId && editor.getBlock(writer.blockId)) || editor.document.at(-1);

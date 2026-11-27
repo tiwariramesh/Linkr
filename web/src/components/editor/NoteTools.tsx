@@ -9,6 +9,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { blocksToMarkdown } from '@/components/editor/blocks/markdown';
 import { useEditors } from '@/store/editors';
 
 // Tools for a note page: find and replace, Markdown export, and going to a linked block (?b=<id>).
@@ -181,7 +182,7 @@ export function FindReplace({ docKey, editable, onClose }: { docKey: string; edi
 export function noteMarkdown(docKey: string, title: string): string | null {
   const editor = useEditors.getState().entries[docKey]?.editor;
   if (!editor) return null;
-  return `# ${title}\n\n${editor.blocksToMarkdownLossy(editor.document).trim()}\n`;
+  return `# ${title}\n\n${blocksToMarkdown(editor, editor.document).trim()}\n`;
 }
 
 export function NoteMenu({ docKey, title, onFind }: { docKey: string; title: string; onFind: () => void }) {

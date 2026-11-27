@@ -71,6 +71,63 @@ html .bn-root .bn-default-styles {
 .bn-embed .prose :last-child {
   margin-bottom: 0;
 }
+/* Callouts (blocks/callout.tsx): a tinted box per variant; its body lines up with the first line. */
+.bn-callout,
+.bn-callout-swatch {
+  --callout: var(--primary);
+}
+:is(.bn-callout, .bn-callout-swatch)[data-variant='tip'] {
+  --callout: oklch(0.65 0.15 150);
+}
+:is(.bn-callout, .bn-callout-swatch)[data-variant='warning'] {
+  --callout: oklch(0.75 0.15 75);
+}
+:is(.bn-callout, .bn-callout-swatch)[data-variant='danger'] {
+  --callout: oklch(0.62 0.2 25);
+}
+.bn-callout {
+  background: color-mix(in oklab, var(--callout) 9%, transparent);
+  border-color: color-mix(in oklab, var(--callout) 30%, transparent);
+}
+.bn-callout-icon,
+.bn-callout-swatch {
+  color: var(--callout);
+}
+.bn-callout .bn-block-group {
+  margin-left: 0;
+}
+/* Columns (blocks/columns.tsx): side by side from tablet width, stacked on phones. */
+.bn-columns {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 1.5rem;
+}
+.bn-column {
+  min-width: 0;
+}
+@media (max-width: 639px) {
+  .bn-columns {
+    grid-auto-flow: row;
+    gap: 0;
+  }
+}
+/* Equations and diagrams (blocks/math.tsx, blocks/mermaid.tsx) */
+.bn-math-display {
+  display: block;
+  overflow-x: auto;
+  padding: 0.25rem 0;
+}
+.bn-mermaid {
+  display: flex;
+  justify-content: center;
+  overflow-x: auto;
+  width: 100%;
+}
+.bn-mermaid svg {
+  max-width: 100%;
+  height: auto;
+}
 /* The editor's menus and toolbar float like the app's own menus. */
 .bn-container .bn-suggestion-menu,
 .bn-container .bn-toolbar,
