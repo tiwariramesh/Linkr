@@ -1,7 +1,8 @@
-import { Archive, ArchiveRestore, CalendarDays } from 'lucide-react';
+import { ArchiveRestore, CalendarDays } from 'lucide-react';
 import { useMemo } from 'react';
 import { Link, useParams } from 'react-router';
 import { FolderGlyph } from '@/components/folders/FolderGlyph';
+import { PageTitle } from '@/components/folders/FolderPageParts';
 import { Button } from '@/components/ui/button';
 import { formatSessionDate, timeAgo } from '@/lib/format';
 import { itemCounts } from '@/lib/tree';
@@ -24,19 +25,12 @@ export function ArchivePage() {
   return (
     <div className="min-h-0 flex-1 overflow-y-auto">
       <div className="mx-auto flex w-full max-w-4xl flex-col gap-6 p-4 sm:p-6">
-        <div className="flex items-center gap-3">
-          <span className="bg-muted flex size-11 items-center justify-center rounded-xl">
-            <Archive className="size-5" />
-          </span>
-          <div>
-            <h1 className="text-2xl font-semibold tracking-tight">Archive</h1>
-            <p className="text-muted-foreground text-sm">
-              Past terms and finished topics, kept intact for when you need them again.
-            </p>
-          </div>
-        </div>
+        <PageTitle
+          title="Archive"
+          description="Past terms and finished topics, kept intact for when you need them again."
+        />
         {archived.length === 0 ? (
-          <div className="text-muted-foreground rounded-xl border border-dashed p-10 text-center text-sm">
+          <div className="text-muted-foreground item-in rounded-xl border border-dashed px-6 py-12 text-center text-sm">
             Nothing archived yet. Archive a folder from its menu when a term or topic is done.
           </div>
         ) : (

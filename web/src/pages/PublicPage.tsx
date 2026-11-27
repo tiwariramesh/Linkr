@@ -55,10 +55,23 @@ function Item({ token, item }: { token: string; item: PublicItem }) {
         href={`/api/public/${token}/files/${item.file.id}`}
         target="_blank"
         rel="noopener"
-        className="hover:bg-muted/50 flex items-center gap-4 rounded-xl border p-4 transition"
+        className="hover:bg-muted/50 flex items-center gap-4 rounded-xl border p-4 transition-colors duration-(--duration-fast)"
       >
-        <span className="bg-muted flex size-12 shrink-0 items-center justify-center rounded-lg">
-          <FileIcon className="text-muted-foreground size-5" />
+        <span className="bg-muted flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-lg">
+          {item.hasImage || item.kind === 'image' ? (
+            <img
+              src={
+                item.hasImage
+                  ? `/api/public/${token}/items/${item.id}/image`
+                  : `/api/public/${token}/files/${item.file.id}`
+              }
+              alt=""
+              loading="lazy"
+              className="size-full object-cover"
+            />
+          ) : (
+            <FileIcon className="text-muted-foreground size-5" />
+          )}
         </span>
         <span className="min-w-0 flex-1">
           <span className="block truncate font-medium">{item.title}</span>
@@ -74,7 +87,7 @@ function Item({ token, item }: { token: string; item: PublicItem }) {
       href={item.url}
       target="_blank"
       rel="noopener noreferrer"
-      className="hover:bg-muted/50 flex gap-4 overflow-hidden rounded-xl border transition"
+      className="hover:bg-muted/50 flex gap-4 overflow-hidden rounded-xl border transition-colors duration-(--duration-fast)"
     >
       <span className="bg-muted relative flex w-32 shrink-0 items-center justify-center sm:w-44">
         {item.hasImage ? (

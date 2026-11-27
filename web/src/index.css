@@ -233,3 +233,43 @@ mark.flash {
   mix-blend-mode: screen;
   opacity: 0.6;
 }
+/* Folder items (components/items/ItemsView): new ones rise in, removed ones fade and shrink out.
+   They animate `translate` and `scale`, not `transform`, which dnd-kit uses while dragging. */
+@keyframes item-in {
+  from {
+    opacity: 0;
+    translate: 0 6px;
+  }
+}
+@keyframes item-out {
+  to {
+    opacity: 0;
+    scale: 0.96;
+  }
+}
+@keyframes bar-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+@keyframes bar-out {
+  to {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+.item-in {
+  animation: item-in var(--duration-slow) var(--ease-out-soft) backwards;
+}
+.item-out {
+  animation: item-out var(--duration-exit) var(--ease-in-soft) forwards;
+  pointer-events: none;
+}
+.bar-in {
+  animation: bar-in var(--duration-base) var(--ease-out-soft);
+}
+.bar-out {
+  animation: bar-out var(--duration-exit) var(--ease-in-soft) forwards;
+  pointer-events: none;
+}
