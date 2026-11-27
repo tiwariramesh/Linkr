@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from
 import { navigateTo } from '@/lib/navigation';
 import { toast } from 'sonner';
 import { AiSettingsTab } from '@/components/ai/AiSettingsTab';
+import { NotesImport } from '@/components/settings/NotesImport';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
@@ -189,6 +190,12 @@ function ImportTab() {
         <Button type="submit" className="justify-self-start" disabled={!file || busy}>
           <Upload /> {busy ? 'Importing…' : 'Import'}
         </Button>
+      </Section>
+      <Section
+        title="Import notes"
+        description="Markdown files or an Obsidian vault. Folders, [[links]], #tags and images come with them."
+      >
+        <NotesImport onDone={closeSettings} />
       </Section>
     </form>
   );

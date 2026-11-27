@@ -13,6 +13,7 @@ import {
   PlaySquare,
   SlidersHorizontal,
   Sparkles,
+  Waypoints,
   X,
   type LucideIcon,
 } from 'lucide-react';
@@ -38,6 +39,8 @@ import { useUi } from '@/store/ui';
 // (Outline, Source, Highlights, Ask AI and the rest). Phones get the same panels in a bottom sheet.
 
 const HistoryPanel = lazy(() => import('@/components/panels/HistoryPanel').then((m) => ({ default: m.HistoryPanel })));
+// The graph library is large; it loads with the panel.
+const LocalGraph = lazy(() => import('@/components/graph/LocalGraph').then((m) => ({ default: m.LocalGraph })));
 const AskPanel = lazy(() => import('@/components/ai/AskPanel').then((m) => ({ default: m.AskPanel })));
 // The note editors are large; they load when a panel that needs one is opened.
 const ItemNotes = lazy(() => import('@/components/editor/Notes').then((m) => ({ default: m.ItemNotes })));
@@ -176,6 +179,18 @@ const PANELS: PanelDef[] = [
     icon: SlidersHorizontal,
     show: (c) => !!c.linkKey,
     render: (c) => <PropertiesPanel key={c.linkKey} docKey={c.linkKey!} />,
+  },
+  {
+    id: 'graph',
+    label: 'Graph',
+    icon: Waypoints,
+    show: (c) => !!c.linkKey,
+    render: (c) => (
+      <Suspense>
+        <LocalGraph key={c.linkKey} docKey={c.linkKey!} />
+      </Suspense>
+    ),
+    fills: true,
   },
   {
     id: 'details',

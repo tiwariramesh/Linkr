@@ -7,6 +7,7 @@ export type Place =
   | { kind: 'item'; spaceId: string; itemId: string }
   | { kind: 'archive'; spaceId: string }
   | { kind: 'trash'; spaceId: string }
+  | { kind: 'graph'; spaceId: string }
   | { kind: 'present'; spaceId: string };
 
 // "/s/abc/i/xyz?h=1" -> "/s/abc/i/xyz": a tab is the page, whatever its query.
@@ -23,6 +24,7 @@ export function parsePlace(path: string): Place | null {
   if (section === 'i' && id) return { kind: 'item', spaceId, itemId: id };
   if (section === 'archive') return { kind: 'archive', spaceId };
   if (section === 'trash') return { kind: 'trash', spaceId };
+  if (section === 'graph') return { kind: 'graph', spaceId };
   if (section === 'present') return { kind: 'present', spaceId };
   return null;
 }

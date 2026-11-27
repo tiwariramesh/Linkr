@@ -47,10 +47,10 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
 }
 
 // fetch() can't report upload progress, so uploads use XMLHttpRequest.
-function upload<T>(path: string, file: File, onProgress: (fraction: number) => void): Promise<T> {
+function upload<T>(path: string, file: File, onProgress: (fraction: number) => void, method = 'POST'): Promise<T> {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
-    xhr.open('POST', `/api${path}`);
+    xhr.open(method, `/api${path}`);
     xhr.setRequestHeader('accept', 'application/json');
     xhr.setRequestHeader('content-type', file.type || 'application/octet-stream');
     xhr.upload.onprogress = (event) => {

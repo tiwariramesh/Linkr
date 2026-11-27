@@ -1216,6 +1216,181 @@ describe('Linkr API', () => {
     await save([para('b', 'Book the room')], { b: { status: 'done' } });
     await call('POST', '/api/items/trash', { ids: [note.id] });
     assert.equal((await query('key=status')).blocks.length, 0);
+  test('the graph shows notes and their links, leaves out the Trash, and narrows to a neighbourhood', async () => {
+    const { call, spaceId } = await signUp('grapher');
+    const doc = (blocks: unknown[]) => JSON.stringify({ type: 'blocks', blocks });
+    const ref = (target: string, label: string) => ({ type: 'ref', props: { target, label } });
+    const note = async (title: string, content: unknown[] = [], folderId: string | null = null) => {
+      const item = (await call('POST', '/api/items', { spaceId, folderId, kind: 'note', title })).body;
+      if (content.length) {
+        await call('PATCH', `/api/items/${item.id}`, {
+          body: doc([{ id: `${title}-1`.replace(/\W/g, ''), type: 'paragraph', props: {}, content, children: [] }]),
+          notes: title,
+        });
+      }
+      return item;
+    };
+    const tag = (await call('POST', '/api/tags', { spaceId, title: 'ideas' })).body;
+    const d = await note('D');
+    const c = await note('C', [ref(`item:${d.id}`, 'D')]);
+    const b = await note('B', [ref(`item:${c.id}`, 'C'), ref(`item:${c.id}#C1`, 'C again')]);
+    const a = await note('A', [
+      ref(`item:${b.id}`, 'B'),
+      ref('item:missingnote', 'Nowhere'),
+      { type: 'tag', props: { tagId: tag.id, label: 'ideas' } },
+    ]);
+    const lonely = await note('Lonely');
+    // A link item isn't a point unless something links to it.
+    await call('POST', '/api/items', { spaceId, url: 'https://example.com/unlinked' });
+    const week = (await call('POST', '/api/folders', { spaceId, title: 'Week 1' })).body;
+    await call('PATCH', `/api/folders/${week.id}`, {
+      body: doc([{ id: 'w1', type: 'paragraph', props: {}, content: [ref(`item:${a.id}`, 'A')], children: [] }]),
+      notes: 'A',
+    });
+    const binned = (await call('POST', '/api/folders', { spaceId, title: 'Old' })).body;
+    const old = await note('Old note', [ref(`item:${a.id}`, 'A')], binned.id);
+
+    type Graph = {
+      nodes: { id: string; kind: string; title: string }[];
+      edges: { source: string; target: string; count: number }[];
+    };
+    const graph = async (query = '') => (await call('GET', `/api/spaces/${spaceId}/graph${query}`)).body as Graph;
+    const ids = (g: Graph) => g.nodes.map((n) => n.id).sort();
+    let full = await graph();
+    assert.deepEqual(
+      ids(full),
+      [a, b, c, d, lonely, old]
+        .map((n) => `item:${n.id}`)
+        .concat(`folder:${week.id}`, `tag:${tag.id}`)
+        .sort()
+    );
+    const edge = (from: string, to: string) => full.edges.find((e) => e.source === from && e.target === to);
+    assert.equal(edge(`item:${b.id}`, `item:${c.id}`)?.count, 2, 'a note and one of its blocks make one line');
+    assert.ok(edge(`item:${a.id}`, `tag:${tag.id}`));
+    assert.ok(edge(`folder:${week.id}`, `item:${a.id}`));
+    assert.ok(!full.edges.some((e) => e.target.includes('missingnote')), 'links to nothing are left out');
+
+    // The Trash: a trashed folder takes its notes (and their lines) with it, as does a trashed note.
+    await call('POST', `/api/folders/${binned.id}/trash`);
+    await call('POST', '/api/items/trash', { ids: [d.id] });
+    full = await graph();
+    assert.ok(!ids(full).includes(`item:${old.id}`) && !ids(full).includes(`item:${d.id}`));
+    assert.ok(!full.edges.some((e) => e.source === `item:${old.id}` || e.target === `item:${d.id}`));
+
+    // A neighbourhood: one hop from B is A and C; two hops adds the folder.
+    const local = await graph(`?center=item:${b.id}`);
+    assert.deepEqual(ids(local), [`item:${a.id}`, `item:${b.id}`, `item:${c.id}`, `tag:${tag.id}`].sort());
+    const wider = await graph(`?center=item:${b.id}&depth=2`);
+    assert.ok(ids(wider).includes(`folder:${week.id}`));
+    assert.deepEqual(ids(await graph(`?center=item:${lonely.id}`)), [`item:${lonely.id}`]);
+
+    // Only members see it.
+    const other = await signUp('graphpeeker');
+    assert.equal((await other.call('GET', `/api/spaces/${spaceId}/graph`)).status, 404);
+  });
+
+  test('a Markdown import arrives in batches of folders and notes, with links and tags', async () => {
+    const { call, spaceId } = await signUp('vaultimporter');
+    const doc = (blocks: unknown[]) => JSON.stringify({ type: 'blocks', blocks });
+    const dest = (await call('POST', '/api/folders', { spaceId, title: 'Imports' })).body;
+    const tag = (await call('POST', '/api/tags', { spaceId, id: 'tagFromVault1', title: 'project' })).body;
+    const first = await call('POST', `/api/spaces/${spaceId}/import/notes`, {
+      folders: [
+        { id: 'vaultRoot00001', parentId: dest.id, title: 'My vault' },
+        { id: 'vaultDaily0001', parentId: 'vaultRoot00001', title: 'Daily' },
+      ],
+      notes: [
+        {
+          id: 'vaultNoteA0001',
+          folderId: 'vaultRoot00001',
+          title: 'Alpha',
+          body: doc([
+            {
+              id: 'a1',
+              type: 'paragraph',
+              props: {},
+              content: [
+                { type: 'ref', props: { target: 'item:vaultNoteB0001', label: 'Beta' } },
+                { type: 'tag', props: { tagId: tag.id, label: 'project' } },
+              ],
+              children: [],
+            },
+          ]),
+          notes: 'Beta #project',
+          tagIds: [tag.id],
+          createdAt: '2024-01-02T03:04:05.000Z',
+        },
+      ],
+    });
+    assert.equal(first.status, 201, JSON.stringify(first.body));
+    // The note it links to comes in a later batch; the link counts once it's there.
+    const second = await call('POST', `/api/spaces/${spaceId}/import/notes`, {
+      notes: [
+        { id: 'vaultNoteB0001', folderId: 'vaultDaily0001', title: 'Beta', body: doc([]), notes: '' },
+        { id: 'vaultNoteC0001', folderId: 'vaultDaily0001', title: 'Gamma', body: doc([]), notes: '' },
+      ],
+    });
+    assert.deepEqual(second.body, { folders: 0, notes: 2 });
+    const snap = (await call('GET', `/api/spaces/${spaceId}/snapshot`)).body;
+    const alpha = snap.items.find((i: { id: string }) => i.id === 'vaultNoteA0001');
+    assert.deepEqual(
+      [alpha.kind, alpha.folderId, alpha.createdAt, alpha.tagIds],
+      ['note', 'vaultRoot00001', '2024-01-02T03:04:05.000Z', [tag.id]]
+    );
+    const daily = snap.items
+      .filter((i: { folderId: string }) => i.folderId === 'vaultDaily0001')
+      .sort((x: { position: string }, y: { position: string }) => (x.position < y.position ? -1 : 1));
+    assert.deepEqual(
+      daily.map((i: { title: string }) => i.title),
+      ['Beta', 'Gamma'],
+      'kept in the order sent'
+    );
+    assert.equal(snap.folders.find((f: { id: string }) => f.id === 'vaultDaily0001').parentId, 'vaultRoot00001');
+    const back = (await call('GET', '/api/notes/item/vaultNoteB0001/backlinks')).body.links;
+    assert.deepEqual(
+      back.map((l: { docId: string }) => l.docId),
+      ['vaultNoteA0001']
+    );
+
+    // Sending a note twice, unknown folders or tags, bodies that aren't notes, and other people's
+    // spaces are all refused.
+    const send = (notes: unknown[]) => call('POST', `/api/spaces/${spaceId}/import/notes`, { notes });
+    const note = (id: string, extra: Record<string, unknown> = {}) => ({
+      id,
+      folderId: null,
+      title: id,
+      body: doc([]),
+      notes: '',
+      ...extra,
+    });
+    assert.equal((await send([note('vaultNoteC0001')])).status, 409);
+    assert.equal((await send([note('vaultNoteD0001', { folderId: 'nowhere' })])).status, 422);
+    assert.equal((await send([note('vaultNoteE0001', { tagIds: ['notatag'] })])).status, 422);
+    assert.equal((await send([note('vaultNoteF0001', { body: 'hello' })])).status, 422);
+    assert.equal((await send([note('vaultNoteG0001'), note('vaultNoteG0001')])).status, 422);
+    const stranger = await signUp('importpeeker');
+    assert.equal((await stranger.call('POST', `/api/spaces/${spaceId}/import/notes`, { notes: [] })).status, 404);
+  });
+
+  test('an uploaded file can be replaced with a new version, by editors only', async () => {
+    const { send, call, spaceId } = await signUp('replacer');
+    const up = await send('POST', `/api/items/upload?spaceId=${spaceId}&name=plan.md`, Buffer.from('# Plan'), 'text/markdown');
+    assert.equal(up.status, 201);
+    const oldFile = up.body.file.id;
+    const put = await send('PUT', `/api/items/${up.body.id}/file?name=plan.md`, Buffer.from('# Plan, edited'), 'text/markdown');
+    assert.equal(put.status, 200, JSON.stringify(put.body));
+    assert.notEqual(put.body.file.id, oldFile);
+    assert.equal(put.body.file.size, 14);
+    assert.equal((await send('GET', `/api/files/${put.body.file.id}`)).bytes.toString(), '# Plan, edited');
+    assert.equal((await send('GET', `/api/files/${oldFile}`)).status, 404, 'the old version goes');
+    const note = (await call('POST', '/api/items', { spaceId, kind: 'note', title: 'Not a file' })).body;
+    assert.equal((await send('PUT', `/api/items/${note.id}/file?name=x.md`, Buffer.from('x'), 'text/markdown')).status, 422);
+    assert.equal((await send('PUT', `/api/items/${up.body.id}/file?name=x.md`, Buffer.alloc(0), 'text/markdown')).status, 422);
+    const stranger = await signUp('replacepeeker');
+    assert.equal(
+      (await stranger.send('PUT', `/api/items/${up.body.id}/file?name=x.md`, Buffer.from('x'), 'text/markdown')).status,
+      404
+    );
   });
 
   test('deleting an account removes its Personal space and everything in it', async () => {

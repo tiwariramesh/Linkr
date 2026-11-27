@@ -17,6 +17,7 @@ export type PanelId =
   | 'tags'
   | 'history'
   | 'properties'
+  | 'graph'
   | 'details';
 type Placement = { open: boolean; active: PanelId };
 

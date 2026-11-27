@@ -230,6 +230,18 @@ function ItemView() {
     writeMode(itemId, next);
   };
 
+  // "Edit as note" on an uploaded .md or .docx file opens Write mode (lib/document-files.ts).
+  useEffect(() => {
+    const listen = (event: Event) => {
+      const detail = (event as CustomEvent<{ itemId: string; mode: Mode }>).detail;
+      if (detail?.itemId !== itemId) return;
+      setModeState(detail.mode);
+      writeMode(itemId, detail.mode);
+    };
+    window.addEventListener('linkr:item-mode', listen);
+    return () => window.removeEventListener('linkr:item-mode', listen);
+  }, [itemId]);
+
   // Opened from a folder's highlights (?h=id): go to that highlight.
   useEffect(() => {
     const id = searchParams.get('h');
