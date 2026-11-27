@@ -1,7 +1,7 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
 @import 'shadcn/tailwind.css';
-@import '@fontsource-variable/geist';
+@import '@fontsource-variable/ibm-plex-sans';
 /* The same tokens as the web app: one design system for both. */
 @import '../../../web/src/theme.css';
 /* The shared components live in the web app. */
