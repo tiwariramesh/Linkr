@@ -2,6 +2,7 @@ import { confirmAction } from '@/components/ConfirmHost';
 import { Check, ChevronsUpDown, ExternalLink, KeyRound, Loader2, ShieldCheck, Sparkles } from 'lucide-react';
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { toast } from 'sonner';
+import { SettingsGroup } from '@/components/settings/SettingsLayout';
 import { Button } from '@/components/ui/button';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { Input } from '@/components/ui/input';
@@ -20,15 +21,12 @@ import {
   type KeyedProvider,
 } from '@/store/ai';
 
+// Matches the other settings sections: a titled group with its controls inside.
 function Section({ title, description, children }: { title: string; description?: ReactNode; children: ReactNode }) {
   return (
-    <section className="grid gap-3 rounded-xl border p-4">
-      <div>
-        <h3 className="text-sm font-semibold">{title}</h3>
-        {description && <p className="text-muted-foreground mt-0.5 text-sm">{description}</p>}
-      </div>
+    <SettingsGroup title={title} description={description} className="grid gap-3 p-4">
       {children}
-    </section>
+    </SettingsGroup>
   );
 }
 
@@ -276,7 +274,7 @@ export function AiSettingsTab() {
   };
 
   return (
-    <div className="grid gap-4">
+    <div>
       <Section
         title="AI features"
         description="Write and summarise notes, ask questions about anything you’ve saved, and find good resources on a topic."

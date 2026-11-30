@@ -5,6 +5,7 @@ import {
   Download,
   ExternalLink,
   FolderInput,
+  FolderSync,
   Loader2,
   MoreHorizontal,
   PanelsLeftRight,
@@ -33,7 +34,7 @@ import { fileExtension, fileUrl, KIND_ICON, notePreview, openInNewTab, openItem 
 import type { Item } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { refetchItem, toggleSelected, trashItems, useCanEdit, useStore } from '@/store/store';
-import { askMoveItems, askSendItem, editItem } from '@/store/ui';
+import { askMoveItems, askMoveToSpace, askSendItem, editItem } from '@/store/ui';
 import { useUploads } from '@/store/uploads';
 
 export function Favicon({ item, className }: { item: Item; className?: string }) {
@@ -212,6 +213,9 @@ export function ItemMenu({ item, className, selectable }: { item: Item; classNam
             </DropdownMenuItem>
             <DropdownMenuItem onSelect={() => askMoveItems(ids)}>
               <FolderInput /> Move to…
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => askMoveToSpace({ folderIds: [], itemIds: ids })}>
+              <FolderSync /> Move to space…
             </DropdownMenuItem>
           </>
         )}

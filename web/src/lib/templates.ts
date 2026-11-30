@@ -1,4 +1,5 @@
 import { blocksToText, headlessEditor, type Block, type PartialBlock } from '@/components/editor/schema';
+import { isFeatureOn } from '@/lib/features';
 import { itemPath } from '@/lib/items';
 import { navigateTo } from '@/lib/navigation';
 import type { Folder, Item } from '@/lib/types';
@@ -94,7 +95,9 @@ export function listTemplates(): Template[] {
           item,
         }))
     : [];
-  return [...mine, ...BUILT_IN];
+  // With Daily notes switched off, the built-in Daily note template goes from the pickers too.
+  const builtIn = isFeatureOn('dailyNotes') ? BUILT_IN : BUILT_IN.filter((t) => t.id !== 'daily');
+  return [...mine, ...builtIn];
 }
 
 export type TemplateVars = { title?: string; folder?: string };
@@ -222,7 +225,7 @@ async function openToday() {
   const templates = listTemplates();
   const template =
     templates.find((t) => t.source === 'mine' && t.name.trim().toLowerCase() === 'daily note') ??
-    templates.find((t) => t.id === 'daily')!;
+    BUILT_IN.find((t) => t.id === 'daily')!;
   const item = await createNoteFromTemplate(folder.id, template, `${key} ${weekday}`);
   if (item) navigateTo(itemPath(item));
 }

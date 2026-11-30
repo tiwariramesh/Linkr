@@ -83,9 +83,13 @@ export const spaces = sqliteTable('spaces', {
   name: text('name').notNull(),
   icon: text('icon'),
   color: text('color').notNull().default('orange'),
+  // 'personal': private to its one owner, no invites. 'team' is shown as "Shared": members and invites.
+  // (The stored word stays 'team' so older data, exports and clients keep working.)
   kind: text('kind', { enum: ['personal', 'team'] })
     .notNull()
     .default('personal'),
+  // The Personal space made at sign-up: it can't be deleted.
+  primary: integer('is_primary', { mode: 'boolean' }).notNull().default(false),
   createdBy: text('created_by').references(() => user.id, { onDelete: 'set null' }),
   createdAt: text('created_at').notNull(),
   updatedAt: text('updated_at').notNull(),
@@ -547,3 +551,15 @@ export const changes = sqliteTable(
   },
   (t) => [index('changes_space_seq_idx').on(t.spaceId, t.seq)]
 );
+
+// Each account's own preferences, which follow it across devices: for now, which optional features
+// it has switched on or off ({ features: { graph: false, ... } }). Only explicit choices are stored;
+// the app's defaults fill in the rest (see lib/prefs.ts).
+export const userPrefs = sqliteTable('user_prefs', {
+  userId: text('user_id')
+    .primaryKey()
+    .references(() => user.id, { onDelete: 'cascade' }),
+  prefs: text('prefs', { mode: 'json' }).$type<UserPrefs>().notNull().default({}),
+  updatedAt: text('updated_at').notNull(),
+});
+export type UserPrefs = { features?: Partial<Record<string, boolean>> };

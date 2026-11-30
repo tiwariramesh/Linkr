@@ -4,6 +4,7 @@ import {
   ChevronDown,
   CornerDownLeft,
   FolderInput,
+  FolderSync,
   FolderPlus,
   LayoutTemplate,
   NotebookPen,
@@ -31,7 +32,7 @@ import type { Folder } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { itemPath } from '@/lib/items';
 import { addFromText, createFolder, createItem, setSelection, trashItems, useStore } from '@/store/store';
-import { askMoveItems, focusFolderTitle, focusItemTitle } from '@/store/ui';
+import { askMoveItems, askMoveToSpace, focusFolderTitle, focusItemTitle } from '@/store/ui';
 import { pickFiles, uploadFiles } from '@/store/uploads';
 
 // A plain page heading for the Inbox, Archive and Trash, on the same scale as a folder's title.
@@ -342,6 +343,16 @@ export function SelectionBar() {
       <span className="mr-2 text-sm font-medium whitespace-nowrap tabular-nums">{shown.length} selected</span>
       <Button variant="ghost" size="sm" className="max-sm:h-9" onClick={() => askMoveItems(shown)}>
         <FolderInput /> Move to…
+      </Button>
+      <Button
+        variant="ghost"
+        size="sm"
+        className="max-sm:size-9 max-sm:px-0"
+        onClick={() => askMoveToSpace({ folderIds: [], itemIds: shown })}
+        aria-label="Move to space"
+        title="Move to another space"
+      >
+        <FolderSync /> <span className="max-sm:hidden">Space…</span>
       </Button>
       <Button
         variant="ghost"

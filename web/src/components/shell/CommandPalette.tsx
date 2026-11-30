@@ -9,10 +9,13 @@ import {
   Maximize2,
   Monitor,
   Moon,
+  Palette,
   Paperclip,
+  Puzzle,
   Repeat,
   RotateCcw,
   Settings,
+  Sparkles,
   StickyNote,
   Sun,
   Trash2,
@@ -33,6 +36,7 @@ import {
   CommandShortcut,
 } from '@/components/ui/command';
 import { api } from '@/lib/api';
+import { useFeature } from '@/lib/features';
 import { extractUrls, formatSessionDate } from '@/lib/format';
 import { itemSubtitle, openItem } from '@/lib/items';
 import { navigateMain, navigateTo } from '@/lib/navigation';
@@ -94,6 +98,8 @@ export function CommandPalette() {
   const items = useStore((state) => state.items);
   const folders = useStore((state) => state.folders);
   const spaces = useStore((state) => state.spaces);
+  const graphOn = useFeature('graph');
+  const dailyNotesOn = useFeature('dailyNotes');
   const [query, setQuery] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -266,7 +272,7 @@ export function CommandPalette() {
       .map((space) => ({
         id: `space-${space.id}`,
         label: `Switch to ${space.name}`,
-        keywords: 'space',
+        keywords: `space go ${space.kind === 'personal' ? 'personal private' : 'shared team'}`,
         icon: <Repeat />,
         run: () => navigateMain(`/s/${space.id}`),
       })),
@@ -280,9 +286,30 @@ export function CommandPalette() {
     {
       id: 'settings',
       label: 'Settings',
-      keywords: 'account password',
+      keywords: 'account password preferences',
       icon: <Settings />,
-      run: () => openSettings('account'),
+      run: () => openSettings(),
+    },
+    {
+      id: 'settings-ai',
+      label: 'Open AI settings',
+      keywords: 'provider model key anthropic openai ollama',
+      icon: <Sparkles />,
+      run: () => openSettings('ai'),
+    },
+    {
+      id: 'settings-appearance',
+      label: 'Appearance and features',
+      keywords: 'settings theme turn off graph daily notes',
+      icon: <Palette />,
+      run: () => openSettings('appearance'),
+    },
+    {
+      id: 'settings-browser',
+      label: 'Browser extension settings',
+      keywords: 'chrome edge connected token',
+      icon: <Puzzle />,
+      run: () => openSettings('browser'),
     },
     { id: 'light', label: 'Light theme', keywords: 'appearance', icon: <Sun />, run: () => setTheme('light') },
     { id: 'dark', label: 'Dark theme', keywords: 'appearance', icon: <Moon />, run: () => setTheme('dark') },
@@ -295,9 +322,12 @@ export function CommandPalette() {
     },
   ];
   // Viewers get the actions that only look and move around.
+  // Features switched off in Settings › Appearance leave the palette too.
+  const off = [...(graphOn ? [] : ['graph']), ...(dailyNotesOn ? [] : ['today'])];
+  const shown = actions.filter((action) => !off.includes(action.id));
   const allowed = canEdit
-    ? actions
-    : actions.filter((action) => !['upload', 'new-folder', 'new-subfolder', 'import'].includes(action.id));
+    ? shown
+    : shown.filter((action) => !['upload', 'new-folder', 'new-subfolder', 'import'].includes(action.id));
   const foundActions = terms.length
     ? allowed.filter((action) =>
         terms.every((term) => `${action.label} ${action.keywords ?? ''}`.toLowerCase().includes(term))
