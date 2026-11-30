@@ -1,22 +1,17 @@
 import { useDroppable } from '@dnd-kit/core';
 import {
-  CalendarCheck,
   Archive,
   Check,
   Import,
-  Inbox,
   LogOut,
   Monitor,
   Moon,
   Plus,
   Puzzle,
   Sparkles,
-  Search,
-  Settings,
   Sun,
   Trash2,
   UserRound,
-  Waypoints,
 } from 'lucide-react';
 import { useMemo, type ReactNode } from 'react';
 import { NavLink, useParams } from 'react-router';
@@ -35,6 +30,8 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { ScrollArea } from '@/components/ui/scroll-area';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { ICONS, ICON_STROKE } from '@/lib/icons';
 import { linkHandlers, navigateTo } from '@/lib/navigation';
 import { setTheme, useTheme, type Theme } from '@/lib/theme';
 import { folderStatus, itemCounts } from '@/lib/tree';
@@ -42,6 +39,7 @@ import { cn } from '@/lib/utils';
 import { createFolder, logout, useCanEdit, useStore } from '@/store/store';
 import { NotificationsBell } from '@/components/sharing/NotificationsBell';
 import { useFeature } from '@/lib/features';
+import { toggleSidebar } from '@/store/chrome';
 import { focusFolderTitle, openPalette, openSettings, setMobileNav } from '@/store/ui';
 
 function NavItem({
@@ -106,13 +104,13 @@ function UserMenu() {
             <UserRound className="size-4" />
           </span>
           <span className="flex-1 truncate font-medium">{user?.username}</span>
-          <Settings className="text-muted-foreground size-4" />
+          <ICONS.settings className="text-muted-foreground size-4" strokeWidth={ICON_STROKE} />
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" side="top" className="w-56">
         <DropdownMenuLabel className="truncate font-normal">{user?.email}</DropdownMenuLabel>
         <DropdownMenuItem onSelect={() => openSettings()}>
-          <Settings /> Settings
+          <ICONS.settings strokeWidth={ICON_STROKE} /> Settings
         </DropdownMenuItem>
         <DropdownMenuItem onSelect={() => openSettings('import')}>
           <Import /> Import
@@ -138,6 +136,8 @@ function UserMenu() {
     </DropdownMenu>
   );
 }
+
+const isMac = /Mac|iPhone|iPad/.test(navigator.userAgent);
 
 // inSheet: shown in the phone's slide-over, whose close button sits at the top right.
 export function Sidebar({ inSheet = false }: { inSheet?: boolean }) {
@@ -180,30 +180,49 @@ export function Sidebar({ inSheet = false }: { inSheet?: boolean }) {
   const base = `/s/${spaceId}`;
   return (
     <div className="flex h-full w-full flex-col">
-      <div className="flex flex-col gap-1 p-2">
-        <div className={cn(inSheet && 'pr-10')}>
-          <SpaceSwitcher />
+      {/* The space, then the main places; a hairline; then the folders and pages. */}
+      <div className="flex flex-col gap-0.5 p-2 pb-0">
+        <div className={cn('mb-1 flex items-center gap-1', inSheet && 'pr-10')}>
+          <div className="min-w-0 flex-1">
+            <SpaceSwitcher />
+          </div>
+          {!inSheet && (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="text-muted-foreground shrink-0"
+                  onClick={toggleSidebar}
+                  aria-label="Collapse the sidebar"
+                >
+                  <ICONS.sidebar strokeWidth={ICON_STROKE} />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent side="right">
+                Collapse the sidebar <span className="opacity-70">({isMac ? '⌘' : 'Ctrl+'}\)</span>
+              </TooltipContent>
+            </Tooltip>
+          )}
         </div>
-        <div className="flex items-center gap-1">
-          <button
-            type="button"
-            onClick={() => {
-              setMobileNav(false);
-              openPalette(true);
-            }}
-            className="text-muted-foreground hover:text-foreground hover:bg-sidebar-accent/60 flex h-8 flex-1 items-center gap-2 rounded-md px-2 text-sm transition-colors duration-(--duration-fast) max-md:h-10"
-          >
-            <Search className="size-4" />
-            <span className="flex-1 text-left">Search</span>
-            <kbd className="bg-background text-muted-foreground rounded border px-1.5 font-sans text-xs leading-5 max-md:hidden">
-              {/Mac|iPhone|iPad/.test(navigator.userAgent) ? '⌘K' : 'Ctrl K'}
-            </kbd>
-          </button>
-          <NotificationsBell />
-        </div>
-      </div>
-      <ScrollArea className="min-h-0 flex-1">
-        <nav className="flex flex-col gap-0.5 px-2 pb-4">
+        <nav aria-label="Places" className="flex flex-col gap-0.5">
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => {
+                setMobileNav(false);
+                openPalette(true);
+              }}
+              className="hover:bg-sidebar-accent/60 flex h-8 flex-1 items-center gap-2 rounded-md px-2 text-sm transition-colors duration-(--duration-fast) max-md:h-10"
+            >
+              <ICONS.search className="size-4" strokeWidth={ICON_STROKE} />
+              <span className="flex-1 text-left">Search</span>
+              <kbd className="bg-background text-muted-foreground rounded border px-1.5 font-sans text-xs leading-5 max-md:hidden">
+                {isMac ? '⌘K' : 'Ctrl K'}
+              </kbd>
+            </button>
+            <NotificationsBell />
+          </div>
           {dailyNotes && (
             <button
               type="button"
@@ -214,25 +233,35 @@ export function Sidebar({ inSheet = false }: { inSheet?: boolean }) {
               className="hover:bg-sidebar-accent/60 flex h-8 items-center gap-2 rounded-md px-2 text-left text-sm transition-colors duration-(--duration-fast) max-md:h-10"
               title="Today's note, in your Daily notes folder"
             >
-              <CalendarCheck className="size-4" />
+              <ICONS.today className="size-4" strokeWidth={ICON_STROKE} />
               <span className="flex-1">Today</span>
             </button>
           )}
-          {graph && <NavItem to={`${base}/graph`} icon={<Waypoints className="size-4" />} label="Graph" />}
           <NavItem
             to={base}
             end
-            icon={<Inbox className="size-4" />}
+            icon={<ICONS.inbox className="size-4" strokeWidth={ICON_STROKE} />}
             label="Inbox"
             count={counts.get('')}
             dropRef={inboxDrop.setNodeRef}
             highlight={inboxDrop.isOver && dragging?.type === 'item'}
             dropFolder=""
           />
-
+          {graph && (
+            <NavItem
+              to={`${base}/graph`}
+              icon={<ICONS.graph className="size-4" strokeWidth={ICON_STROKE} />}
+              label="Graph"
+            />
+          )}
+        </nav>
+        <div className="bg-sidebar-border mx-1 mt-2.5 h-px" />
+      </div>
+      <ScrollArea className="min-h-0 flex-1">
+        <nav aria-label="Folders and pages" className="flex flex-col gap-0.5 px-2 pt-1 pb-4">
           {favourites.length > 0 && (
             <>
-              <p className="text-muted-foreground mt-4 mb-1 px-2 text-xs font-medium">Favourites</p>
+              <p className="text-muted-foreground mt-2 mb-1 px-2 text-xs font-medium">Favourites</p>
               {favourites.map((folder) => (
                 <NavItem
                   key={folder.id}
@@ -245,11 +274,16 @@ export function Sidebar({ inSheet = false }: { inSheet?: boolean }) {
             </>
           )}
 
-          <div className="group/folders mt-4 mb-1 flex items-center justify-between px-2">
-            <p className="text-muted-foreground text-xs font-medium">Folders</p>
+          <div
+            className={cn(
+              'group/folders mb-1 flex items-center justify-between px-2',
+              favourites.length > 0 ? 'mt-4' : 'mt-2'
+            )}
+          >
+            <p className="text-muted-foreground text-xs font-medium">Folders and pages</p>
             {canEdit && (
               <Button variant="ghost" size="icon-xs" onClick={newFolder} aria-label="New folder" title="New folder">
-                <Plus />
+                <ICONS.plus strokeWidth={ICON_STROKE} />
               </Button>
             )}
           </div>

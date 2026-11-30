@@ -161,9 +161,6 @@ export function TagChips({ item, max = 3 }: { item: Item; max?: number }) {
 
 // `selectable`: in a folder's grid or list, where it also offers Select (the way in on touch screens).
 export function ItemMenu({ item, className, selectable }: { item: Item; className?: string; selectable?: boolean }) {
-  const selection = useStore((state) => state.selection);
-  const ids = selection.includes(item.id) ? selection : [item.id];
-  const canEdit = useCanEdit();
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -181,98 +178,113 @@ export function ItemMenu({ item, className, selectable }: { item: Item; classNam
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-48" onClick={(event) => event.stopPropagation()}>
+        <ItemMenuItems item={item} selectable={selectable} />
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+// The item's actions, for its "…" menu and the browser bar's More menu (onPage: the item is the page
+// on screen, so there is no "Open").
+export function ItemMenuItems({ item, selectable, onPage }: { item: Item; selectable?: boolean; onPage?: boolean }) {
+  const selection = useStore((state) => state.selection);
+  const ids = selection.includes(item.id) ? selection : [item.id];
+  const canEdit = useCanEdit();
+  return (
+    <>
+      {!onPage && (
         <DropdownMenuItem onSelect={() => openItem(item)}>
           <PanelsLeftRight /> Open
         </DropdownMenuItem>
-        <DropdownMenuItem onSelect={() => openItem(item, { side: true })}>
-          <Columns2 /> Open beside
+      )}
+      <DropdownMenuItem onSelect={() => openItem(item, { side: true })}>
+        <Columns2 /> Open beside
+      </DropdownMenuItem>
+      {(item.url || item.file?.id) && (
+        <DropdownMenuItem onSelect={() => openInNewTab(item)}>
+          <ExternalLink /> Open in new tab
         </DropdownMenuItem>
-        {(item.url || item.file?.id) && (
-          <DropdownMenuItem onSelect={() => openInNewTab(item)}>
-            <ExternalLink /> Open in new tab
+      )}
+      {item.file?.id && (
+        <>
+          <DropdownMenuItem asChild>
+            <a href={fileUrl(item.file, true)} download={item.file.name}>
+              <Download /> Download
+            </a>
           </DropdownMenuItem>
-        )}
-        {item.file?.id && (
-          <>
-            <DropdownMenuItem asChild>
-              <a href={fileUrl(item.file, true)} download={item.file.name}>
-                <Download /> Download
-              </a>
-            </DropdownMenuItem>
-          </>
-        )}
-        {selectable && (
-          <DropdownMenuItem onSelect={() => toggleSelected(item.id)}>
-            <SquareCheck /> {selection.includes(item.id) ? 'Deselect' : 'Select'}
+        </>
+      )}
+      {selectable && (
+        <DropdownMenuItem onSelect={() => toggleSelected(item.id)}>
+          <SquareCheck /> {selection.includes(item.id) ? 'Deselect' : 'Select'}
+        </DropdownMenuItem>
+      )}
+      {canEdit && (
+        <>
+          <DropdownMenuItem onSelect={() => editItem(item.id)}>
+            <Pencil /> Edit
           </DropdownMenuItem>
-        )}
-        {canEdit && (
-          <>
-            <DropdownMenuItem onSelect={() => editItem(item.id)}>
-              <Pencil /> Edit
+          <DropdownMenuItem onSelect={() => askMoveItems(ids)}>
+            <FolderInput /> Move to…
+          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => askMoveToSpace({ folderIds: [], itemIds: ids })}>
+            <FolderSync /> Move to space…
+          </DropdownMenuItem>
+        </>
+      )}
+      {canEdit && documentFormat(item) && (
+        <>
+          <DropdownMenuItem onSelect={() => void editAsNote(item)}>
+            <PenLine /> Edit as note
+          </DropdownMenuItem>
+          {item.body && (
+            <DropdownMenuItem onSelect={() => void saveBack(item, documentFormat(item)!)}>
+              <FileDown /> Save back as .{documentFormat(item)}
             </DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => askMoveItems(ids)}>
-              <FolderInput /> Move to…
-            </DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => askMoveToSpace({ folderIds: [], itemIds: ids })}>
-              <FolderSync /> Move to space…
-            </DropdownMenuItem>
-          </>
-        )}
-        {canEdit && documentFormat(item) && (
-          <>
-            <DropdownMenuItem onSelect={() => void editAsNote(item)}>
-              <PenLine /> Edit as note
-            </DropdownMenuItem>
-            {item.body && (
-              <DropdownMenuItem onSelect={() => void saveBack(item, documentFormat(item)!)}>
-                <FileDown /> Save back as .{documentFormat(item)}
-              </DropdownMenuItem>
-            )}
-          </>
-        )}
-        {canEdit && item.kind === 'note' && (
+          )}
+        </>
+      )}
+      {canEdit && item.kind === 'note' && (
+        <DropdownMenuItem
+          onSelect={() =>
+            void import('@/lib/templates')
+              .then((m) => m.saveAsTemplate(item))
+              .then((copy) => copy && toast.success('Saved in your Templates folder'))
+          }
+        >
+          <LayoutTemplate /> Save as template
+        </DropdownMenuItem>
+      )}
+      {!item.file && (
+        <DropdownMenuItem onSelect={() => askSendItem(item.id)}>
+          <Send /> Send to someone…
+        </DropdownMenuItem>
+      )}
+      {item.url && (
+        <>
           <DropdownMenuItem
-            onSelect={() =>
-              void import('@/lib/templates')
-                .then((m) => m.saveAsTemplate(item))
-                .then((copy) => copy && toast.success('Saved in your Templates folder'))
-            }
+            onSelect={() => {
+              void navigator.clipboard.writeText(item.url);
+              toast.success('Link copied');
+            }}
           >
-            <LayoutTemplate /> Save as template
+            <Copy /> Copy link
           </DropdownMenuItem>
-        )}
-        {!item.file && (
-          <DropdownMenuItem onSelect={() => askSendItem(item.id)}>
-            <Send /> Send to someone…
+          {canEdit && (
+            <DropdownMenuItem onSelect={() => refetchItem(item.id)}>
+              <RefreshCw /> Refresh preview
+            </DropdownMenuItem>
+          )}
+        </>
+      )}
+      {canEdit && (
+        <>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem variant="destructive" onSelect={() => trashItems(ids)}>
+            <Trash2 /> {ids.length > 1 ? `Move ${ids.length} to Trash` : 'Move to Trash'}
           </DropdownMenuItem>
-        )}
-        {item.url && (
-          <>
-            <DropdownMenuItem
-              onSelect={() => {
-                void navigator.clipboard.writeText(item.url);
-                toast.success('Link copied');
-              }}
-            >
-              <Copy /> Copy link
-            </DropdownMenuItem>
-            {canEdit && (
-              <DropdownMenuItem onSelect={() => refetchItem(item.id)}>
-                <RefreshCw /> Refresh preview
-              </DropdownMenuItem>
-            )}
-          </>
-        )}
-        {canEdit && (
-          <>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem variant="destructive" onSelect={() => trashItems(ids)}>
-              <Trash2 /> {ids.length > 1 ? `Move ${ids.length} to Trash` : 'Move to Trash'}
-            </DropdownMenuItem>
-          </>
-        )}
-      </DropdownMenuContent>
-    </DropdownMenu>
+        </>
+      )}
+    </>
   );
 }

@@ -2,23 +2,23 @@ import {
   Bookmark,
   Captions,
   Hash,
-  Highlighter,
   History,
-  Link2,
   Info,
-  ListTree,
   Lock,
-  NotebookPen,
   NotebookText,
-  PanelRight,
   PlaySquare,
   SlidersHorizontal,
-  Sparkles,
-  Waypoints,
-  X,
   type LucideIcon,
 } from 'lucide-react';
-import { lazy, Suspense, useEffect, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useRef,
+  useState,
+  type PointerEvent as ReactPointerEvent,
+  type ReactNode,
+} from 'react';
 import { BacklinksPanel, BookmarksPanel, TagsPanel } from '@/components/panels/ConnectionsPanels';
 import { FolderHighlights, ItemHighlights } from '@/components/highlights/HighlightList';
 import { FolderDetails, ItemDetails } from '@/components/panels/DetailsPanel';
@@ -26,21 +26,40 @@ import { OutlinePanel } from '@/components/panels/OutlinePanel';
 import { PropertiesPanel } from '@/components/panels/PropertiesPanel';
 import { SourcePanel } from '@/components/panels/SourcePanel';
 import { Button } from '@/components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { youtubeId } from '@/lib/embed';
+import { ICONS, ICON_STROKE } from '@/lib/icons';
 import { useIsDesktop } from '@/lib/media';
 import type { Folder, Item } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { useAiOn } from '@/store/ai';
 import { useFeature } from '@/lib/features';
-import { setPanelWidth, showPanel, togglePanel, usePanels, type PanelId, type PanelKind } from '@/store/panels';
+import {
+  closeCard,
+  collapseCard,
+  setPanelWidth,
+  showPanel,
+  togglePanel,
+  usePanels,
+  type PanelId,
+  type PanelKind,
+} from '@/store/panels';
+import { useChrome } from '@/store/chrome';
 import { useCanEdit } from '@/store/store';
 import { isFocusedPane, usePane } from '@/components/workspace/pane';
 import { useUi } from '@/store/ui';
 
-// The column on the right of a page: tools that work alongside it, chosen from a rail of icons
-// (Outline, Source, Highlights, Ask AI and the rest). Phones get the same panels in a bottom sheet.
+// The column on the right of a page: tools that work alongside it (Outline, Source, Highlights, Ask
+// AI and the rest), stacked as cards on a tinted background. Several can be open at once, each
+// collapsible; a rail of icons beside them adds or removes one. Phones get the same panels in a
+// bottom sheet. In full screen reading only the page's notes card stays, if it's switched on.
 
 const HistoryPanel = lazy(() => import('@/components/panels/HistoryPanel').then((m) => ({ default: m.HistoryPanel })));
 // The graph library is large; it loads with the panel.
@@ -91,7 +110,7 @@ const PANELS: PanelDef[] = [
     group: 'page',
     hint: 'Your notes on this page',
     label: 'Notes',
-    icon: NotebookPen,
+    icon: ICONS.note,
     show: (c) => c.kind === 'item-read' && !!c.item,
     render: (c) => (
       <Suspense>
@@ -115,7 +134,7 @@ const PANELS: PanelDef[] = [
     group: 'page',
     hint: 'Headings on this page',
     label: 'Outline',
-    icon: ListTree,
+    icon: ICONS.outline,
     show: (c) => !!c.docKey && (c.kind === 'item-write' || c.kind === 'note' || c.kind === 'session'),
     render: (c) => <OutlinePanel docKey={c.docKey!} />,
   },
@@ -124,7 +143,7 @@ const PANELS: PanelDef[] = [
     group: 'links',
     hint: 'Notes that link here',
     label: 'Backlinks',
-    icon: Link2,
+    icon: ICONS.backlinks,
     show: (c) => !!c.linkKey,
     render: (c) => <BacklinksPanel key={c.linkKey} docKey={c.linkKey!} />,
   },
@@ -133,7 +152,7 @@ const PANELS: PanelDef[] = [
     group: 'page',
     hint: 'Passages you marked',
     label: 'Highlights',
-    icon: Highlighter,
+    icon: ICONS.highlight,
     // Reader copies and PDFs (uploaded or linked).
     show: (c) => (c.item ? c.item.kind === 'link' || c.item.kind === 'pdf' : !!c.folder),
     render: (c) => (c.item ? <ItemHighlights item={c.item} /> : <FolderHighlights folder={c.folder!} />),
@@ -157,7 +176,7 @@ const PANELS: PanelDef[] = [
     group: 'page',
     hint: 'Ask questions about this page',
     label: 'Ask AI',
-    icon: Sparkles,
+    icon: ICONS.ai,
     show: (c) => c.aiOn && !!c.item && c.item.kind !== 'note',
     render: (c) => (
       <Suspense>
@@ -239,7 +258,7 @@ const PANELS: PanelDef[] = [
     group: 'links',
     hint: 'How this page connects to others',
     label: 'Graph',
-    icon: Waypoints,
+    icon: ICONS.graph,
     show: (c) => !!c.linkKey,
     render: (c) => (
       <Suspense>
@@ -296,11 +315,102 @@ function ResizeHandle() {
   );
 }
 
+// The card each kind of page keeps beside it in full screen.
+const FULLSCREEN_CARD: Partial<Record<PanelKind, PanelId>> = {
+  'item-read': 'notes',
+  'item-write': 'source',
+  note: 'outline',
+  session: 'outline',
+};
+
+const CARD_EXIT_MS = 120;
+
+function Card({
+  panel,
+  collapsed,
+  active,
+  onCollapse,
+  onClose,
+  children,
+}: {
+  panel: PanelDef;
+  collapsed: boolean;
+  // Just brought forward from the rail: scrolled into view.
+  active?: boolean;
+  onCollapse?: () => void;
+  onClose?: () => void;
+  children: ReactNode;
+}) {
+  const [leaving, setLeaving] = useState(false);
+  const timer = useRef(0);
+  const ref = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (active) ref.current?.scrollIntoView({ block: 'nearest' });
+  }, [active]);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+  const close = () => {
+    if (!onClose) return;
+    setLeaving(true);
+    timer.current = window.setTimeout(onClose, CARD_EXIT_MS);
+  };
+  const Chevron = ICONS.chevron;
+  const Close = ICONS.close;
+  return (
+    <aside
+      ref={ref}
+      aria-label={`${panel.label} panel`}
+      className={cn(
+        'bg-background flex min-h-0 flex-col overflow-hidden rounded-xl border shadow-xs',
+        // Cards with an editor or a preview take the room; the others fit their contents.
+        collapsed ? 'shrink-0' : panel.fills ? 'min-h-64 flex-[1_1_0]' : 'max-h-[70%] min-h-24 shrink',
+        leaving
+          ? 'animate-out fade-out-0 slide-out-to-right-3 fill-mode-forwards duration-120 ease-(--ease-in-soft)'
+          : 'animate-in fade-in-0 slide-in-from-right-3 duration-180 ease-(--ease-out-soft)'
+      )}
+    >
+      <div className={cn('flex h-10 shrink-0 items-center gap-2 pr-1 pl-3', !collapsed && 'border-border/60 border-b')}>
+        <panel.icon className="text-muted-foreground size-4 shrink-0" strokeWidth={ICON_STROKE} />
+        <h2 className="min-w-0 flex-1 truncate text-sm font-semibold">{panel.label}</h2>
+        {onCollapse && (
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            className="text-muted-foreground size-7"
+            onClick={onCollapse}
+            aria-expanded={!collapsed}
+            aria-label={collapsed ? `Expand ${panel.label}` : `Collapse ${panel.label}`}
+            title={collapsed ? 'Expand' : 'Collapse'}
+          >
+            <Chevron
+              strokeWidth={ICON_STROKE}
+              className={cn('transition-transform duration-(--duration-fast)', collapsed && '-rotate-90')}
+            />
+          </Button>
+        )}
+        {onClose && (
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            className="text-muted-foreground size-7"
+            onClick={close}
+            aria-label={`Close ${panel.label}`}
+            title="Close"
+          >
+            <Close strokeWidth={ICON_STROKE} />
+          </Button>
+        )}
+      </div>
+      {!collapsed && children}
+    </aside>
+  );
+}
+
 export function PanelArea(props: { kind: PanelKind; item?: Item; folder?: Folder; docKey?: string }) {
   const aiOn = useAiOn();
   const graphOn = useFeature('graph');
   const canEdit = useCanEdit();
   const focusMode = useUi((state) => state.focusMode);
+  const fullscreenNotes = useChrome((state) => state.fullscreenNotes);
   const isDesktop = useIsDesktop();
   const placement = usePanels((state) => state.byKind[props.kind]);
   const width = usePanels((state) => state.width);
@@ -315,15 +425,38 @@ export function PanelArea(props: { kind: PanelKind; item?: Item; folder?: Folder
     if (tagFocus && isFocusedPane(pane)) showPanel(props.kind, 'tags');
   }, [tagFocus, props.kind, pane]);
   const available = PANELS.filter((panel) => panel.show(context) && (panel.id !== 'graph' || graphOn));
-  if (!available.length || focusMode) return null;
-  const active = available.find((panel) => panel.id === placement.active) ?? available[0];
-  const ordered = GROUP_ORDER.flatMap((group) => available.filter((panel) => panel.group === group));
+  // Full screen: the one card kept beside the page, if any (the page leaves room for it).
+  const fullscreenCard =
+    focusMode && isDesktop && fullscreenNotes
+      ? available.find((panel) => panel.id === FULLSCREEN_CARD[props.kind])
+      : undefined;
+  const showsCard = !!fullscreenCard;
+  useEffect(() => {
+    if (!showsCard) return;
+    useChrome.setState({ fullscreenCard: true });
+    return () => useChrome.setState({ fullscreenCard: false });
+  }, [showsCard]);
+  if (!available.length) return null;
 
   const body = (panel: PanelDef) => (
     <div className={cn('min-h-0 flex-1', panel.fills ? 'flex flex-col' : 'overflow-y-auto')}>
       {panel.render(context)}
     </div>
   );
+
+  if (focusMode) {
+    if (!fullscreenCard) return null;
+    return (
+      <div className="fixed top-16 right-6 bottom-10 z-20 flex w-[380px] flex-col">
+        <Card panel={fullscreenCard} collapsed={false}>
+          {body(fullscreenCard)}
+        </Card>
+      </div>
+    );
+  }
+
+  const active = available.find((panel) => panel.id === placement.active) ?? available[0];
+  const ordered = GROUP_ORDER.flatMap((group) => available.filter((panel) => panel.group === group));
 
   if (!isDesktop) {
     return (
@@ -335,7 +468,7 @@ export function PanelArea(props: { kind: PanelKind; item?: Item; folder?: Folder
           onClick={() => setSheetOpen(true)}
           aria-label="Panels"
         >
-          <PanelRight />
+          <ICONS.panel strokeWidth={ICON_STROKE} />
         </Button>
         <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
           <SheetContent side="bottom" className="flex h-[80svh] flex-col gap-0 rounded-t-2xl p-0">
@@ -354,7 +487,7 @@ export function PanelArea(props: { kind: PanelKind; item?: Item; folder?: Folder
                       : 'text-muted-foreground'
                   )}
                 >
-                  <panel.icon className="size-4" /> {panel.label}
+                  <panel.icon className="size-4" strokeWidth={ICON_STROKE} /> {panel.label}
                 </button>
               ))}
             </div>
@@ -365,32 +498,59 @@ export function PanelArea(props: { kind: PanelKind; item?: Item; folder?: Folder
     );
   }
 
+  // The cards in the column: those chosen that this page has (or its first panel, if none of them).
+  const chosen = placement.cards
+    .map((id) => available.find((panel) => panel.id === id))
+    .filter((panel): panel is PanelDef => !!panel);
+  const cards = chosen.length ? chosen : [available[0]];
+  const addable = ordered.filter((panel) => !cards.includes(panel));
+  const Plus = ICONS.plus;
+
   return (
     <div className="flex h-full shrink-0">
       {placement.open && (
-        <aside
-          className="bg-background animate-in fade-in-0 slide-in-from-right-3 relative flex min-h-0 flex-col border-l duration-(--duration-slow) ease-(--ease-out-soft)"
+        <div
+          className="bg-muted/60 animate-in fade-in-0 slide-in-from-right-3 relative flex min-h-0 flex-col gap-3 overflow-y-auto border-l p-3 duration-180 ease-(--ease-out-soft)"
           style={{ width }}
-          aria-label={`${active.label} panel`}
+          role="region"
+          aria-label="Side panels"
         >
           <ResizeHandle />
-          <div className="flex h-10 shrink-0 items-center justify-between border-b pr-1 pl-4">
-            <h2 className="text-sm font-medium">{active.label}</h2>
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              className="text-muted-foreground"
-              onClick={() => showPanel(props.kind, null)}
-              aria-label="Close panel"
-            >
-              <X />
-            </Button>
-          </div>
-          {/* Switching panels fades the new one in. */}
-          <div key={active.id} className="animate-in fade-in-0 flex min-h-0 flex-1 flex-col duration-(--duration-base)">
-            {body(active)}
-          </div>
-        </aside>
+          {cards.map((panel) => {
+            const collapsed = placement.collapsed.includes(panel.id);
+            return (
+              <Card
+                key={panel.id}
+                panel={panel}
+                collapsed={collapsed}
+                active={panel.id === placement.active}
+                onCollapse={() => collapseCard(props.kind, panel.id, !collapsed)}
+                onClose={() => closeCard(props.kind, panel.id)}
+              >
+                {body(panel)}
+              </Card>
+            );
+          })}
+          {addable.length > 0 && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button
+                  type="button"
+                  className="text-muted-foreground hover:text-foreground hover:bg-background/60 border-input flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-dashed text-sm transition-colors duration-(--duration-fast)"
+                >
+                  <Plus className="size-3.5" strokeWidth={ICON_STROKE} /> Add a panel
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="center" className="w-56">
+                {addable.map((panel) => (
+                  <DropdownMenuItem key={panel.id} onSelect={() => showPanel(props.kind, panel.id)}>
+                    <panel.icon strokeWidth={ICON_STROKE} /> {panel.label}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
+        </div>
       )}
       <nav aria-label="Panels" className="bg-muted/30 flex w-11 shrink-0 flex-col items-center gap-1 border-l py-2">
         {GROUP_ORDER.map((group, index) => {
@@ -408,7 +568,7 @@ export function PanelArea(props: { kind: PanelKind; item?: Item; folder?: Folder
               )}
             >
               {list.map((panel) => {
-                const on = placement.open && panel.id === active.id;
+                const on = placement.open && cards.includes(panel);
                 return (
                   <Tooltip key={panel.id}>
                     <TooltipTrigger asChild>
@@ -424,7 +584,7 @@ export function PanelArea(props: { kind: PanelKind; item?: Item; folder?: Folder
                           panel.id === 'ask' && 'text-primary'
                         )}
                       >
-                        <panel.icon />
+                        <panel.icon strokeWidth={ICON_STROKE} />
                       </Button>
                     </TooltipTrigger>
                     <TooltipContent side="left" sideOffset={6} className="flex-col items-start gap-0">

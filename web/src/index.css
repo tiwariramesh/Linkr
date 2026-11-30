@@ -315,3 +315,29 @@ mark.flash {
   animation: bar-out var(--duration-exit) var(--ease-in-soft) forwards;
   pointer-events: none;
 }
+
+/* The app frame (2.2): the collapsed sidebar's dark rail and the status bar's own ground. */
+:root {
+  --rail: #24221e;
+  --rail-foreground: #d6d3cd;
+  --rail-accent: #3f3c37;
+  --statusbar: #ecebe7;
+  --statusbar-foreground: #4a4743;
+  --statusbar-border: #dedbd5;
+}
+.dark {
+  --rail: #121110;
+  --rail-foreground: #c9c5bd;
+  --rail-accent: #2c2a26;
+  --statusbar: #141311;
+  --statusbar-foreground: #b4b0a8;
+  --statusbar-border: rgb(255 255 255 / 0.07);
+}
+@theme inline {
+  --color-rail: var(--rail);
+  --color-rail-foreground: var(--rail-foreground);
+  --color-rail-accent: var(--rail-accent);
+  --color-statusbar: var(--statusbar);
+  --color-statusbar-foreground: var(--statusbar-foreground);
+  --color-statusbar-border: var(--statusbar-border);
+}

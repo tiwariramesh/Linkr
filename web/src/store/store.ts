@@ -65,11 +65,17 @@ const without = <T>(map: Record<string, T>, ids: string[]) => {
 // flicker back to the old value; once the save finishes we catch up again.
 const inFlight = new Map<string, number>();
 
+// Whether the latest save failed, for the status bar ("Couldn't save"); the next good one clears it.
+export const useSaveHealth = create<{ failed: boolean }>(() => ({ failed: false }));
+
 export async function save<T>(ids: string[], request: () => Promise<T>, rollback?: () => void): Promise<T | undefined> {
   ids.forEach((id) => inFlight.set(id, (inFlight.get(id) ?? 0) + 1));
   try {
-    return await request();
+    const result = await request();
+    if (useSaveHealth.getState().failed) useSaveHealth.setState({ failed: false });
+    return result;
   } catch (error) {
+    useSaveHealth.setState({ failed: true });
     toast.error(error instanceof ApiError ? error.message : 'Something went wrong');
     if (rollback) rollback();
     else void reloadSpace();

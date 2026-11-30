@@ -1,73 +1,19 @@
-import {
-  AlignLeft,
-  CalendarDays,
-  ChevronRight,
-  History,
-  Image as ImageIcon,
-  ImagePlus,
-  MoreHorizontal,
-  NotebookPen,
-  Presentation,
-  X,
-} from 'lucide-react';
+import { AlignLeft, CalendarDays, History, Image as ImageIcon, ImagePlus, X } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { useShallow } from 'zustand/react/shallow';
 import { FolderGlyph } from '@/components/folders/FolderGlyph';
-import { FolderMenuItems } from '@/components/folders/FolderMenu';
 import { Button } from '@/components/ui/button';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { COLOR_NAMES, COLORS, FOLDER_ICONS } from '@/lib/colors';
 import { COVER_GRADIENTS, coverBackground } from '@/lib/covers';
 import { formatSessionDate } from '@/lib/format';
-import { startPresenting } from '@/lib/present';
-import { folderPath } from '@/lib/tree';
 import type { Folder } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { setFolderCover, updateFolder, useCanEdit, useStore } from '@/store/store';
 import { focusFolderTitle, useUi } from '@/store/ui';
-import { navigateTo } from '@/lib/navigation';
-import { notesPath } from '@/lib/places';
-
-const menuParts = {
-  Item: DropdownMenuItem,
-  Separator: DropdownMenuSeparator,
-  Sub: DropdownMenuSub,
-  SubTrigger: DropdownMenuSubTrigger,
-  SubContent: DropdownMenuSubContent,
-};
-
-function Breadcrumbs({ folder }: { folder: Folder }) {
-  const path = useStore(useShallow((state) => folderPath(state.folders, folder.id).slice(0, -1)));
-  const spaceName = useStore((state) => state.spaces.find((space) => space.id === folder.spaceId)?.name);
-  return (
-    <nav className="text-muted-foreground flex min-w-0 items-center gap-1 text-xs">
-      <Link to={`/s/${folder.spaceId}`} className="hover:text-foreground shrink-0">
-        {spaceName}
-      </Link>
-      {path.map((ancestor) => (
-        <span key={ancestor.id} className="flex min-w-0 items-center gap-1">
-          <ChevronRight className="size-3 shrink-0" />
-          <Link to={`/s/${folder.spaceId}/f/${ancestor.id}`} className="hover:text-foreground truncate">
-            {ancestor.title}
-          </Link>
-        </span>
-      ))}
-    </nav>
-  );
-}
 
 // Click the folder's icon to change its emoji or colour.
 function AppearancePicker({ folder, raised, disabled }: { folder: Folder; raised?: boolean; disabled?: boolean }) {
@@ -341,22 +287,6 @@ function FolderHistory({ folder }: { folder: Folder }) {
   );
 }
 
-// Session notes open in a tab of their own.
-function NotesToggle({ folder }: { folder: Folder }) {
-  return (
-    <Button
-      variant="ghost"
-      size="sm"
-      onClick={() => navigateTo(notesPath(folder.spaceId, folder.id), { newTab: true })}
-      title="Session notes, in a new tab"
-    >
-      <NotebookPen />
-      <span className="hidden sm:inline">Notes</span>
-      {folder.notes.trim() && <span className="bg-primary size-1.5 rounded-full" aria-label="has notes" />}
-    </Button>
-  );
-}
-
 // Pick a built-in gradient or upload a photo for the folder's banner.
 function CoverPicker({ folder, children }: { folder: Folder; children: ReactNode }) {
   const [open, setOpen] = useState(false);
@@ -474,32 +404,6 @@ export function FolderHeader({ folder }: { folder: Folder }) {
   const showDescription = !!folder.description || addingDescription;
   return (
     <div className="group/header flex flex-col">
-      <div className="flex min-h-9 items-center gap-1">
-        <Breadcrumbs folder={folder} />
-        <div className="ml-auto flex shrink-0 items-center">
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => startPresenting(folder.spaceId, folder.id)}
-            title="Present this folder full screen"
-          >
-            <Presentation />
-            <span className="hidden sm:inline">Present</span>
-          </Button>
-          <NotesToggle folder={folder} />
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon" aria-label="Folder options">
-                <MoreHorizontal />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-52">
-              <FolderMenuItems folder={folder} parts={menuParts} onRename={() => focusFolderTitle(folder.id)} />
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
-      </div>
-
       {cover && (
         <div
           className="group/cover relative mt-2 h-32 overflow-hidden rounded-xl sm:h-44"
@@ -519,7 +423,7 @@ export function FolderHeader({ folder }: { folder: Folder }) {
         </div>
       )}
 
-      <div className={cn('flex flex-col gap-1', cover ? '-mt-7 px-2' : 'mt-2')}>
+      <div className={cn('flex flex-col gap-1', cover ? '-mt-7 px-2' : 'mt-1')}>
         {/* Above the cover it overlaps; only its own buttons take clicks, so "Change cover" stays reachable. */}
         <div className="pointer-events-none relative z-10 flex items-end gap-2 *:pointer-events-auto">
           <AppearancePicker folder={folder} raised={!!cover} disabled={!canEdit} />

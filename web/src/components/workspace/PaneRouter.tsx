@@ -25,7 +25,7 @@ export function PaneSync({ pane }: { pane: PaneId }) {
   const location = useLocation();
   const navigate = useNavigate();
   useEffect(() => {
-    registerNavigator(pane, (to) => navigate(to));
+    registerNavigator(pane, (to) => (typeof to === 'number' ? navigate(to) : navigate(to)));
     return () => registerNavigator(pane, null);
   }, [pane, navigate]);
   useEffect(() => {

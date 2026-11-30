@@ -1,5 +1,5 @@
-import { Archive, Columns2, Inbox, Maximize2, Minimize2, NotebookPen, Trash2, Waypoints, X } from 'lucide-react';
-import { useState, type DragEvent, type ReactNode } from 'react';
+import { Archive, Columns2, NotebookPen, Trash2 } from 'lucide-react';
+import { useEffect, useRef, useState, type DragEvent, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import { FolderGlyph } from '@/components/folders/FolderGlyph';
 import { Favicon } from '@/components/items/ItemParts';
@@ -12,11 +12,11 @@ import {
   ContextMenuShortcut,
   ContextMenuTrigger,
 } from '@/components/ui/context-menu';
+import { ICONS, ICON_STROKE } from '@/lib/icons';
 import { docKeyOf, parsePlace } from '@/lib/places';
 import { cn } from '@/lib/utils';
 import { useEditors } from '@/store/editors';
 import { useStore } from '@/store/store';
-import { setFocusMode, useUi } from '@/store/ui';
 import {
   activateTab,
   closeOtherTabs,
@@ -24,6 +24,7 @@ import {
   closeTabsToRight,
   keepTab,
   moveTab,
+  openPath,
   toggleSplit,
   useWorkspace,
   type PaneId,
@@ -45,13 +46,13 @@ export function useTabInfo(path: string): { title: string; icon: ReactNode; deta
   const icon = 'size-4 shrink-0';
   switch (place?.kind) {
     case 'inbox':
-      return { title: 'Inbox', icon: <Inbox className={icon} /> };
+      return { title: 'Inbox', icon: <ICONS.inbox className={icon} strokeWidth={ICON_STROKE} /> };
     case 'archive':
       return { title: 'Archive', icon: <Archive className={icon} /> };
     case 'trash':
       return { title: 'Trash', icon: <Trash2 className={icon} /> };
     case 'graph':
-      return { title: 'Graph', icon: <Waypoints className={icon} /> };
+      return { title: 'Graph', icon: <ICONS.graph className={icon} strokeWidth={ICON_STROKE} /> };
     case 'folder':
       return folder
         ? { title: folder.title, icon: <FolderGlyph folder={folder} className={icon} /> }
@@ -70,7 +71,7 @@ export function useTabInfo(path: string): { title: string; icon: ReactNode; deta
         ? { title: item.title || 'Untitled', icon: <Favicon item={item} /> }
         : { title: loading ? 'Loading…' : 'Item not found', icon: <NotebookPen className={icon} /> };
     default:
-      return { title: 'Page', icon: <Inbox className={icon} /> };
+      return { title: 'Page', icon: <ICONS.inbox className={icon} strokeWidth={ICON_STROKE} /> };
   }
 }
 
@@ -96,6 +97,15 @@ function TabView({
   const editing = useEditors((state) => (docKey ? state.status[docKey] === 'editing' : false));
   const split = useWorkspace((state) => !!state.panes[1]);
   const otherSide = pane === 0 ? 'Open beside' : 'Move to the left';
+  // Closing with the mouse folds the tab away (140ms) before it goes.
+  const [closing, setClosing] = useState(false);
+  const closeTimer = useRef(0);
+  useEffect(() => () => window.clearTimeout(closeTimer.current), []);
+  const closeSoftly = () => {
+    if (closing) return;
+    setClosing(true);
+    closeTimer.current = window.setTimeout(() => closeTab(pane, tab.id), 140);
+  };
 
   const copyLink = () => {
     void navigator.clipboard
@@ -126,7 +136,7 @@ function TabView({
           onAuxClick={(event) => {
             if (event.button === 1) {
               event.preventDefault();
-              closeTab(pane, tab.id);
+              closeSoftly();
             }
           }}
           onMouseDown={(event) => event.button === 1 && event.preventDefault()}
@@ -146,7 +156,9 @@ function TabView({
             active &&
               focused &&
               split &&
-              'before:bg-primary before:absolute before:inset-x-2 before:top-0 before:h-0.5 before:rounded-full'
+              'before:bg-primary before:absolute before:inset-x-2 before:top-0 before:h-0.5 before:rounded-full',
+            closing &&
+              'pointer-events-none max-w-0 min-w-0 overflow-hidden px-0 opacity-0 transition-[max-width,min-width,padding,opacity] duration-140 ease-(--ease-in-soft)'
           )}
         >
           {dropBefore && <span className="bg-primary absolute inset-y-1 -left-[3px] w-0.5 rounded-full" />}
@@ -169,7 +181,7 @@ function TabView({
               title={`Close (${ALT}W)`}
               onClick={(event) => {
                 event.stopPropagation();
-                closeTab(pane, tab.id);
+                closeSoftly();
               }}
               className={cn(
                 'hover:bg-muted hover:text-foreground focus-visible:ring-ring/50 absolute inset-0 flex items-center justify-center rounded text-muted-foreground transition-colors duration-(--duration-fast) focus-visible:ring-2',
@@ -177,7 +189,7 @@ function TabView({
                 editing && 'invisible'
               )}
             >
-              <X className="size-3.5" />
+              <ICONS.close className="size-3.5" strokeWidth={ICON_STROKE} />
             </button>
           </span>
         </div>
@@ -210,7 +222,7 @@ export function TabBar({ pane }: { pane: PaneId }) {
   const activeId = useWorkspace((state) => state.panes[pane]?.activeId);
   const focused = useWorkspace((state) => state.focused === pane);
   const split = useWorkspace((state) => !!state.panes[1]);
-  const focusMode = useUi((state) => state.focusMode);
+  const spaceId = useWorkspace((state) => state.spaceId);
   const [dropBefore, setDropBefore] = useState<string | null | undefined>(undefined);
 
   const carriesTab = (event: DragEvent) => event.dataTransfer.types.includes(TAB_TYPE);
@@ -266,6 +278,17 @@ export function TabBar({ pane }: { pane: PaneId }) {
           />
         ))}
         {dropBefore === null && <span className="bg-primary mb-1.5 h-5 w-0.5 shrink-0 rounded-full" />}
+        {spaceId && (
+          <button
+            type="button"
+            onClick={() => openPath(`/s/${spaceId}`, { newTab: true })}
+            aria-label="New tab"
+            title="New tab (the Inbox)"
+            className="text-muted-foreground hover:text-foreground hover:bg-background/60 mb-1 flex size-7 shrink-0 items-center justify-center self-end rounded-md transition-colors duration-(--duration-fast)"
+          >
+            <ICONS.plus className="size-4" strokeWidth={ICON_STROKE} />
+          </button>
+        )}
       </div>
       <div className="flex shrink-0 items-center gap-0.5 self-center pr-1.5">
         {pane === 0 && (
@@ -290,20 +313,7 @@ export function TabBar({ pane }: { pane: PaneId }) {
             aria-label="Close the second pane"
             title={`Close the second pane (${ALT}\\)`}
           >
-            <X />
-          </Button>
-        )}
-        {pane === 0 && (
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            className="text-muted-foreground"
-            onClick={() => setFocusMode(!focusMode)}
-            aria-pressed={focusMode}
-            aria-label={focusMode ? 'Leave focus mode' : 'Focus mode'}
-            title={focusMode ? 'Leave focus mode (Ctrl+.)' : 'Focus mode: hide the sidebar and panels (Ctrl+.)'}
-          >
-            {focusMode ? <Minimize2 /> : <Maximize2 />}
+            <ICONS.close strokeWidth={ICON_STROKE} />
           </Button>
         )}
       </div>

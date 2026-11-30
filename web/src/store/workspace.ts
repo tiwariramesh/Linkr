@@ -123,10 +123,18 @@ export const notePointerInPane = () => {
 
 type Intent = 'default' | 'replace' | 'new';
 const intents: [Intent | null, Intent | null] = [null, null];
-const navigators: [((to: string) => void) | null, ((to: string) => void) | null] = [null, null];
+// A pane's router: a path to go to, or a step back (-1) or forward (1) in its history.
+type Navigate = (to: string | number) => void;
+const navigators: [Navigate | null, Navigate | null] = [null, null];
 
-export function registerNavigator(pane: PaneId, navigate: ((to: string) => void) | null) {
+export function registerNavigator(pane: PaneId, navigate: Navigate | null) {
   navigators[pane] = navigate;
+}
+
+// Back and Forward in the browser bar.
+export function goHistory(pane: PaneId, delta: number) {
+  focusPane(pane);
+  navigators[pane]?.(delta);
 }
 
 // A pane's router moved to `path`: show it in the right tab.

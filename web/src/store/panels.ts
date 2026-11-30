@@ -20,29 +20,43 @@ export type PanelId =
   | 'properties'
   | 'graph'
   | 'details';
-type Placement = { open: boolean; active: PanelId };
+// cards: the panels open in the column, top to bottom; collapsed: those showing only their header.
+// active: the panel shown on phones (one at a time, in a sheet).
+type Placement = { open: boolean; active: PanelId; cards: PanelId[]; collapsed: PanelId[] };
 
 type State = { width: number; byKind: Record<PanelKind, Placement> };
 
 const KEY = 'linkr-panels';
+const place = (open: boolean, active: PanelId): Placement => ({ open, active, cards: [active], collapsed: [] });
 const DEFAULTS: State = {
   width: 380,
   byKind: {
-    'item-read': { open: true, active: 'notes' },
-    'item-write': { open: true, active: 'source' },
-    note: { open: false, active: 'outline' },
-    session: { open: false, active: 'outline' },
-    folder: { open: false, active: 'highlights' },
+    'item-read': place(true, 'notes'),
+    'item-write': place(true, 'source'),
+    note: place(false, 'outline'),
+    session: place(false, 'outline'),
+    folder: place(false, 'highlights'),
   },
 };
+
+// Earlier versions kept one panel per kind; it becomes the only card.
+function upgrade(saved: Partial<Placement> | undefined, fallback: Placement): Placement {
+  if (!saved || typeof saved !== 'object') return fallback;
+  const active = saved.active ?? fallback.active;
+  return {
+    open: saved.open ?? fallback.open,
+    active,
+    cards: Array.isArray(saved.cards) ? saved.cards : [active],
+    collapsed: Array.isArray(saved.collapsed) ? saved.collapsed : [],
+  };
+}
 
 function read(): State {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Partial<State> | null;
-    return {
-      width: typeof saved?.width === 'number' ? saved.width : DEFAULTS.width,
-      byKind: { ...DEFAULTS.byKind, ...saved?.byKind },
-    };
+    const byKind = { ...DEFAULTS.byKind };
+    for (const kind of Object.keys(byKind) as PanelKind[]) byKind[kind] = upgrade(saved?.byKind?.[kind], byKind[kind]);
+    return { width: typeof saved?.width === 'number' ? saved.width : DEFAULTS.width, byKind };
   } catch {
     return DEFAULTS;
   }
@@ -65,17 +79,53 @@ export function setPanelWidth(width: number) {
   usePanels.setState({ width: Math.round(Math.min(MAX_PANEL_WIDTH, Math.max(MIN_PANEL_WIDTH, width))) });
 }
 
+function change(kind: PanelKind, update: (current: Placement) => Placement) {
+  usePanels.setState((state) => ({ byKind: { ...state.byKind, [kind]: update(state.byKind[kind]) } }));
+}
+
+// Opens the column with this panel among its cards (expanded); null closes the column.
 export function showPanel(kind: PanelKind, active: PanelId | null) {
-  usePanels.setState((state) => ({
-    byKind: {
-      ...state.byKind,
-      [kind]: active ? { open: true, active } : { ...state.byKind[kind], open: false },
-    },
+  change(kind, (current) =>
+    active
+      ? {
+          ...current,
+          open: true,
+          active,
+          cards: current.cards.includes(active) ? current.cards : [...current.cards, active],
+          collapsed: current.collapsed.filter((id) => id !== active),
+        }
+      : { ...current, open: false }
+  );
+}
+
+// A panel's button in the rail: shows its card (bringing it forward if it's further down the stack),
+// or takes it away if it's the one just brought forward.
+export function togglePanel(kind: PanelKind, id: PanelId) {
+  const current = usePanels.getState().byKind[kind];
+  if (current.open && current.cards.includes(id) && current.active === id) closeCard(kind, id);
+  else showPanel(kind, id);
+}
+
+export function closeCard(kind: PanelKind, id: PanelId) {
+  change(kind, (current) => {
+    const cards = current.cards.filter((card) => card !== id);
+    return { ...current, cards, open: current.open && cards.length > 0, active: cards[0] ?? current.active };
+  });
+}
+
+export function collapseCard(kind: PanelKind, id: PanelId, collapsed: boolean) {
+  change(kind, (current) => ({
+    ...current,
+    collapsed: collapsed
+      ? [...current.collapsed.filter((c) => c !== id), id]
+      : current.collapsed.filter((c) => c !== id),
   }));
 }
 
-// Clicking the open panel's icon closes the column; any other icon opens that panel.
-export function togglePanel(kind: PanelKind, id: PanelId) {
+// The side-panels button in the browser bar: opens or closes the column (with a card in it).
+export function toggleColumn(kind: PanelKind, fallback?: PanelId) {
   const current = usePanels.getState().byKind[kind];
-  showPanel(kind, current.open && current.active === id ? null : id);
+  if (current.open) return showPanel(kind, null);
+  const first = current.cards[0] ?? fallback ?? current.active;
+  showPanel(kind, first);
 }

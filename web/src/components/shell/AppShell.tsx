@@ -15,20 +15,23 @@ import {
 } from '@dnd-kit/core';
 import { arrayMove, sortableKeyboardCoordinates } from '@dnd-kit/sortable';
 import { generateKeyBetween } from 'fractional-indexing';
-import { Folder as FolderIcon, Menu, Search } from 'lucide-react';
+import { Folder as FolderIcon } from 'lucide-react';
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { useDragState, type DragData, type DropData, type FolderZone } from '@/components/dnd/dnd';
 import { Capture } from '@/components/shell/Capture';
 import { Sidebar } from '@/components/shell/Sidebar';
-import { MobileTabsButton, MobileTitle, Workspace } from '@/components/workspace/Workspace';
-import { Button } from '@/components/ui/button';
+import { SidebarRail } from '@/components/shell/SidebarRail';
+import { StatusBar } from '@/components/shell/StatusBar';
+import { FullScreen } from '@/components/workspace/FullScreen';
+import { Workspace } from '@/components/workspace/Workspace';
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
 import { KIND_ICON } from '@/lib/items';
 import { setNavigator } from '@/lib/navigation';
 import { childFolders, isInside, itemsInFolder } from '@/lib/tree';
 import { cn } from '@/lib/utils';
 import { moveItems, openSpace, updateFolder, updateItem, useCanEdit, useStore } from '@/store/store';
+import { useChrome } from '@/store/chrome';
 import { openPalette, setMobileNav, useUi } from '@/store/ui';
 
 // Dialogs load on first use, keeping the first page load small.
@@ -117,6 +120,8 @@ export function AppShell() {
   const sharingFolder = useUi((state) => state.shareFolderId !== null);
   const sendingItem = useUi((state) => state.sendItemId !== null);
   const focusMode = useUi((state) => state.focusMode);
+  const sidebar = useChrome((state) => state.sidebar);
+  const sidebarWidth = focusMode || sidebar === 'hidden' ? 0 : sidebar === 'collapsed' ? 60 : 256;
   // Mounted on first use, then kept so it opens instantly.
   const [paletteUsed, setPaletteUsed] = useState(false);
   if (paletteOpen && !paletteUsed) setPaletteUsed(true);
@@ -238,42 +243,46 @@ export function AppShell() {
       onDragEnd={onDragEnd}
       onDragCancel={() => useDragState.setState({ dragging: null, folderDrop: null })}
     >
-      <div className="flex h-svh overflow-hidden">
-        <aside className={cn('bg-sidebar hidden w-64 shrink-0 border-r', !focusMode && 'md:flex')}>
-          <Sidebar />
-        </aside>
-        <Sheet open={mobileNavOpen} onOpenChange={setMobileNav}>
-          <SheetContent side="left" className="bg-sidebar w-72 p-0">
-            <SheetTitle className="sr-only">Navigation</SheetTitle>
-            <Sidebar inSheet />
-          </SheetContent>
-        </Sheet>
-        <main className="flex min-w-0 flex-1 flex-col">
-          <div className="bg-background flex h-14 shrink-0 items-center gap-1 border-b px-2 md:hidden">
-            <Button
-              variant="ghost"
-              size="icon"
-              className="size-10"
-              onClick={() => setMobileNav(true)}
-              aria-label="Open navigation"
-            >
-              <Menu />
-            </Button>
-            <MobileTitle />
-            <Button
-              variant="ghost"
-              size="icon"
-              className="size-10"
-              onClick={() => openPalette(true)}
-              aria-label="Search"
-            >
-              <Search />
-            </Button>
-            <MobileTabsButton />
-          </div>
-          <Workspace />
-        </main>
+      <div className="flex h-svh flex-col overflow-hidden">
+        <div className="flex min-h-0 flex-1">
+          {/* Open, collapsed to a rail, or hidden: the width eases over 200ms while the contents fade. */}
+          <aside
+            className={cn(
+              'bg-sidebar hidden shrink-0 overflow-hidden transition-[width,background-color,visibility] duration-200 ease-out md:flex',
+              sidebarWidth > 0 ? 'border-r' : 'invisible'
+            )}
+            style={{ width: sidebarWidth, background: sidebar === 'collapsed' ? 'var(--rail)' : undefined }}
+            aria-hidden={sidebarWidth === 0 || undefined}
+          >
+            {sidebar === 'collapsed' ? (
+              <SidebarRail />
+            ) : (
+              <div className="animate-in fade-in-0 flex w-64 shrink-0 duration-120">
+                <Sidebar />
+              </div>
+            )}
+          </aside>
+          <Sheet open={mobileNavOpen} onOpenChange={setMobileNav}>
+            <SheetContent side="left" className="bg-sidebar w-72 p-0">
+              <SheetTitle className="sr-only">Navigation</SheetTitle>
+              <Sidebar inSheet />
+            </SheetContent>
+          </Sheet>
+          <main className="flex min-w-0 flex-1 flex-col">
+            <Workspace />
+          </main>
+        </div>
+        {/* Slides away in full screen; phones leave it out. */}
+        <div
+          className={cn(
+            'hidden shrink-0 flex-col transition-[opacity,translate,display] transition-discrete ease-(--ease-out-soft) starting:translate-y-2 starting:opacity-0 md:flex',
+            focusMode ? 'translate-y-2 opacity-0 duration-180 md:hidden' : 'duration-160'
+          )}
+        >
+          <StatusBar />
+        </div>
       </div>
+      <FullScreen />
       <DragOverlay dropAnimation={null}>
         <DragPreview />
       </DragOverlay>

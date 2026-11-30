@@ -9,8 +9,17 @@ import { updateFolder, updateItem, useCanEdit } from '@/store/store';
 type Variant = 'page' | 'panel';
 
 // A folder's session notes: the plan, talking points, what happened.
-export function SessionNotes({ folder, variant = 'panel' }: { folder: Folder; variant?: Variant }) {
-  const canEdit = useCanEdit();
+// editable: false shows them read-only (Viewing) to someone who could edit them.
+export function SessionNotes({
+  folder,
+  variant = 'panel',
+  editable = true,
+}: {
+  folder: Folder;
+  variant?: Variant;
+  editable?: boolean;
+}) {
+  const canEdit = useCanEdit() && editable;
   return (
     <BlockEditor
       key={folder.id}
@@ -29,8 +38,16 @@ export function SessionNotes({ folder, variant = 'panel' }: { folder: Folder; va
 }
 
 // An item's notes. For a note item this is the note itself (its title is edited separately).
-export function ItemNotes({ item, variant = 'panel' }: { item: Item; variant?: Variant }) {
-  const canEdit = useCanEdit();
+export function ItemNotes({
+  item,
+  variant = 'panel',
+  editable = true,
+}: {
+  item: Item;
+  variant?: Variant;
+  editable?: boolean;
+}) {
+  const canEdit = useCanEdit() && editable;
   return (
     <BlockEditor
       key={item.id}
