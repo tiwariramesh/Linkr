@@ -92,7 +92,7 @@ export const sharingRoutes = new Hono<AppEnv>()
     const input = parseInput(z.object({ login: loginSchema, role: roleSchema.default('editor') }), await c.req.json());
     const space = db.select().from(spaces).where(eq(spaces.id, spaceId)).get()!;
     if (space.kind === 'personal')
-      throw new HttpError(422, 'Personal spaces can’t be shared; create a shared space instead');
+      throw new HttpError(422, 'This is a Personal space: make it Shared in its settings to invite people');
     const invitee = findAccount(input.login);
     const already = db
       .select()
@@ -141,6 +141,11 @@ export const sharingRoutes = new Hono<AppEnv>()
       .get();
     if (!invite) throw new HttpError(404, 'This invitation is no longer open');
     const accepted = c.req.param('answer') === 'accept';
+    // The space may have been made Personal since (that cancels invitations, but be sure).
+    if (accepted && db.select().from(spaces).where(eq(spaces.id, invite.spaceId)).get()?.kind === 'personal') {
+      db.delete(spaceInvites).where(eq(spaceInvites.id, invite.id)).run();
+      throw new HttpError(422, 'This space is now Personal, so it no longer takes new members');
+    }
     db.transaction((tx) => {
       tx.delete(spaceInvites).where(eq(spaceInvites.id, invite.id)).run();
       if (accepted) {
@@ -290,7 +295,7 @@ export const sharingRoutes = new Hono<AppEnv>()
         .from(spaces)
         .innerJoin(spaceMembers, eq(spaceMembers.spaceId, spaces.id))
         .where(and(eq(spaceMembers.userId, userId), eq(spaces.kind, 'personal')))
-        .orderBy(asc(spaces.createdAt))
+        .orderBy(desc(spaces.primary), asc(spaces.createdAt))
         .get()?.id;
     if (!spaceId) throw new HttpError(422, 'Choose a space to save it in');
     requireRole(userId, spaceId, 'editor');

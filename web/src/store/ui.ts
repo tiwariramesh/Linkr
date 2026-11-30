@@ -6,6 +6,8 @@ type Ui = {
   settingsOpen: boolean;
   settingsTab: 'account' | 'import' | 'browser' | 'ai' | 'appearance' | 'about';
   movingItemIds: string[] | null;
+  // "Move to space…": the folders or items being moved to another space (its dialog is open).
+  movingToSpace: { folderIds: string[]; itemIds: string[] } | null;
   mobileNavOpen: boolean;
   // A just-created folder whose title should be focused for typing.
   focusTitleFolderId: string | null;
@@ -35,6 +37,7 @@ export const useUi = create<Ui>(() => ({
   settingsOpen: false,
   settingsTab: 'account',
   movingItemIds: null,
+  movingToSpace: null,
   mobileNavOpen: false,
   focusTitleFolderId: null,
   focusTitleItemId: null,
@@ -55,6 +58,7 @@ export const openSettings = (tab: Ui['settingsTab'] = 'account') =>
   useUi.setState({ settingsOpen: true, settingsTab: tab });
 export const closeSettings = () => useUi.setState({ settingsOpen: false });
 export const askMoveItems = (ids: string[] | null) => useUi.setState({ movingItemIds: ids });
+export const askMoveToSpace = (moving: Ui['movingToSpace']) => useUi.setState({ movingToSpace: moving });
 export const setMobileNav = (open: boolean) => useUi.setState({ mobileNavOpen: open });
 export const focusFolderTitle = (id: string | null) => useUi.setState({ focusTitleFolderId: id });
 export const focusItemTitle = (id: string | null) => useUi.setState({ focusTitleItemId: id });

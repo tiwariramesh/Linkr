@@ -9,7 +9,8 @@ import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { api, ApiError } from '@/lib/api';
 import type { Member, PendingInvite, Role, Space } from '@/lib/types';
-import { createSpace, refreshSpaces, updateSpace, useStore } from '@/store/store';
+import { refreshSpaces, updateSpace, useStore } from '@/store/store';
+import { SpaceTypeSetting } from '@/components/sharing/SpaceType';
 import { openSpaceSettings, useUi } from '@/store/ui';
 
 const ROLE_LABELS: Record<Role, string> = {
@@ -20,30 +21,41 @@ const ROLE_LABELS: Record<Role, string> = {
 
 const failed = (error: unknown) => toast.error(error instanceof ApiError ? error.message : 'Something went wrong');
 
-// A Personal space is private by design; sharing starts with a separate shared space.
-function PersonalSpace() {
-  const [name, setName] = useState('');
-  const create = async (event: FormEvent) => {
-    event.preventDefault();
-    const space = await createSpace(name.trim());
-    if (!space) return;
-    openSpaceSettings(false);
-    navigateMain(`/s/${space.id}`);
-    // Straight on to inviting people.
-    requestAnimationFrame(() => openSpaceSettings(true));
-  };
+const focusInvite = () => setTimeout(() => document.getElementById('invite-login')?.focus(), 150);
+
+function SpaceName({ space }: { space: Space }) {
+  const [name, setName] = useState(space.name);
   return (
-    <div className="grid gap-3">
+    <form
+      className="grid gap-1.5"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (name.trim() && name.trim() !== space.name) void updateSpace(space.id, { name: name.trim() });
+      }}
+    >
+      <label htmlFor="space-name" className="text-sm font-medium">
+        Name
+      </label>
+      <Input
+        id="space-name"
+        value={name}
+        onChange={(event) => setName(event.target.value)}
+        onBlur={(event) => event.currentTarget.form?.requestSubmit()}
+      />
+    </form>
+  );
+}
+
+// A Personal space is private: just its owner. Making it Shared opens it to invitations.
+function PersonalSpace({ space }: { space: Space }) {
+  return (
+    <div className="grid gap-5">
+      <SpaceName space={space} />
+      <SpaceTypeSetting space={space} onShared={focusInvite} />
       <p className="text-muted-foreground text-sm">
-        Your Personal space is just for you. To work with others, make a shared space and invite them: each person keeps
-        their own account, and everyone sees changes live.
+        Only you can see this space. Make it Shared to invite people: each person keeps their own account, and everyone
+        sees changes live.
       </p>
-      <form onSubmit={create} className="flex gap-2">
-        <Input value={name} onChange={(event) => setName(event.target.value)} placeholder="e.g. Science department" />
-        <Button type="submit" disabled={!name.trim()}>
-          Create shared space
-        </Button>
-      </form>
     </div>
   );
 }
@@ -54,7 +66,6 @@ function SharedSpace({ space }: { space: Space }) {
   const [invites, setInvites] = useState<PendingInvite[]>([]);
   const [login, setLogin] = useState('');
   const [role, setRole] = useState<'editor' | 'viewer'>('editor');
-  const [name, setName] = useState(space.name);
   const isOwner = space.role === 'owner';
 
   const load = useCallback(async () => {
@@ -138,25 +149,8 @@ function SharedSpace({ space }: { space: Space }) {
 
   return (
     <div className="grid gap-5">
-      {isOwner && (
-        <form
-          className="grid gap-1.5"
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (name.trim() && name.trim() !== space.name) void updateSpace(space.id, { name: name.trim() });
-          }}
-        >
-          <label htmlFor="space-name" className="text-sm font-medium">
-            Name
-          </label>
-          <Input
-            id="space-name"
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-            onBlur={(event) => event.currentTarget.form?.requestSubmit()}
-          />
-        </form>
-      )}
+      {isOwner && <SpaceName space={space} />}
+      <SpaceTypeSetting space={space} />
 
       {isOwner && (
         <form onSubmit={invite} className="grid gap-1.5">
@@ -282,16 +276,23 @@ export function SpaceSettingsDialog() {
     <Dialog open={open && !!space} onOpenChange={openSpaceSettings}>
       <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>{space?.kind === 'personal' ? 'Share your work' : `${space?.name} · people`}</DialogTitle>
+          <DialogTitle>
+            {space?.kind === 'personal' ? `${space?.name} · settings` : `${space?.name} · people`}
+          </DialogTitle>
           <DialogDescription>
             {space?.kind === 'personal'
-              ? 'Shared spaces let a team keep links, notes and sessions together.'
+              ? 'A Personal space is private to you.'
               : space?.role === 'owner'
                 ? 'Invite people, choose what they can do, and manage the space.'
                 : 'Who’s in this space and what they can do.'}
           </DialogDescription>
         </DialogHeader>
-        {space && (space.kind === 'personal' ? <PersonalSpace /> : <SharedSpace key={space.id} space={space} />)}
+        {space &&
+          (space.kind === 'personal' ? (
+            <PersonalSpace key={space.id} space={space} />
+          ) : (
+            <SharedSpace key={space.id} space={space} />
+          ))}
       </DialogContent>
     </Dialog>
   );

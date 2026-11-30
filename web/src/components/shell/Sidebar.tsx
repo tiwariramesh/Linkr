@@ -3,7 +3,6 @@ import {
   CalendarCheck,
   Archive,
   Check,
-  ChevronsUpDown,
   Import,
   Inbox,
   LogOut,
@@ -17,17 +16,16 @@ import {
   Sun,
   Trash2,
   UserRound,
-  Users,
   Waypoints,
 } from 'lucide-react';
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { NavLink, useParams } from 'react-router';
 import { useShallow } from 'zustand/react/shallow';
 import { useDragState, type DropData } from '@/components/dnd/dnd';
 import { FolderGlyph } from '@/components/folders/FolderGlyph';
 import { FolderTree } from '@/components/shell/FolderTree';
+import { SpaceSwitcher } from '@/components/shell/SpaceSwitcher';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -36,15 +34,14 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { linkHandlers, navigateMain, navigateTo } from '@/lib/navigation';
+import { linkHandlers, navigateTo } from '@/lib/navigation';
 import { setTheme, useTheme, type Theme } from '@/lib/theme';
 import { folderStatus, itemCounts } from '@/lib/tree';
 import { cn } from '@/lib/utils';
-import { createFolder, createSpace, logout, useCanEdit, useStore } from '@/store/store';
+import { createFolder, logout, useCanEdit, useStore } from '@/store/store';
 import { NotificationsBell } from '@/components/sharing/NotificationsBell';
-import { focusFolderTitle, openPalette, openSettings, openSpaceSettings, setMobileNav } from '@/store/ui';
+import { focusFolderTitle, openPalette, openSettings, setMobileNav } from '@/store/ui';
 
 function NavItem({
   to,
@@ -85,96 +82,6 @@ function NavItem({
       <span className="flex-1 truncate">{label}</span>
       {count ? <span className="text-muted-foreground text-xs tabular-nums">{count}</span> : null}
     </NavLink>
-  );
-}
-
-function SpaceSwitcher() {
-  const { spaceId } = useParams();
-  const spaces = useStore((state) => state.spaces);
-  const current = spaces.find((space) => space.id === spaceId);
-  const [creating, setCreating] = useState(false);
-  const [name, setName] = useState('');
-
-  const submit = async () => {
-    if (!name.trim()) return;
-    const space = await createSpace(name.trim());
-    setCreating(false);
-    setName('');
-    if (space) navigateMain(`/s/${space.id}`);
-  };
-
-  return (
-    <>
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <button
-            type="button"
-            className="hover:bg-sidebar-accent/60 aria-expanded:bg-sidebar-accent/60 flex w-full items-center gap-2 rounded-lg p-2 text-left transition-colors duration-(--duration-fast)"
-          >
-            <img src="/logo.svg" alt="" className="size-7 shrink-0" />
-            <span className="min-w-0 flex-1">
-              <span className="block truncate text-sm font-semibold">{current?.name ?? 'Linkr'}</span>
-              <span className="text-muted-foreground block text-xs">
-                {current?.kind === 'team'
-                  ? current.role === 'viewer'
-                    ? 'Shared space · view only'
-                    : 'Shared space'
-                  : 'Personal space'}
-              </span>
-            </span>
-            <ChevronsUpDown className="text-muted-foreground size-4 shrink-0" />
-          </button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="start" className="w-60">
-          <DropdownMenuLabel>Spaces</DropdownMenuLabel>
-          {spaces.map((space) => (
-            <DropdownMenuItem key={space.id} onSelect={() => navigateMain(`/s/${space.id}`)}>
-              <span className="bg-primary/12 text-primary flex size-5 items-center justify-center rounded text-xs font-semibold">
-                {space.icon ?? space.name[0]?.toUpperCase()}
-              </span>
-              <span className="flex-1 truncate">{space.name}</span>
-              {space.id === spaceId && <Check className="size-4" />}
-            </DropdownMenuItem>
-          ))}
-          <DropdownMenuSeparator />
-          <DropdownMenuItem onSelect={() => openSpaceSettings(true)}>
-            <Users /> {current?.kind === 'team' ? 'People and settings' : 'Share with others…'}
-          </DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => setCreating(true)}>
-            <Plus /> New shared space
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
-      <Dialog open={creating} onOpenChange={setCreating}>
-        <DialogContent className="sm:max-w-sm">
-          <DialogHeader>
-            <DialogTitle>New shared space</DialogTitle>
-          </DialogHeader>
-          <p className="text-muted-foreground text-sm">
-            A separate place with its own folders and tags, e.g. for a course, team or department. Invite people to it
-            once it’s made.
-          </p>
-          <form
-            onSubmit={(event) => {
-              event.preventDefault();
-              void submit();
-            }}
-          >
-            <Input
-              autoFocus
-              placeholder="e.g. AI for Teachers"
-              value={name}
-              onChange={(event) => setName(event.target.value)}
-            />
-            <DialogFooter className="mt-4">
-              <Button type="submit" disabled={!name.trim()}>
-                Create space
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
-    </>
   );
 }
 

@@ -266,7 +266,7 @@ export function CommandPalette() {
       .map((space) => ({
         id: `space-${space.id}`,
         label: `Switch to ${space.name}`,
-        keywords: 'space',
+        keywords: `space go ${space.kind === 'personal' ? 'personal private' : 'shared team'}`,
         icon: <Repeat />,
         run: () => navigateMain(`/s/${space.id}`),
       })),

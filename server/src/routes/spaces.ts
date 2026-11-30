@@ -1,17 +1,18 @@
-import { eq } from 'drizzle-orm';
+import { and, eq, inArray, ne } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { streamSSE } from 'hono/streaming';
 import { z } from 'zod';
 import { db, nowIso } from '../db/client.ts';
-import { items, spaceMembers, spaces } from '../db/schema.ts';
-import { mutate, subscribe } from '../events.ts';
+import { drafts, folders, items, spaceInvites, spaceMembers, spaces } from '../db/schema.ts';
+import { mutate, notifyUser, subscribe } from '../events.ts';
 import { HttpError, parseInput, type AppEnv } from '../http.ts';
-import { requireRole } from '../lib/access.ts';
+import { memberIds, requireRole } from '../lib/access.ts';
 import { changesSince, spaceSnapshot, spaceWire, userSpaces } from '../lib/data.ts';
 import { idSchema, newId } from '../lib/ids.ts';
 import { searchSpace } from '../lib/search.ts';
 import { clearSpaceCovers } from '../lib/covers.ts';
 import { clearItemStorage } from '../lib/files.ts';
+import { moveToSpace } from '../lib/move-space.ts';
 
 const COLORS = ['gray', 'red', 'orange', 'amber', 'green', 'teal', 'blue', 'indigo', 'purple', 'pink'] as const;
 export const colorSchema = z.enum(COLORS);
@@ -22,11 +23,16 @@ const spaceInput = z.object({
   color: colorSchema.optional(),
 });
 
-export function createSpace(userId: string, name: string, kind: 'personal' | 'team', id = newId()) {
+// 'shared' is the word people see; it is stored as 'team' (see schema.ts).
+const kindSchema = z
+  .enum(['personal', 'shared', 'team'])
+  .transform((kind) => (kind === 'personal' ? 'personal' : 'team'));
+
+export function createSpace(userId: string, name: string, kind: 'personal' | 'team', id = newId(), primary = false) {
   const now = nowIso();
   db.transaction((tx) => {
     tx.insert(spaces)
-      .values({ id, name, kind, color: 'orange', createdBy: userId, createdAt: now, updatedAt: now })
+      .values({ id, name, kind, primary, color: 'orange', createdBy: userId, createdAt: now, updatedAt: now })
       .run();
     tx.insert(spaceMembers).values({ spaceId: id, userId, role: 'owner', createdAt: now }).run();
   });
@@ -36,8 +42,11 @@ export function createSpace(userId: string, name: string, kind: 'personal' | 'te
 export const spaceRoutes = new Hono<AppEnv>()
   .get('/spaces', (c) => c.json(userSpaces(c.var.user.id)))
   .post('/spaces', async (c) => {
-    const input = parseInput(spaceInput.extend({ id: idSchema.optional() }), await c.req.json());
-    const id = createSpace(c.var.user.id, input.name, 'team', input.id);
+    const input = parseInput(
+      spaceInput.extend({ id: idSchema.optional(), kind: kindSchema.default('team') }),
+      await c.req.json()
+    );
+    const id = createSpace(c.var.user.id, input.name, input.kind, input.id);
     if (input.icon !== undefined || input.color) {
       db.update(spaces)
         .set({ icon: input.icon ?? null, color: input.color ?? 'orange' })
@@ -64,9 +73,8 @@ export const spaceRoutes = new Hono<AppEnv>()
   .delete('/spaces/:id', (c) => {
     const spaceId = c.req.param('id');
     requireRole(c.var.user.id, spaceId, 'owner');
-    const personal = userSpaces(c.var.user.id).filter((space) => space.kind === 'personal');
-    if (personal.length === 1 && personal[0].id === spaceId) {
-      throw new HttpError(422, 'Your Personal space cannot be deleted');
+    if (db.select().from(spaces).where(eq(spaces.id, spaceId)).get()?.primary) {
+      throw new HttpError(422, 'Your first Personal space can’t be deleted');
     }
     const itemIds = db
       .select({ id: items.id })
@@ -78,6 +86,58 @@ export const spaceRoutes = new Hono<AppEnv>()
     clearItemStorage(itemIds);
     clearSpaceCovers([spaceId]);
     return c.body(null, 204);
+  })
+  // Personal ⇄ Shared. Making a space Personal removes everyone else and cancels open invitations, in
+  // one transaction; public folder links stay as they are.
+  .post('/spaces/:id/kind', async (c) => {
+    const spaceId = c.req.param('id');
+    const userId = c.var.user.id;
+    requireRole(userId, spaceId, 'owner');
+    const { kind } = parseInput(z.object({ kind: kindSchema }), await c.req.json());
+    const removed = memberIds(spaceId).filter((id) => id !== userId);
+    let cancelled = 0;
+    mutate(spaceId, userId, (tx, touch) => {
+      if (kind === 'personal') {
+        tx.delete(spaceMembers)
+          .where(and(eq(spaceMembers.spaceId, spaceId), ne(spaceMembers.userId, userId)))
+          .run();
+        tx.update(spaceMembers)
+          .set({ role: 'owner' })
+          .where(and(eq(spaceMembers.spaceId, spaceId), eq(spaceMembers.userId, userId)))
+          .run();
+        cancelled = tx.delete(spaceInvites).where(eq(spaceInvites.spaceId, spaceId)).run().changes;
+        // Their private drafts in this space go too.
+        const folderIds = tx
+          .select({ id: folders.id })
+          .from(folders)
+          .where(eq(folders.spaceId, spaceId))
+          .all()
+          .map((row) => row.id);
+        if (folderIds.length && removed.length) {
+          tx.delete(drafts)
+            .where(and(inArray(drafts.userId, removed), inArray(drafts.folderId, folderIds)))
+            .run();
+        }
+      }
+      tx.update(spaces).set({ kind, updatedAt: nowIso() }).where(eq(spaces.id, spaceId)).run();
+      touch({ entity: 'space', id: spaceId });
+    });
+    for (const id of [userId, ...(kind === 'personal' ? removed : [])]) notifyUser(id, { type: 'spaces' });
+    const space = db.select().from(spaces).where(eq(spaces.id, spaceId)).get()!;
+    return c.json({ space: spaceWire(space, 'owner'), removed: kind === 'personal' ? removed.length : 0, cancelled });
+  })
+  // Move folders (with everything inside) or items into another space (see lib/move-space.ts).
+  .post('/move-to-space', async (c) => {
+    const input = parseInput(
+      z.object({
+        spaceId: idSchema,
+        folderIds: z.array(idSchema).max(500).default([]),
+        itemIds: z.array(idSchema).max(2000).default([]),
+        targetFolderId: idSchema.nullable().default(null),
+      }),
+      await c.req.json()
+    );
+    return c.json(moveToSpace(c.var.user.id, input));
   })
   .get('/spaces/:id/snapshot', (c) => {
     const spaceId = c.req.param('id');

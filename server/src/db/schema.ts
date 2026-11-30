@@ -83,9 +83,13 @@ export const spaces = sqliteTable('spaces', {
   name: text('name').notNull(),
   icon: text('icon'),
   color: text('color').notNull().default('orange'),
+  // 'personal': private to its one owner, no invites. 'team' is shown as "Shared": members and invites.
+  // (The stored word stays 'team' so older data, exports and clients keep working.)
   kind: text('kind', { enum: ['personal', 'team'] })
     .notNull()
     .default('personal'),
+  // The Personal space made at sign-up: it can't be deleted.
+  primary: integer('is_primary', { mode: 'boolean' }).notNull().default(false),
   createdBy: text('created_by').references(() => user.id, { onDelete: 'set null' }),
   createdAt: text('created_at').notNull(),
   updatedAt: text('updated_at').notNull(),

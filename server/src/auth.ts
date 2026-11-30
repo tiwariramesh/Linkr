@@ -34,7 +34,7 @@ export const auth = betterAuth({
       create: {
         // Every account starts with its own Personal space.
         after: async (user) => {
-          createSpace(user.id, 'Personal', 'personal');
+          createSpace(user.id, 'Personal', 'personal', undefined, true);
         },
       },
     },
