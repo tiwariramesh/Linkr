@@ -1,10 +1,15 @@
 import { create } from 'zustand';
 
+export type SpaceSettingsSection = 'general' | 'members' | 'links' | 'danger';
+export type SettingsSection = 'account' | 'appearance' | 'ai' | 'browser' | 'import' | 'about';
+
 // Which dialogs are open. Kept apart from the data store so opening a dialog never re-renders lists.
 type Ui = {
   editingItemId: string | null;
   settingsOpen: boolean;
-  settingsTab: 'account' | 'import' | 'browser' | 'ai' | 'appearance' | 'about';
+  settingsTab: SettingsSection;
+  // Phones show the list of sections first; a deep link (or a tap) opens one straight away.
+  settingsDrilled: boolean;
   movingItemIds: string[] | null;
   mobileNavOpen: boolean;
   // A just-created folder whose title should be focused for typing.
@@ -22,6 +27,8 @@ type Ui = {
   runAgainFolderId: string | null;
   // Other dialogs: the open space's members and settings, a folder's public link, sending an item.
   spaceSettingsOpen: boolean;
+  // The section picked in space settings (null: its default), and whether a phone has drilled into it.
+  spaceSettingsPick: { section: SpaceSettingsSection; drilled: boolean } | null;
   shareFolderId: string | null;
   sendItemId: string | null;
   // A highlight to scroll to and flash in the reader view (set from a highlights list).
@@ -34,6 +41,7 @@ export const useUi = create<Ui>(() => ({
   editingItemId: null,
   settingsOpen: false,
   settingsTab: 'account',
+  settingsDrilled: false,
   movingItemIds: null,
   mobileNavOpen: false,
   focusTitleFolderId: null,
@@ -44,6 +52,7 @@ export const useUi = create<Ui>(() => ({
   tagFocus: null,
   runAgainFolderId: null,
   spaceSettingsOpen: false,
+  spaceSettingsPick: null,
   shareFolderId: null,
   sendItemId: null,
   focusHighlightId: null,
@@ -51,14 +60,17 @@ export const useUi = create<Ui>(() => ({
 }));
 
 export const editItem = (id: string | null) => useUi.setState({ editingItemId: id });
-export const openSettings = (tab: Ui['settingsTab'] = 'account') =>
-  useUi.setState({ settingsOpen: true, settingsTab: tab });
+// With a section, settings open on it (on phones too); without one, on the first (phones: the list).
+export const openSettings = (section?: SettingsSection) =>
+  useUi.setState({ settingsOpen: true, settingsTab: section ?? 'account', settingsDrilled: !!section });
 export const closeSettings = () => useUi.setState({ settingsOpen: false });
 export const askMoveItems = (ids: string[] | null) => useUi.setState({ movingItemIds: ids });
 export const setMobileNav = (open: boolean) => useUi.setState({ mobileNavOpen: open });
 export const focusFolderTitle = (id: string | null) => useUi.setState({ focusTitleFolderId: id });
 export const focusItemTitle = (id: string | null) => useUi.setState({ focusTitleItemId: id });
-export const openSpaceSettings = (open: boolean) => useUi.setState({ spaceSettingsOpen: open });
+// Opening starts on the default section; closing leaves it be while the dialog fades out.
+export const openSpaceSettings = (open: boolean) =>
+  useUi.setState(open ? { spaceSettingsOpen: true, spaceSettingsPick: null } : { spaceSettingsOpen: false });
 export const askShareFolder = (folderId: string | null) => useUi.setState({ shareFolderId: folderId });
 export const askSendItem = (itemId: string | null) => useUi.setState({ sendItemId: itemId });
 export const askRunAgain = (folderId: string | null) => useUi.setState({ runAgainFolderId: folderId });

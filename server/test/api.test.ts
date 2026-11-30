@@ -95,6 +95,30 @@ describe('Linkr API', () => {
     assert.deepEqual([ann.spaces[0].name, ann.spaces[0].kind, ann.spaces[0].role], ['Personal', 'personal', 'owner']);
   });
 
+  test('preferences are saved per account, validated, and come with /me', async () => {
+    const pia = await signUp('prefs_pia');
+    const ole = await signUp('prefs_ole');
+    assert.deepEqual((await pia.call('GET', '/api/me/prefs')).body, { features: {} });
+
+    const saved = await pia.call('PATCH', '/api/me/prefs', { features: { graph: false } });
+    assert.equal(saved.status, 200, JSON.stringify(saved.body));
+    assert.deepEqual(saved.body, { features: { graph: false } });
+    // A patch merges with what's there.
+    const merged = await pia.call('PATCH', '/api/me/prefs', { features: { dailyNotes: false, graph: true } });
+    assert.deepEqual(merged.body, { features: { graph: true, dailyNotes: false } });
+    assert.deepEqual((await pia.call('GET', '/api/me')).body.prefs, { features: { graph: true, dailyNotes: false } });
+
+    // Unknown features, unknown keys and non-booleans are refused, and nothing changes.
+    for (const body of [{ features: { teleport: true } }, { theme: 'dark' }, { features: { graph: 'no' } }, []]) {
+      assert.equal((await pia.call('PATCH', '/api/me/prefs', body)).status, 422, JSON.stringify(body));
+    }
+    assert.deepEqual((await pia.call('GET', '/api/me/prefs')).body, { features: { graph: true, dailyNotes: false } });
+
+    // Someone else's choices are their own.
+    assert.deepEqual((await ole.call('GET', '/api/me/prefs')).body, { features: {} });
+    assert.deepEqual((await ole.call('GET', '/api/me')).body.prefs, { features: {} });
+  });
+
   test('folders nest, refuse to move inside themselves, and sync through the change log', async () => {
     const { call, spaceId } = await signUp('folders');
     const start = (await call('GET', `/api/spaces/${spaceId}/snapshot`)).body.seq;

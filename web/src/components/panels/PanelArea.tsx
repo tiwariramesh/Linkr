@@ -33,6 +33,7 @@ import { useIsDesktop } from '@/lib/media';
 import type { Folder, Item } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { useAiOn } from '@/store/ai';
+import { useFeature } from '@/lib/features';
 import { setPanelWidth, showPanel, togglePanel, usePanels, type PanelId, type PanelKind } from '@/store/panels';
 import { useCanEdit } from '@/store/store';
 import { isFocusedPane, usePane } from '@/components/workspace/pane';
@@ -297,6 +298,7 @@ function ResizeHandle() {
 
 export function PanelArea(props: { kind: PanelKind; item?: Item; folder?: Folder; docKey?: string }) {
   const aiOn = useAiOn();
+  const graphOn = useFeature('graph');
   const canEdit = useCanEdit();
   const focusMode = useUi((state) => state.focusMode);
   const isDesktop = useIsDesktop();
@@ -312,7 +314,7 @@ export function PanelArea(props: { kind: PanelKind; item?: Item; folder?: Folder
   useEffect(() => {
     if (tagFocus && isFocusedPane(pane)) showPanel(props.kind, 'tags');
   }, [tagFocus, props.kind, pane]);
-  const available = PANELS.filter((panel) => panel.show(context));
+  const available = PANELS.filter((panel) => panel.show(context) && (panel.id !== 'graph' || graphOn));
   if (!available.length || focusMode) return null;
   const active = available.find((panel) => panel.id === placement.active) ?? available[0];
   const ordered = GROUP_ORDER.flatMap((group) => available.filter((panel) => panel.group === group));

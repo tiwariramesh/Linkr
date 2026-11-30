@@ -44,6 +44,7 @@ import { folderStatus, itemCounts } from '@/lib/tree';
 import { cn } from '@/lib/utils';
 import { createFolder, createSpace, logout, useCanEdit, useStore } from '@/store/store';
 import { NotificationsBell } from '@/components/sharing/NotificationsBell';
+import { useFeature } from '@/lib/features';
 import { focusFolderTitle, openPalette, openSettings, openSpaceSettings, setMobileNav } from '@/store/ui';
 
 function NavItem({
@@ -203,7 +204,7 @@ function UserMenu() {
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" side="top" className="w-56">
         <DropdownMenuLabel className="truncate font-normal">{user?.email}</DropdownMenuLabel>
-        <DropdownMenuItem onSelect={() => openSettings('account')}>
+        <DropdownMenuItem onSelect={() => openSettings()}>
           <Settings /> Settings
         </DropdownMenuItem>
         <DropdownMenuItem onSelect={() => openSettings('import')}>
@@ -250,6 +251,8 @@ export function Sidebar({ inSheet = false }: { inSheet?: boolean }) {
       Object.values(state.folders).filter((folder) => folder.deletedAt).length
   );
   const dragging = useDragState((state) => state.dragging);
+  const graph = useFeature('graph');
+  const dailyNotes = useFeature('dailyNotes');
 
   const inboxDrop = useDroppable({ id: 'inbox', data: { type: 'inbox' } satisfies DropData });
   const { setNodeRef: setRootDropRef, isOver: overRoot } = useDroppable({
@@ -294,19 +297,21 @@ export function Sidebar({ inSheet = false }: { inSheet?: boolean }) {
       </div>
       <ScrollArea className="min-h-0 flex-1">
         <nav className="flex flex-col gap-0.5 px-2 pb-4">
-          <button
-            type="button"
-            onClick={() => {
-              setMobileNav(false);
-              void import('@/lib/templates').then((m) => m.openTodaysNote());
-            }}
-            className="hover:bg-sidebar-accent/60 flex h-8 items-center gap-2 rounded-md px-2 text-left text-sm transition-colors duration-(--duration-fast) max-md:h-10"
-            title="Today's note, in your Daily notes folder"
-          >
-            <CalendarCheck className="size-4" />
-            <span className="flex-1">Today</span>
-          </button>
-          <NavItem to={`${base}/graph`} icon={<Waypoints className="size-4" />} label="Graph" />
+          {dailyNotes && (
+            <button
+              type="button"
+              onClick={() => {
+                setMobileNav(false);
+                void import('@/lib/templates').then((m) => m.openTodaysNote());
+              }}
+              className="hover:bg-sidebar-accent/60 flex h-8 items-center gap-2 rounded-md px-2 text-left text-sm transition-colors duration-(--duration-fast) max-md:h-10"
+              title="Today's note, in your Daily notes folder"
+            >
+              <CalendarCheck className="size-4" />
+              <span className="flex-1">Today</span>
+            </button>
+          )}
+          {graph && <NavItem to={`${base}/graph`} icon={<Waypoints className="size-4" />} label="Graph" />}
           <NavItem
             to={base}
             end

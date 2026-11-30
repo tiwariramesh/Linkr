@@ -2,6 +2,7 @@ import { generateKeyBetween, generateNKeysBetween } from 'fractional-indexing';
 import { toast } from 'sonner';
 import { confirmAction } from '@/components/ConfirmHost';
 import { create } from 'zustand';
+import { receivePrefs, refreshPrefs, type Prefs } from '@/lib/features';
 import { api, ApiError, setUnauthorizedHandler } from '@/lib/api';
 import { loadAi, setAiSettings } from '@/store/ai';
 import { extractUrls, hostOf } from '@/lib/format';
@@ -105,7 +106,8 @@ export async function loadAppInfo() {
 
 export async function loadSession() {
   try {
-    const me = await api.get<{ user: User; spaces: Space[] }>('/me');
+    const me = await api.get<{ user: User; spaces: Space[]; prefs?: Prefs }>('/me');
+    receivePrefs(me.prefs);
     set({ authStatus: 'signedIn', user: me.user, spaces: me.spaces });
     startSync();
     void loadAi();
@@ -243,6 +245,7 @@ function connect() {
     if (connectedBefore) {
       void catchUp();
       void refreshSpaces();
+      void refreshPrefs();
     }
     connectedBefore = true;
     window.dispatchEvent(new Event('linkr:notifications'));
@@ -255,6 +258,8 @@ function connect() {
   });
   // Joined, left, or role changed somewhere.
   events.addEventListener('spaces', () => void refreshSpaces());
+  // Features switched on or off on another device.
+  events.addEventListener('prefs', () => void refreshPrefs());
   events.addEventListener('change', (event) => {
     const { spaceId, seq } = JSON.parse((event as MessageEvent).data) as { spaceId: string; seq: number };
     if (spaceId === get().spaceId && seq > get().seq) void catchUp();

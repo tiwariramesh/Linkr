@@ -2,10 +2,31 @@ import { Loader2, Search, Waypoints } from 'lucide-react';
 import { useState } from 'react';
 import { useParams } from 'react-router';
 import { GraphView, useGraph } from '@/components/graph/GraphView';
+import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { useFeature } from '@/lib/features';
+import { openSettings } from '@/store/ui';
 
 // The space's notes as a graph: every note a point, every link a line.
 export function GraphPage() {
+  return useFeature('graph') ? <SpaceGraph /> : <FeatureOff />;
+}
+
+// Opened from an old link or bookmark after Graph was switched off.
+function FeatureOff() {
+  return (
+    <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center">
+      <Waypoints className="text-muted-foreground size-6" />
+      <p className="text-sm font-medium">Graph is turned off</p>
+      <p className="text-muted-foreground max-w-xs text-sm">Turn it on in Settings › Appearance.</p>
+      <Button variant="outline" className="max-sm:h-10" onClick={() => openSettings('appearance')}>
+        Open Appearance settings
+      </Button>
+    </div>
+  );
+}
+
+function SpaceGraph() {
   const { spaceId } = useParams();
   const { data, failed } = useGraph(spaceId);
   const [search, setSearch] = useState('');
@@ -41,24 +62,14 @@ export function GraphPage() {
           Tags
         </label>
         <label className="flex items-center gap-1.5 text-xs">
-          <input
-            type="checkbox"
-            checked={showOrphans}
-            onChange={(event) => setShowOrphans(event.target.checked)}
-          />
+          <input type="checkbox" checked={showOrphans} onChange={(event) => setShowOrphans(event.target.checked)} />
           Unlinked notes
         </label>
       </header>
       <div className="min-h-0 flex-1">
         {data && spaceId ? (
           data.nodes.length ? (
-            <GraphView
-              data={data}
-              spaceId={spaceId}
-              search={search}
-              showTags={showTags}
-              showOrphans={showOrphans}
-            />
+            <GraphView data={data} spaceId={spaceId} search={search} showTags={showTags} showOrphans={showOrphans} />
           ) : (
             <p className="text-muted-foreground mt-16 text-center text-sm">
               No notes yet. Write a note and link it to another with [[ to see it here.

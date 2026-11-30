@@ -15,6 +15,7 @@ export type UserEvent =
   | { type: 'change'; spaceId: string; seq: number }
   | { type: 'notifications' }
   | { type: 'spaces' }
+  | { type: 'prefs' }
   | { type: 'draft'; folderId: string };
 
 export type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];

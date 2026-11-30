@@ -547,3 +547,15 @@ export const changes = sqliteTable(
   },
   (t) => [index('changes_space_seq_idx').on(t.spaceId, t.seq)]
 );
+
+// Each account's own preferences, which follow it across devices: for now, which optional features
+// it has switched on or off ({ features: { graph: false, ... } }). Only explicit choices are stored;
+// the app's defaults fill in the rest (see lib/prefs.ts).
+export const userPrefs = sqliteTable('user_prefs', {
+  userId: text('user_id')
+    .primaryKey()
+    .references(() => user.id, { onDelete: 'cascade' }),
+  prefs: text('prefs', { mode: 'json' }).$type<UserPrefs>().notNull().default({}),
+  updatedAt: text('updated_at').notNull(),
+});
+export type UserPrefs = { features?: Partial<Record<string, boolean>> };

@@ -11,6 +11,8 @@ import { userSpaces } from '../lib/data.ts';
 import { clearSpaceCovers } from '../lib/covers.ts';
 import { repairOwnerlessSpaces } from './sharing.ts';
 import { clearItemStorage } from '../lib/files.ts';
+import { loadPrefs, prefsPatchSchema, savePrefs } from '../lib/prefs.ts';
+import { notifyUser } from '../events.ts';
 
 const limitAuthAttempts = rateLimiter(10, 60_000);
 
@@ -96,7 +98,9 @@ export const publicAccountRoutes = new Hono<AppEnv>()
 
 // Routes for the signed-in user.
 export const accountRoutes = new Hono<AppEnv>()
-  .get('/me', (c) => c.json({ user: publicUser(c.var.user), spaces: userSpaces(c.var.user.id) }))
+  .get('/me', (c) =>
+    c.json({ user: publicUser(c.var.user), spaces: userSpaces(c.var.user.id), prefs: loadPrefs(c.var.user.id) })
+  )
   // A browser-extension token can't change the account.
   .use('/me/*', async (c, next) => {
     requireSession(c);
@@ -105,6 +109,13 @@ export const accountRoutes = new Hono<AppEnv>()
   .use('/me', async (c, next) => {
     if (c.req.method !== 'GET') requireSession(c);
     await next();
+  })
+  // Preferences that follow the account across devices (which optional features are on).
+  .get('/me/prefs', (c) => c.json(loadPrefs(c.var.user.id)))
+  .patch('/me/prefs', async (c) => {
+    const prefs = savePrefs(c.var.user.id, parseInput(prefsPatchSchema, await c.req.json()));
+    notifyUser(c.var.user.id, { type: 'prefs' });
+    return c.json(prefs);
   })
   .patch('/me/username', async (c) => {
     const { username } = parseInput(z.object({ username: usernameSchema }), await c.req.json());

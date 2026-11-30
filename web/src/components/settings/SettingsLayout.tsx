@@ -1,0 +1,172 @@
+import { ChevronLeft, ChevronRight, X } from 'lucide-react';
+import type { ComponentType, ReactNode } from 'react';
+import { Button } from '@/components/ui/button';
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
+import { cn } from '@/lib/utils';
+
+// The settings layout shared by Settings and Space settings: sections listed on the left, the chosen
+// one on the right. Phones get the list first and drill into a section, with a back button.
+
+export type SectionDef<Id extends string> = {
+  id: Id;
+  label: string;
+  description: string;
+  icon: ComponentType<{ className?: string }>;
+  tone?: 'destructive';
+};
+
+export function SettingsDialogShell<Id extends string>({
+  open,
+  onOpenChange,
+  title,
+  sections,
+  active,
+  drilled,
+  onSelect,
+  onBack,
+  children,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  title: string;
+  sections: SectionDef<Id>[];
+  active: Id;
+  // Phones: a section is open (otherwise the list shows).
+  drilled: boolean;
+  onSelect: (id: Id) => void;
+  onBack: () => void;
+  children: ReactNode;
+}) {
+  const current = sections.find((section) => section.id === active) ?? sections[0];
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent
+        showCloseButton={false}
+        className="flex h-[min(680px,88svh)] flex-col gap-0 overflow-hidden p-0 sm:max-w-3xl max-sm:h-svh max-sm:max-w-none max-sm:rounded-none max-sm:ring-0"
+      >
+        <div className="flex min-h-0 flex-1">
+          <nav
+            aria-label={`${title} sections`}
+            className={cn(
+              'flex w-52 shrink-0 flex-col gap-0.5 border-r p-2 max-sm:w-full max-sm:border-r-0',
+              drilled && 'max-sm:hidden'
+            )}
+          >
+            <div className="flex items-center justify-between px-2 pt-1 pb-3 sm:pb-2">
+              <DialogTitle className="text-base font-semibold">{title}</DialogTitle>
+              <DialogClose asChild>
+                <Button variant="ghost" size="icon" className="size-10 sm:hidden" aria-label="Close">
+                  <X />
+                </Button>
+              </DialogClose>
+            </div>
+            <DialogDescription className="sr-only">{sections.map((s) => s.label).join(', ')}</DialogDescription>
+            {sections.map((section) => {
+              const Icon = section.icon;
+              const selected = section.id === current.id;
+              return (
+                <button
+                  key={section.id}
+                  type="button"
+                  aria-current={selected ? 'page' : undefined}
+                  onClick={() => onSelect(section.id)}
+                  className={cn(
+                    'flex h-8 items-center gap-2 rounded-md px-2 text-left text-sm transition-colors duration-(--duration-fast) max-sm:h-11',
+                    'hover:bg-muted',
+                    selected && 'sm:bg-muted sm:font-medium',
+                    section.tone === 'destructive' && 'text-destructive'
+                  )}
+                >
+                  <Icon className={cn('size-4 shrink-0', section.tone !== 'destructive' && 'text-muted-foreground')} />
+                  <span className="flex-1">{section.label}</span>
+                  <ChevronRight className="text-muted-foreground size-4 sm:hidden" />
+                </button>
+              );
+            })}
+          </nav>
+          <div className={cn('flex min-w-0 flex-1 flex-col', !drilled && 'max-sm:hidden')}>
+            <header className="flex shrink-0 items-start gap-1 px-6 pt-5 pb-4 max-sm:px-2 max-sm:pt-2">
+              <Button variant="ghost" size="icon" className="size-10 sm:hidden" aria-label="Back" onClick={onBack}>
+                <ChevronLeft />
+              </Button>
+              <div className="min-w-0 flex-1 max-sm:pt-1.5">
+                <h2 className="text-base font-semibold">{current.label}</h2>
+                <p className="text-muted-foreground mt-0.5 text-sm">{current.description}</p>
+              </div>
+              <DialogClose asChild>
+                <Button variant="ghost" size="icon-sm" className="-mt-1 -mr-3 max-sm:hidden" aria-label="Close">
+                  <X />
+                </Button>
+              </DialogClose>
+            </header>
+            {/* A new section fades in. */}
+            <div
+              key={current.id}
+              className="animate-in fade-in-0 min-h-0 flex-1 overflow-y-auto px-6 pb-6 duration-(--duration-base) ease-(--ease-out-soft) max-sm:px-4"
+            >
+              {children}
+            </div>
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+// A titled group of rows (or free content) inside a section.
+export function SettingsGroup({
+  title,
+  description,
+  children,
+  className,
+}: {
+  title?: string;
+  description?: ReactNode;
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <section className="mt-6 grid gap-2 first:mt-0">
+      {(title || description) && (
+        <div>
+          {title && <h3 className="text-sm font-medium">{title}</h3>}
+          {description && <p className="text-muted-foreground mt-0.5 text-sm">{description}</p>}
+        </div>
+      )}
+      {/* Rows are divided by hairlines; a className (free content) replaces that. */}
+      <div className={cn('rounded-xl border', className ?? 'divide-y')}>{children}</div>
+    </section>
+  );
+}
+
+// One setting: what it is on the left, its control on the right. `stacked` puts a wide control
+// (a form, a list) underneath instead.
+export function SettingsRow({
+  label,
+  help,
+  htmlFor,
+  stacked = false,
+  children,
+}: {
+  label: ReactNode;
+  help?: ReactNode;
+  htmlFor?: string;
+  stacked?: boolean;
+  children?: ReactNode;
+}) {
+  return (
+    <div className={cn('flex gap-x-6 gap-y-3 px-4 py-3', stacked ? 'flex-col' : 'items-center')}>
+      <div className="min-w-0 flex-1">
+        {htmlFor ? (
+          <label htmlFor={htmlFor} className="text-sm font-medium">
+            {label}
+          </label>
+        ) : (
+          <div className="text-sm font-medium">{label}</div>
+        )}
+        {help && <div className="text-muted-foreground mt-0.5 text-sm">{help}</div>}
+      </div>
+      {children && <div className={cn(stacked ? 'w-full' : 'shrink-0')}>{children}</div>}
+    </div>
+  );
+}
