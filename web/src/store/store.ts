@@ -298,10 +298,13 @@ document.addEventListener('visibilitychange', () => {
 window.addEventListener('pagehide', disconnect);
 window.addEventListener('pageshow', connect);
 
-export async function createSpace(name: string): Promise<Space | undefined> {
+export async function createSpace(name: string, kind: 'personal' | 'shared' = 'shared'): Promise<Space | undefined> {
   const id = newId();
-  const space = await save([id], () => api.post<Space>('/spaces', { id, name }));
-  if (space) set((state) => ({ spaces: [...state.spaces, space] }));
+  const space = await save([id], () => api.post<Space>('/spaces', { id, name, kind }));
+  if (space) {
+    set((state) => ({ spaces: [...state.spaces, space] }));
+    void refreshSpaces();
+  }
   return space;
 }
 
@@ -380,6 +383,37 @@ export async function shareFolder(id: string, options: { enabled: boolean; notes
   const folder = await save([id], () => api.patch<Folder>(`/folders/${id}/share`, options));
   if (folder) set((state) => ({ folders: { ...state.folders, [id]: folder } }));
   return folder;
+}
+
+// Personal ⇄ Shared (owners). Making it Personal removes everyone else and cancels invitations.
+export async function setSpaceKind(id: string, kind: 'personal' | 'shared') {
+  try {
+    const result = await api.post<{ space: Space; removed: number; cancelled: number }>(`/spaces/${id}/kind`, { kind });
+    await refreshSpaces();
+    return result;
+  } catch (error) {
+    toast.error(error instanceof ApiError ? error.message : 'Couldn’t change the space type');
+    return undefined;
+  }
+}
+
+// Moves folders (with everything in them) and items into another space. The open space hears about
+// it through its change log, like any other change.
+export async function moveToSpace(input: {
+  spaceId: string;
+  folderIds?: string[];
+  itemIds?: string[];
+  targetFolderId?: string | null;
+}) {
+  try {
+    const result = await api.post<{ folders: number; items: number; tagsCreated: number }>('/move-to-space', input);
+    set({ selection: [] });
+    await catchUp();
+    return result;
+  } catch (error) {
+    toast.error(error instanceof ApiError ? error.message : 'Couldn’t move it');
+    return undefined;
+  }
 }
 
 // Whether the signed-in account can change things in the open space (viewers can't).

@@ -3,6 +3,7 @@ import {
   ArchiveRestore,
   Ban,
   FolderPlus,
+  FolderSync,
   Globe,
   Palette,
   Pencil,
@@ -20,7 +21,7 @@ import type { Folder } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { createFolder, trashFolder, updateFolder, useCanEdit } from '@/store/store';
 import { startPresenting } from '@/lib/present';
-import { askRunAgain, askShareFolder, focusFolderTitle, setExpanded } from '@/store/ui';
+import { askMoveToSpace, askRunAgain, askShareFolder, focusFolderTitle, setExpanded } from '@/store/ui';
 
 // The same actions appear in the "…" menu and the right-click menu; each passes in its own menu parts.
 type MenuParts = {
@@ -134,6 +135,9 @@ export function FolderMenuItems({
       </Item>
       <Item onSelect={() => askRunAgain(folder.id)}>
         <Repeat /> Run again…
+      </Item>
+      <Item onSelect={() => askMoveToSpace({ folderIds: [folder.id], itemIds: [] })}>
+        <FolderSync /> Move to space…
       </Item>
       <Item onSelect={() => askShareFolder(folder.id)}>
         <Globe /> {folder.shareToken ? 'Public link (on)…' : 'Share a public link…'}

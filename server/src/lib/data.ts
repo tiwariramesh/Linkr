@@ -1,6 +1,17 @@
-import { and, desc, eq, gt, inArray, max } from 'drizzle-orm';
+import { and, desc, eq, gt, inArray, max, sql } from 'drizzle-orm';
 import { db } from '../db/client.ts';
-import { changes, files, folders, highlights, items, itemTags, spaceMembers, spaces, tags } from '../db/schema.ts';
+import {
+  changes,
+  files,
+  folders,
+  highlights,
+  items,
+  itemTags,
+  spaceMembers,
+  spaces,
+  tags,
+  user,
+} from '../db/schema.ts';
 
 type ItemRow = typeof items.$inferSelect;
 type FolderRow = typeof folders.$inferSelect;
@@ -17,6 +28,7 @@ export const spaceWire = (space: SpaceRow, role: string) => ({
   icon: space.icon,
   color: space.color,
   kind: space.kind,
+  primary: space.primary,
   role,
   createdAt: space.createdAt,
   updatedAt: space.updatedAt,
@@ -139,14 +151,40 @@ export function getItemWire(itemId: string) {
 // ---- Spaces for a user ----
 
 export function userSpaces(userId: string) {
-  return db
+  const rows = db
     .select({ space: spaces, role: spaceMembers.role })
     .from(spaceMembers)
     .innerJoin(spaces, eq(spaces.id, spaceMembers.spaceId))
     .where(eq(spaceMembers.userId, userId))
     .orderBy(spaces.createdAt)
-    .all()
-    .map(({ space, role }) => spaceWire(space, role));
+    .all();
+  // Who is in each space, for the avatars in the switcher (owners first, then by joining).
+  const people = new Map<string, { userId: string; username: string }[]>();
+  const ids = rows.map((row) => row.space.id);
+  if (ids.length) {
+    const found = db
+      .select({
+        spaceId: spaceMembers.spaceId,
+        userId: user.id,
+        username: user.username,
+        name: user.name,
+        display: user.displayUsername,
+      })
+      .from(spaceMembers)
+      .innerJoin(user, eq(user.id, spaceMembers.userId))
+      .where(inArray(spaceMembers.spaceId, ids))
+      .orderBy(sql`${spaceMembers.role} = 'owner' desc`, spaceMembers.createdAt)
+      .all();
+    for (const row of found) {
+      const list = people.get(row.spaceId) ?? [];
+      list.push({ userId: row.userId, username: row.display ?? row.username ?? row.name });
+      people.set(row.spaceId, list);
+    }
+  }
+  return rows.map(({ space, role }) => {
+    const members = people.get(space.id) ?? [];
+    return { ...spaceWire(space, role), memberCount: members.length, members: members.slice(0, 5) };
+  });
 }
 
 export function currentSeq(spaceId: string): number {
@@ -190,11 +228,34 @@ export function changesSince(spaceId: string, since: number) {
   for (const row of touched) ids[row.entity].push(row.id);
 
   const found = {
-    folders: ids.folder.length ? db.select().from(folders).where(inArray(folders.id, ids.folder)).all() : [],
-    items: ids.item.length ? db.select().from(items).where(inArray(items.id, ids.item)).all() : [],
-    tags: ids.tag.length ? db.select().from(tags).where(inArray(tags.id, ids.tag)).all() : [],
+    // Only rows still in this space: one moved to another space reads as deleted here.
+    folders: ids.folder.length
+      ? db
+          .select()
+          .from(folders)
+          .where(and(inArray(folders.id, ids.folder), eq(folders.spaceId, spaceId)))
+          .all()
+      : [],
+    items: ids.item.length
+      ? db
+          .select()
+          .from(items)
+          .where(and(inArray(items.id, ids.item), eq(items.spaceId, spaceId)))
+          .all()
+      : [],
+    tags: ids.tag.length
+      ? db
+          .select()
+          .from(tags)
+          .where(and(inArray(tags.id, ids.tag), eq(tags.spaceId, spaceId)))
+          .all()
+      : [],
     highlights: ids.highlight.length
-      ? db.select().from(highlights).where(inArray(highlights.id, ids.highlight)).all()
+      ? db
+          .select()
+          .from(highlights)
+          .where(and(inArray(highlights.id, ids.highlight), eq(highlights.spaceId, spaceId)))
+          .all()
       : [],
   };
   const missing = (requested: string[], rows: { id: string }[]) => {
@@ -205,7 +266,7 @@ export function changesSince(spaceId: string, since: number) {
 
   return {
     seq: currentSeq(spaceId),
-    space: space ? { id: space.id, name: space.name, icon: space.icon, color: space.color } : null,
+    space: space ? { id: space.id, name: space.name, icon: space.icon, color: space.color, kind: space.kind } : null,
     folders: found.folders.map(folderWire),
     items: itemsWire(found.items),
     tags: found.tags.map(tagWire),

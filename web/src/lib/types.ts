@@ -9,8 +9,14 @@ export type Space = {
   name: string;
   icon: string | null;
   color: ColorName;
+  // 'team' is shown as "Shared" (the stored word stays 'team').
   kind: 'personal' | 'team';
   role: 'owner' | 'editor' | 'viewer';
+  // The Personal space made at sign-up, which can't be deleted.
+  primary?: boolean;
+  // From /me: how many people are in it, and the first few of them.
+  memberCount?: number;
+  members?: { userId: string; username: string }[];
 };
 
 export type FolderView = { layout?: 'cards' | 'list'; sort?: SortMode };

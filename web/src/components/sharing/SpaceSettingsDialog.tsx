@@ -10,7 +10,8 @@ import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { api, ApiError } from '@/lib/api';
 import type { Member, PendingInvite, Role, Space } from '@/lib/types';
-import { createSpace, refreshSpaces, updateSpace, useStore } from '@/store/store';
+import { refreshSpaces, updateSpace, useStore } from '@/store/store';
+import { SpaceTypeSetting } from '@/components/sharing/SpaceType';
 import { askShareFolder, openSpaceSettings, useUi, type SpaceSettingsSection } from '@/store/ui';
 
 const ROLE_LABELS: Record<Role, string> = {
@@ -20,34 +21,6 @@ const ROLE_LABELS: Record<Role, string> = {
 };
 
 const failed = (error: unknown) => toast.error(error instanceof ApiError ? error.message : 'Something went wrong');
-
-// A Personal space is private by design; sharing starts with a separate shared space.
-function PersonalSpace() {
-  const [name, setName] = useState('');
-  const create = async (event: FormEvent) => {
-    event.preventDefault();
-    const space = await createSpace(name.trim());
-    if (!space) return;
-    openSpaceSettings(false);
-    navigateMain(`/s/${space.id}`);
-    // Straight on to inviting people.
-    requestAnimationFrame(() => openSpaceSettings(true));
-  };
-  return (
-    <div className="grid gap-3">
-      <p className="text-muted-foreground text-sm">
-        Your Personal space is just for you. To work with others, make a shared space and invite them: each person keeps
-        their own account, and everyone sees changes live.
-      </p>
-      <form onSubmit={create} className="flex gap-2">
-        <Input value={name} onChange={(event) => setName(event.target.value)} placeholder="e.g. Science department" />
-        <Button type="submit" disabled={!name.trim()}>
-          Create shared space
-        </Button>
-      </form>
-    </div>
-  );
-}
 
 function MembersSection({ space }: { space: Space }) {
   const me = useStore((state) => state.user);
@@ -270,17 +243,16 @@ function GeneralSection({ space }: { space: Space }) {
           <span className="text-muted-foreground text-sm">{space.name}</span>
         )}
       </SettingsRow>
-      {/* The slot for the space's type (Personal or Shared). */}
-      <SettingsRow
-        label="Type"
-        help={
-          space.kind === 'personal'
-            ? 'Just for you. To work with others, make a shared space.'
-            : 'Shared with the people under Members.'
-        }
-      >
-        <span className="text-muted-foreground text-sm">{space.kind === 'personal' ? 'Personal' : 'Shared'}</span>
-      </SettingsRow>
+      <div className="px-4 py-3">
+        {/* Personal or Shared; making it Shared moves on to Members to invite people. */}
+        <SpaceTypeSetting
+          space={space}
+          onShared={() => {
+            useUi.setState({ spaceSettingsPick: { section: 'members', drilled: true } });
+            setTimeout(() => document.getElementById('invite-login')?.focus(), 150);
+          }}
+        />
+      </div>
     </SettingsGroup>
   );
 }
@@ -358,8 +330,8 @@ function DangerSection({ space }: { space: Space }) {
   };
   return (
     <SettingsGroup title="Danger zone">
-      {space.kind === 'personal' ? (
-        <SettingsRow label="Your Personal space" help="It can’t be left or deleted." />
+      {space.primary ? (
+        <SettingsRow label="Your first Personal space" help="It can’t be left or deleted." />
       ) : (
         <SettingsRow label="Leave this space" help="You’ll need a new invitation to come back.">
           <Button
@@ -420,8 +392,10 @@ export function SpaceSettingsDialog() {
       {section === 'general' && <GeneralSection key={space.id} space={space} />}
       {section === 'members' &&
         (personal ? (
-          <SettingsGroup title="Share your work" className="p-4">
-            <PersonalSpace />
+          <SettingsGroup title="Only you" className="p-4">
+            <p className="text-muted-foreground text-sm">
+              This Personal space is private to you. Make it Shared under General to invite people.
+            </p>
           </SettingsGroup>
         ) : (
           <MembersSection key={space.id} space={space} />

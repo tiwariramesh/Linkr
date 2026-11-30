@@ -8,7 +8,8 @@ import { reindexNote } from './lib/note-index.ts';
 // Their devices fetch everything after the last sequence number they saw.
 
 export type Entity = 'space' | 'folder' | 'item' | 'tag' | 'highlight';
-export type Change = { entity: Entity; id: string; op?: 'upsert' | 'delete' };
+// `spaceId` logs the change in another space than mutate()'s own (moving content between spaces).
+export type Change = { entity: Entity; id: string; op?: 'upsert' | 'delete'; spaceId?: string };
 // What a signed-in tab hears about over /api/events: a space it can see changed, or something about
 // the account itself (notifications, which spaces it belongs to, its private drafts).
 export type UserEvent =
@@ -49,7 +50,7 @@ export function notifyUser(userId: string, event: UserEvent) {
  * Returns whatever `work` returns.
  */
 export function mutate<T>(spaceId: string, actorId: string | null, work: (tx: Tx, touch: (c: Change) => void) => T): T {
-  let lastSeq = 0;
+  const lastSeq = new Map<string, number>();
   const result = db.transaction((tx) => {
     const touched: Change[] = [];
     const value = work(tx, (change) => touched.push(change));
@@ -69,13 +70,20 @@ export function mutate<T>(spaceId: string, actorId: string | null, work: (tx: Tx
     for (const change of touched) {
       const row = tx
         .insert(changes)
-        .values({ spaceId, entity: change.entity, entityId: change.id, op: change.op ?? 'upsert', actorId, at })
+        .values({
+          spaceId: change.spaceId ?? spaceId,
+          entity: change.entity,
+          entityId: change.id,
+          op: change.op ?? 'upsert',
+          actorId,
+          at,
+        })
         .returning({ seq: changes.seq })
         .get();
-      lastSeq = row.seq;
+      lastSeq.set(change.spaceId ?? spaceId, row.seq);
     }
     return value;
   });
-  if (lastSeq > 0) notifySpace(spaceId, lastSeq);
+  for (const [space, seq] of lastSeq) notifySpace(space, seq);
   return result;
 }

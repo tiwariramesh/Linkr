@@ -34,6 +34,9 @@ import { openPalette, setMobileNav, useUi } from '@/store/ui';
 // Dialogs load on first use, keeping the first page load small.
 const ItemDialog = lazy(() => import('@/components/items/ItemDialog').then((m) => ({ default: m.ItemDialog })));
 const MoveDialog = lazy(() => import('@/components/items/MoveDialog').then((m) => ({ default: m.MoveDialog })));
+const MoveToSpaceDialog = lazy(() =>
+  import('@/components/items/MoveToSpaceDialog').then((m) => ({ default: m.MoveToSpaceDialog }))
+);
 const SettingsDialog = lazy(() =>
   import('@/components/settings/SettingsDialog').then((m) => ({ default: m.SettingsDialog }))
 );
@@ -106,6 +109,7 @@ export function AppShell() {
   const mobileNavOpen = useUi((state) => state.mobileNavOpen);
   const editing = useUi((state) => state.editingItemId !== null);
   const moving = useUi((state) => state.movingItemIds !== null);
+  const movingToSpace = useUi((state) => state.movingToSpace !== null);
   const settingsOpen = useUi((state) => state.settingsOpen);
   const paletteOpen = useUi((state) => state.paletteOpen);
   const runningAgain = useUi((state) => state.runAgainFolderId !== null);
@@ -276,6 +280,7 @@ export function AppShell() {
       <Suspense>
         {editing && <ItemDialog />}
         {moving && <MoveDialog />}
+        {movingToSpace && <MoveToSpaceDialog />}
         {settingsOpen && <SettingsDialog />}
         {paletteUsed && <CommandPalette />}
         {runningAgain && <RunAgainDialog />}

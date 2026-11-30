@@ -11,6 +11,8 @@ type Ui = {
   // Phones show the list of sections first; a deep link (or a tap) opens one straight away.
   settingsDrilled: boolean;
   movingItemIds: string[] | null;
+  // "Move to space…": the folders or items being moved to another space (its dialog is open).
+  movingToSpace: { folderIds: string[]; itemIds: string[] } | null;
   mobileNavOpen: boolean;
   // A just-created folder whose title should be focused for typing.
   focusTitleFolderId: string | null;
@@ -43,6 +45,7 @@ export const useUi = create<Ui>(() => ({
   settingsTab: 'account',
   settingsDrilled: false,
   movingItemIds: null,
+  movingToSpace: null,
   mobileNavOpen: false,
   focusTitleFolderId: null,
   focusTitleItemId: null,
@@ -65,6 +68,7 @@ export const openSettings = (section?: SettingsSection) =>
   useUi.setState({ settingsOpen: true, settingsTab: section ?? 'account', settingsDrilled: !!section });
 export const closeSettings = () => useUi.setState({ settingsOpen: false });
 export const askMoveItems = (ids: string[] | null) => useUi.setState({ movingItemIds: ids });
+export const askMoveToSpace = (moving: Ui['movingToSpace']) => useUi.setState({ movingToSpace: moving });
 export const setMobileNav = (open: boolean) => useUi.setState({ mobileNavOpen: open });
 export const focusFolderTitle = (id: string | null) => useUi.setState({ focusTitleFolderId: id });
 export const focusItemTitle = (id: string | null) => useUi.setState({ focusTitleItemId: id });
