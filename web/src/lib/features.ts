@@ -39,13 +39,16 @@ export const FEATURES: FeatureDef[] = [
 ];
 
 type Choices = Partial<Record<FeatureName, boolean>>;
-export type Prefs = { features?: Choices };
+// What writing with a text file means, once someone ticked “Remember for …” (lib/document-files.ts).
+export type DocFormat = 'md' | 'txt' | 'docx';
+export type DocChoice = 'file' | 'copy' | 'beside';
+export type Prefs = { features?: Choices; docChoice?: Partial<Record<DocFormat, DocChoice>> };
 
 const KEY = 'linkr-prefs';
 
-function readCache(): Choices {
+function readCache(): Prefs {
   try {
-    return (JSON.parse(localStorage.getItem(KEY) ?? '{}') as Prefs).features ?? {};
+    return JSON.parse(localStorage.getItem(KEY) ?? '{}') as Prefs;
   } catch {
     return {};
   }
@@ -53,13 +56,16 @@ function readCache(): Choices {
 
 function writeCache(features: Choices) {
   try {
-    localStorage.setItem(KEY, JSON.stringify({ features }));
+    localStorage.setItem(KEY, JSON.stringify({ features, docChoice: usePrefs.getState().docChoice }));
   } catch {
     // storage blocked: the server copy still applies on the next visit
   }
 }
 
-export const usePrefs = create<{ features: Choices }>(() => ({ features: readCache() }));
+export const usePrefs = create<{ features: Choices; docChoice: NonNullable<Prefs['docChoice']> }>(() => {
+  const cached = readCache();
+  return { features: cached.features ?? {}, docChoice: cached.docChoice ?? {} };
+});
 
 const resolve = (features: Choices, name: FeatureName) =>
   features[name] ?? FEATURES.find((feature) => feature.name === name)?.default ?? true;
@@ -73,7 +79,7 @@ export const isFeatureOn = (name: FeatureName) => resolve(usePrefs.getState().fe
 // The server's copy (from /me, or after another device changed it) wins over the cache.
 export function receivePrefs(prefs: Prefs | undefined) {
   const features = prefs?.features ?? {};
-  usePrefs.setState({ features });
+  usePrefs.setState({ features, docChoice: prefs?.docChoice ?? {} });
   writeCache(features);
 }
 
@@ -98,5 +104,21 @@ export async function setFeature(name: FeatureName, on: boolean) {
     usePrefs.setState({ features: before });
     writeCache(before);
     return false;
+  }
+}
+
+export const rememberedDocChoice = (format: DocFormat) => usePrefs.getState().docChoice[format];
+
+// null forgets it. Shown at once; the server's answer settles it.
+export async function rememberDocChoice(format: DocFormat, choice: DocChoice | null) {
+  const docChoice = { ...usePrefs.getState().docChoice };
+  if (choice) docChoice[format] = choice;
+  else delete docChoice[format];
+  usePrefs.setState({ docChoice });
+  writeCache(usePrefs.getState().features);
+  try {
+    receivePrefs(await api.patch<Prefs>('/me/prefs', { docChoice: { [format]: choice } }));
+  } catch {
+    // offline: kept on this device for now
   }
 }

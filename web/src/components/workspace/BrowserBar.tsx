@@ -1,3 +1,4 @@
+import { documentFormat, startWriting } from '@/lib/document-files';
 import { BookOpen, ExternalLink, FolderOpen, Globe, History, Menu, MonitorUp, NotebookPen } from 'lucide-react';
 import { Fragment, useMemo, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
@@ -371,7 +372,14 @@ export function ModeChip({ info, compact }: { info: PageInfo; compact?: boolean 
     <DropdownMenu>
       <DropdownMenuTrigger asChild>{chip}</DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-80 p-1.5">
-        <DropdownMenuRadioGroup value={mode} onValueChange={(value) => setPageMode(modeKey, value as PageMode)}>
+        <DropdownMenuRadioGroup
+          value={mode}
+          onValueChange={(value) => {
+            // Writing with a text file (.md, .docx, .txt) first asks what that means.
+            if (value === 'write' && item && documentFormat(item)) return void startWriting(item);
+            setPageMode(modeKey, value as PageMode);
+          }}
+        >
           {option(
             'write',
             'Editing',

@@ -79,6 +79,8 @@ export type Item = {
   frameable: boolean | null;
   file: FileInfo | null;
   tagIds: string[];
+  // Who added it (null once they leave, or for items made before this was sent).
+  createdBy?: string | null;
   createdAt: string;
   updatedAt: string;
   deletedAt: string | null;

@@ -114,6 +114,19 @@ describe('Linkr API', () => {
     }
     assert.deepEqual((await pia.call('GET', '/api/me/prefs')).body, { features: { graph: true, dailyNotes: false } });
 
+    // What writing with a text file means, remembered per kind of file; null forgets it.
+    const docs = await pia.call('PATCH', '/api/me/prefs', { docChoice: { docx: 'beside', md: 'file' } });
+    assert.equal(docs.status, 200, JSON.stringify(docs.body));
+    assert.deepEqual(docs.body.docChoice, { docx: 'beside', md: 'file' });
+    assert.deepEqual(docs.body.features, { graph: true, dailyNotes: false }, 'features are left as they were');
+    const forgot = await pia.call('PATCH', '/api/me/prefs', { docChoice: { md: null, txt: 'copy' } });
+    assert.deepEqual(forgot.body.docChoice, { docx: 'beside', txt: 'copy' });
+    for (const body of [{ docChoice: { pdf: 'file' } }, { docChoice: { md: 'rewrite' } }, { docChoice: 'file' }]) {
+      assert.equal((await pia.call('PATCH', '/api/me/prefs', body)).status, 422, JSON.stringify(body));
+    }
+    await pia.call('PATCH', '/api/me/prefs', { docChoice: { docx: null, txt: null } });
+    assert.deepEqual((await pia.call('GET', '/api/me/prefs')).body, { features: { graph: true, dailyNotes: false } });
+
     // Someone else's choices are their own.
     assert.deepEqual((await ole.call('GET', '/api/me/prefs')).body, { features: {} });
     assert.deepEqual((await ole.call('GET', '/api/me')).body.prefs, { features: {} });
@@ -1420,7 +1433,24 @@ describe('Linkr API', () => {
     assert.notEqual(put.body.file.id, oldFile);
     assert.equal(put.body.file.size, 14);
     assert.equal((await send('GET', `/api/files/${put.body.file.id}`)).bytes.toString(), '# Plan, edited');
-    assert.equal((await send('GET', `/api/files/${oldFile}`)).status, 404, 'the old version goes');
+    // The old version is kept as an earlier version, still downloadable.
+    assert.equal((await send('GET', `/api/files/${oldFile}`)).bytes.toString(), '# Plan', 'the old version is kept');
+    const versions = (await call('GET', `/api/items/${up.body.id}/file/versions`)).body;
+    assert.deepEqual(
+      versions.map((v: { id: string; name: string }) => [v.id, v.name]),
+      [[oldFile, 'plan.md']]
+    );
+    // Only the last few are kept.
+    for (let round = 0; round < 6; round++) {
+      const next = await send('PUT', `/api/items/${up.body.id}/file?name=plan.md`, Buffer.from(`v${round}`), 'text/markdown');
+      assert.equal(next.status, 200);
+    }
+    const kept = (await call('GET', `/api/items/${up.body.id}/file/versions`)).body;
+    assert.equal(kept.length, 5);
+    assert.ok(!kept.some((v: { id: string }) => v.id === oldFile), 'the oldest version went');
+    assert.equal((await send('GET', `/api/files/${oldFile}`)).status, 404);
+    // Items say who added them.
+    assert.equal(typeof put.body.createdBy, 'string');
     const note = (await call('POST', '/api/items', { spaceId, kind: 'note', title: 'Not a file' })).body;
     assert.equal(
       (await send('PUT', `/api/items/${note.id}/file?name=x.md`, Buffer.from('x'), 'text/markdown')).status,

@@ -562,4 +562,8 @@ export const userPrefs = sqliteTable('user_prefs', {
   prefs: text('prefs', { mode: 'json' }).$type<UserPrefs>().notNull().default({}),
   updatedAt: text('updated_at').notNull(),
 });
-export type UserPrefs = { features?: Partial<Record<string, boolean>> };
+export type UserPrefs = {
+  features?: Partial<Record<string, boolean>>;
+  // Per kind of text file (md, txt, docx): 'file', 'copy' or 'beside' (see lib/prefs.ts).
+  docChoice?: Partial<Record<string, string>>;
+};

@@ -1,13 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router';
 import { ItemNotes } from '@/components/editor/Notes';
+import { ItemBody, useNotesInBody } from '@/components/item-body/ItemBody';
 import { countWords, NoteSurface, type Crumb } from '@/components/editor/NoteSurface';
 import { Favicon } from '@/components/items/ItemParts';
 import { PanelArea } from '@/components/panels/PanelArea';
-import { defaultMode, Preview } from '@/components/preview/Preview';
+import { defaultMode } from '@/components/preview/Preview';
 import { usePane, isFocusedPane } from '@/components/workspace/pane';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import { documentFormat, startWriting } from '@/lib/document-files';
 import { hostOf } from '@/lib/format';
 import { externalUrl, itemPath, itemSubtitle } from '@/lib/items';
 import { navigateTo } from '@/lib/navigation';
@@ -167,7 +169,10 @@ function ItemView() {
       const { previous: before, next: after, mode: current, canEdit: may } = keys.current;
       if (event.altKey && !event.ctrlKey && !event.metaKey && event.code === 'KeyM') {
         event.preventDefault();
-        if (may) setPageMode(itemId, current === 'read' ? 'write' : 'read');
+        const shown = useStore.getState().items[itemId];
+        // Writing with a text file first asks what that means (lib/document-files.ts).
+        if (may && current === 'read' && shown && documentFormat(shown)) startWriting(shown);
+        else if (may) setPageMode(itemId, current === 'read' ? 'write' : 'read');
         return;
       }
       if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
@@ -177,6 +182,8 @@ function ItemView() {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [pane, itemId]);
+
+  const notesInBody = useNotesInBody(item, item?.kind === 'note' || mode === 'write');
 
   if (!ready) {
     return (
@@ -204,23 +211,22 @@ function ItemView() {
   const isNote = item.kind === 'note';
   const writing = isNote || mode === 'write';
 
+  const panelKind = isNote ? 'note' : notesInBody ? 'item-view' : writing ? 'item-write' : 'item-read';
+
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex min-h-0 flex-1">
         {/* Keyed by mode so switching cross-fades the new view in (opacity only, nothing moves). */}
         <section key={mode} className="animate-in fade-in min-h-0 min-w-0 flex-1 duration-150 ease-(--ease-out-soft)">
-          {writing ? (
-            <WritePage item={item} editable={canEdit && mode === 'write'} />
-          ) : (
-            <Preview item={item} mode={linkMode} onModeChange={(next) => setLinkMode(item.id, next)} />
-          )}
+          <ItemBody
+            item={item}
+            writing={writing}
+            linkMode={linkMode}
+            onModeChange={(next) => setLinkMode(item.id, next)}
+            writePage={<WritePage item={item} editable={canEdit && mode === 'write'} />}
+          />
         </section>
-        <PanelArea
-          kind={isNote ? 'note' : writing ? 'item-write' : 'item-read'}
-          item={item}
-          folder={folder}
-          docKey={writing ? `item:${item.id}` : undefined}
-        />
+        <PanelArea kind={panelKind} item={item} folder={folder} docKey={writing ? `item:${item.id}` : undefined} />
       </div>
     </div>
   );

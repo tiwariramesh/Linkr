@@ -1,13 +1,13 @@
 import fs from 'node:fs';
 import { Readable } from 'node:stream';
-import { eq } from 'drizzle-orm';
+import { and, desc, eq, ne } from 'drizzle-orm';
 import { Hono, type Context } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod';
 import { config } from '../config.ts';
 import { db, nowIso } from '../db/client.ts';
 import { files, items } from '../db/schema.ts';
-import { mutate } from '../events.ts';
+import { mutate, type Tx } from '../events.ts';
 import { HttpError, parseInput, type AppEnv } from '../http.ts';
 import { assertFolderInSpace, loadItem, requireRole } from '../lib/access.ts';
 import { getItemWire } from '../lib/data.ts';
@@ -26,6 +26,17 @@ import { idSchema, newId } from '../lib/ids.ts';
 import { UPLOAD_THUMBNAIL, writeCachedImage } from '../lib/images.ts';
 import { queuePdfText } from '../lib/pdf-text.ts';
 import { isValidPosition, itemPositionsAtTop } from '../lib/positions.ts';
+
+// Earlier versions of a replaced file kept for download (newest first).
+const KEPT_VERSIONS = 5;
+function earlierVersions(itemId: string, currentId: string, from: Pick<Tx, 'select'> = db) {
+  return from
+    .select()
+    .from(files)
+    .where(and(eq(files.itemId, itemId), ne(files.id, currentId)))
+    .orderBy(desc(files.createdAt), desc(files.id))
+    .all();
+}
 
 const THUMBNAIL_TYPES = ['image/webp', 'image/jpeg', 'image/png'];
 
@@ -158,7 +169,8 @@ export const fileRoutes = new Hono<AppEnv>()
     return c.json(getItemWire(id), 201);
   })
   // Replaces an uploaded file with a new version (a .md or .docx saved back from its notes). The
-  // raw file is the body; ?name= is its new name. The old copy is removed once the new one is in.
+  // raw file is the body; ?name= is its new name. The old copy is kept as an earlier version (the
+  // last few are kept; older ones are removed).
   .put('/items/:id/file', async (c) => {
     const item = loadItem(c.var.user.id, c.req.param('id'), 'editor');
     const old = item.fileId ? db.select().from(files).where(eq(files.id, item.fileId)).get() : undefined;
@@ -179,16 +191,27 @@ export const fileRoutes = new Hono<AppEnv>()
       throw new HttpError(422, 'The file is empty');
     }
     const now = nowIso();
-    mutate(item.spaceId, c.var.user.id, (tx, touch) => {
+    const stale = mutate(item.spaceId, c.var.user.id, (tx, touch) => {
       tx.insert(files)
         .values({ id: fileId, spaceId: item.spaceId, itemId: item.id, name, mime, size, createdBy: c.var.user.id, createdAt: now })
         .run();
       tx.update(items).set({ fileId, kind: kindForMime(mime), updatedAt: now }).where(eq(items.id, item.id)).run();
-      tx.delete(files).where(eq(files.id, old.id)).run();
+      // Beyond the last few, earlier versions go.
+      const old = earlierVersions(item.id, fileId, tx).slice(KEPT_VERSIONS);
+      for (const version of old) tx.delete(files).where(eq(files.id, version.id)).run();
       touch({ entity: 'item', id: item.id });
+      return old;
     });
-    fs.rmSync(filePath(item.id, old.id), { force: true });
+    for (const version of stale) fs.rmSync(filePath(item.id, version.id), { force: true });
     return c.json(getItemWire(item.id));
+  })
+  // The versions a file had before it was last replaced, newest first. Each opens at /files/:id.
+  .get('/items/:id/file/versions', (c) => {
+    const item = loadItem(c.var.user.id, c.req.param('id'), 'viewer');
+    const versions = item.fileId ? earlierVersions(item.id, item.fileId) : [];
+    return c.json(
+      versions.map((file) => ({ id: file.id, name: file.name, mime: file.mime, size: file.size, createdAt: file.createdAt }))
+    );
   })
   // A small preview made by the browser (photos are resized, videos give a frame).
   .put('/items/:id/thumbnail', thumbnailLimit, async (c) => {

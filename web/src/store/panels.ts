@@ -3,7 +3,8 @@ import { create } from 'zustand';
 // The panels on the right of a page (see components/panels). Which one is open, and whether the
 // panel column is open at all, is remembered per kind of page on this device.
 
-export type PanelKind = 'item-read' | 'item-write' | 'note' | 'session' | 'folder';
+// 'item-view': an item whose page shows its notes itself (files, links with notes beside them).
+export type PanelKind = 'item-read' | 'item-write' | 'item-view' | 'note' | 'session' | 'folder';
 export type PanelId =
   | 'notes'
   | 'source'
@@ -36,6 +37,7 @@ const DEFAULTS: State = {
     note: place(false, 'outline'),
     session: place(false, 'outline'),
     folder: place(false, 'highlights'),
+    'item-view': place(false, 'details'),
   },
 };
 
