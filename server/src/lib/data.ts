@@ -1,5 +1,6 @@
 import { and, desc, eq, gt, inArray, max } from 'drizzle-orm';
 import { db } from '../db/client.ts';
+import { dashboardWire } from './dashboards.ts';
 import { changes, files, folders, highlights, items, itemTags, spaceMembers, spaces, tags } from '../db/schema.ts';
 
 type ItemRow = typeof items.$inferSelect;
@@ -186,6 +187,7 @@ export function changesSince(spaceId: string, since: number) {
     item: [] as string[],
     tag: [] as string[],
     highlight: [] as string[],
+    dashboard: [] as string[],
   };
   for (const row of touched) ids[row.entity].push(row.id);
 
@@ -210,6 +212,8 @@ export function changesSince(spaceId: string, since: number) {
     items: itemsWire(found.items),
     tags: found.tags.map(tagWire),
     highlights: found.highlights.map(highlightWire),
+    // Only when the space's dashboard changed (lib/dashboards.ts).
+    ...(ids.dashboard.length ? { dashboard: dashboardWire(spaceId) } : {}),
     deleted: {
       folders: missing(ids.folder, found.folders),
       items: missing(ids.item, found.items),

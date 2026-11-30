@@ -7,7 +7,7 @@ import { reindexNote } from './lib/note-index.ts';
 // Every write records which rows it touched in the `changes` log, then pings the space's members.
 // Their devices fetch everything after the last sequence number they saw.
 
-export type Entity = 'space' | 'folder' | 'item' | 'tag' | 'highlight';
+export type Entity = 'space' | 'folder' | 'item' | 'tag' | 'highlight' | 'dashboard';
 export type Change = { entity: Entity; id: string; op?: 'upsert' | 'delete' };
 // What a signed-in tab hears about over /api/events: a space it can see changed, or something about
 // the account itself (notifications, which spaces it belongs to, its private drafts).

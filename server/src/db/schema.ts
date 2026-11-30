@@ -539,7 +539,7 @@ export const changes = sqliteTable(
   {
     seq: integer('seq').primaryKey({ autoIncrement: true }),
     spaceId: text('space_id').notNull(),
-    entity: text('entity', { enum: ['space', 'folder', 'item', 'tag', 'highlight'] }).notNull(),
+    entity: text('entity', { enum: ['space', 'folder', 'item', 'tag', 'highlight', 'dashboard'] }).notNull(),
     entityId: text('entity_id').notNull(),
     op: text('op', { enum: ['upsert', 'delete'] }).notNull(),
     actorId: text('actor_id'),
@@ -547,3 +547,15 @@ export const changes = sqliteTable(
   },
   (t) => [index('changes_space_seq_idx').on(t.spaceId, t.seq)]
 );
+
+// A space's dashboard: one shared grid of widgets per space (see routes/dashboards.ts). `widgets` is
+// [{ id, type, config }] and `layout` the boxes per screen width, { lg, md, xs: [{ i, x, y, w, h }] }.
+export const dashboards = sqliteTable('dashboards', {
+  spaceId: text('space_id')
+    .primaryKey()
+    .references(() => spaces.id, { onDelete: 'cascade' }),
+  widgets: text('widgets', { mode: 'json' }).notNull(),
+  layout: text('layout', { mode: 'json' }).notNull(),
+  updatedAt: text('updated_at').notNull(),
+  updatedBy: text('updated_by').references(() => user.id, { onDelete: 'set null' }),
+});

@@ -27,6 +27,8 @@ before(async () => {
       AI_LOCAL_MODELS: 'everyone',
       // Note history folds saves into one version per window; short here so tests can see it end.
       NOTE_HISTORY_WINDOW_MS: '1500',
+      // The weather widget's proxy answers from canned data (routes/weather.ts).
+      WEATHER_FAKE: '1',
     },
     stdio: 'ignore',
   });
@@ -1099,6 +1101,102 @@ describe('Linkr API', () => {
     assert.ok(!note.body.includes('secret') && !note.body.includes(secret.id), 'outside links leave no trace');
     assert.ok(!note.notes.includes('secret'), 'nor in the plain text');
     assert.match(note.notes, /a private note/);
+  });
+
+  test('dashboards: shared per space, synced, editors only, validated and capped', async () => {
+    const host = await signUp('dashhost');
+    const viewer = await signUp('dashviewer');
+    const team = (await host.call('POST', '/api/spaces', { name: 'Dash team' })).body;
+    const invite = (await host.call('POST', `/api/spaces/${team.id}/invites`, { login: 'dashviewer', role: 'viewer' }))
+      .body;
+    await viewer.call('POST', `/api/invites/${invite.id}/accept`);
+    const url = `/api/spaces/${team.id}/dashboard`;
+
+    const fresh = (await host.call('GET', url)).body;
+    assert.deepEqual([fresh.widgets, fresh.updatedAt], [[], null], 'never set up');
+
+    const start = (await host.call('GET', `/api/spaces/${team.id}/snapshot`)).body.seq;
+    const board = {
+      widgets: [
+        { id: 'w1', type: 'clock', config: { mode: 'analog' } },
+        { id: 'w2', type: 'todo', config: { tasks: [] } },
+      ],
+      layout: {
+        lg: [
+          { i: 'w1', x: 0, y: 0, w: 4, h: 3 },
+          { i: 'w2', x: 4, y: 0, w: 8, h: 5 },
+        ],
+        xs: [{ i: 'w2', x: 0, y: 0, w: 1, h: 5 }],
+      },
+    };
+    const saved = await host.call('PUT', url, board);
+    assert.equal(saved.status, 200, JSON.stringify(saved.body));
+    assert.equal(saved.body.widgets.length, 2);
+    assert.equal(saved.body.updatedBy, host.user.id);
+
+    // Other members see it, live through the change log.
+    const delta = (await viewer.call('GET', `/api/spaces/${team.id}/changes?since=${start}`)).body;
+    assert.equal(delta.dashboard.widgets[0].config.mode, 'analog');
+    assert.equal((await viewer.call('GET', url)).body.layout.lg[1].w, 8);
+    const quiet = (await viewer.call('GET', `/api/spaces/${team.id}/changes?since=${delta.seq}`)).body;
+    assert.equal(quiet.dashboard, undefined, 'only when it changed');
+
+    // Viewers look; they can't change it.
+    assert.equal((await viewer.call('PUT', url, board)).status, 403);
+    assert.equal((await viewer.call('PATCH', `${url}/widgets/w2`, { config: { tasks: [] } })).status, 403);
+    // Outsiders can't even see it.
+    const stranger = await signUp('dashstranger');
+    assert.equal((await stranger.call('GET', url)).status, 404);
+
+    // One widget's settings on their own.
+    const ticked = await host.call('PATCH', `${url}/widgets/w2`, {
+      config: { tasks: [{ id: 't1', text: 'Read', done: true }] },
+    });
+    assert.equal(ticked.status, 200);
+    assert.equal(ticked.body.widgets[1].config.tasks[0].done, true);
+    assert.equal(ticked.body.layout.lg.length, 2, 'the layout is kept');
+    assert.equal((await host.call('PATCH', `${url}/widgets/nope`, { config: {} })).status, 404);
+
+    // Bad shapes are refused.
+    const refused = async (body: unknown) => assert.equal((await host.call('PUT', url, body)).status, 422);
+    await refused({ widgets: [{ id: 'w1', type: 'Bad Type', config: {} }] });
+    await refused({ ...board, layout: { lg: [{ i: 'w1', x: 10, y: 0, w: 4, h: 3 }] } });
+    await refused({ ...board, layout: { lg: [{ i: 'ghost', x: 0, y: 0, w: 4, h: 3 }] } });
+    await refused({ ...board, layout: { xs: [{ i: 'w1', x: 0, y: 0, w: 2, h: 3 }] } });
+    await refused({ widgets: [board.widgets[0], board.widgets[0]] });
+    await refused({ widgets: [{ id: 'w1', type: 'note', config: { text: 'x'.repeat(20_001) } }] });
+    const many = Array.from({ length: 51 }, (_, n) => ({ id: `w${n}`, type: 'clock', config: {} }));
+    await refused({ widgets: many });
+    assert.equal((await host.call('PUT', url, { widgets: many.slice(0, 50) })).status, 200, '50 is fine');
+  });
+
+  test('weather: geocoding and forecasts through a cached proxy', async () => {
+    const { call } = await signUp('weatherfan');
+    const places = (await call('GET', '/api/weather/places?q=London')).body.places;
+    assert.deepEqual([places[0].name, places[0].region, places[0].lat], ['London', 'Test, Testland', 51.5]);
+    assert.deepEqual((await call('GET', '/api/weather/places?q=Nowhere')).body.places, []);
+    assert.equal((await call('GET', '/api/weather/places?q=x')).status, 422);
+
+    const first = (await call('GET', '/api/weather?lat=51.5&lon=-0.12&unit=c')).body;
+    assert.equal(first.unit, 'c');
+    assert.equal(first.current.code, 3);
+    assert.deepEqual(
+      first.days.map((day: { date: string; rain: number }) => [day.date, day.rain]),
+      [
+        ['2026-11-27', 10],
+        ['2026-11-28', 80],
+      ]
+    );
+    // Asked again (to the nearest kilometre): the cached answer, not a new call upstream.
+    const again = (await call('GET', '/api/weather?lat=51.501&lon=-0.1201&unit=c')).body;
+    assert.equal(again.current.temperature, first.current.temperature);
+    const other = (await call('GET', '/api/weather?lat=51.5&lon=-0.12&unit=f')).body;
+    assert.notEqual(other.current.temperature, first.current.temperature, 'another unit is another call');
+
+    assert.equal((await call('GET', '/api/weather?lat=91&lon=0')).status, 422);
+    assert.equal((await call('GET', '/api/weather?lat=0&lon=0&unit=k')).status, 422);
+    const anonymous = await fetch(`${BASE}/api/weather?lat=0&lon=0`);
+    assert.equal(anonymous.status, 401);
   });
 
   test('note history: saves fold into versions, restore is an edit, viewers can only look, trash keeps it', async () => {

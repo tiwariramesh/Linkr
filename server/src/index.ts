@@ -19,6 +19,7 @@ import { bearerToken, userForToken } from './lib/tokens.ts';
 import { accountRoutes, publicAccountRoutes } from './routes/account.ts';
 import { aiRoutes } from './routes/ai.ts';
 import { appInfoRoutes } from './routes/app-info.ts';
+import { dashboardRoutes } from './routes/dashboards.ts';
 import { fileRoutes } from './routes/files.ts';
 import { folderRoutes } from './routes/folders.ts';
 import { graphRoutes } from './routes/graph.ts';
@@ -33,6 +34,7 @@ import { publicRoutes } from './routes/public.ts';
 import { sharingRoutes } from './routes/sharing.ts';
 import { spaceRoutes } from './routes/spaces.ts';
 import { tagRoutes } from './routes/tags.ts';
+import { weatherRoutes } from './routes/weather.ts';
 
 migrateDatabase();
 refreshNoteIndex();
@@ -99,6 +101,8 @@ api.route('/', noteRoutes);
 api.route('/', historyRoutes);
 api.route('/', graphRoutes);
 api.route('/', itemTextRoutes);
+api.route('/', dashboardRoutes);
+api.route('/', weatherRoutes);
 api.all('*', () => {
   throw new HttpError(404, 'Not found');
 });
