@@ -87,6 +87,15 @@ function useLegacyConversion(editor: Editor, stored: Stored | null, applying: { 
 
 // Adds Markdown (an AI answer) to the end of a saved note without opening it in an editor.
 export async function appendMarkdown(body: string | null, fallbackText: string, markdown: string): Promise<EditorSave> {
+  return appendBlocks(body, fallbackText, (editor) => editor.tryParseMarkdownToBlocks(markdown));
+}
+
+// Adds blocks (a quote from the page, a link to a note) to the end of a saved note.
+export async function appendBlocks(
+  body: string | null,
+  fallbackText: string,
+  make: PartialBlock[] | ((editor: Editor) => PartialBlock[])
+): Promise<EditorSave> {
   const stored = parseBody(body);
   const editor = BlockNoteEditor.create({ schema });
   let existing: PartialBlock[] = initialBlocks(stored, fallbackText) ?? [];
@@ -94,7 +103,10 @@ export async function appendMarkdown(body: string | null, fallbackText: string, 
     const { legacyHtml } = await import('./legacy');
     existing = editor.tryParseHTMLToBlocks(legacyHtml(stored as never));
   }
-  const added = editor.tryParseMarkdownToBlocks(markdown);
+  // A note that ends in an empty line takes the new blocks in its place.
+  const last = existing.at(-1) as Block | undefined;
+  if (last && last.type === 'paragraph' && !(last.children ?? []).length && !inlineText(last.content).trim()) existing.pop();
+  const added = (typeof make === 'function' ? make(editor) : make) as Block[];
   const before = stored ? blocksToText(existing as Block[]) : fallbackText.trim();
   return {
     body: noteJson([...existing, ...added] as Block[], stored?.type === 'blocks' ? cleanAttrs(stored.attrs) : {}),
@@ -300,6 +312,7 @@ export function BlockEditor({
   ai,
   variant = 'panel',
   docKey,
+  register = false,
 }: {
   body: string | null;
   fallbackText?: string;
@@ -315,6 +328,9 @@ export function BlockEditor({
   variant?: 'page' | 'panel';
   // The document, for tab dots and the outline: "item:<id>" or "folder:<id>".
   docKey?: string;
+  // A panel editor that stands in for the page's (notes beside a file or link): it registers, so
+  // quotes from the page and the outline reach it.
+  register?: boolean;
 }) {
   const pane = usePane();
   const [zoomId, setZoomIdState] = useState<string | null>(null);
@@ -422,7 +438,7 @@ export function BlockEditor({
     if (pairs && Object.keys(pairs).length) next[blockId] = pairs;
     else delete next[blockId];
     setAttrs(next);
-    if (docKey && isPage) bumpEditor(docKey);
+    if (docKey && (isPage || register)) bumpEditor(docKey);
     dirty.current = true;
     setStatus('editing');
     window.clearTimeout(timer.current);
@@ -433,14 +449,14 @@ export function BlockEditor({
     setBlockAttrsRef.current = setBlockAttrs;
   });
   useEffect(() => {
-    if (!isPage || !docKey) return;
+    if (!(isPage || register) || !docKey) return;
     return registerEditor(docKey, {
       editor,
       openWriter: (withSelection) => openWriterRef.current(withSelection),
       attrs: () => attrsRef.current,
       setAttrs: (blockId, pairs) => setBlockAttrsRef.current(blockId, pairs),
     });
-  }, [isPage, docKey, editor]);
+  }, [isPage, register, docKey, editor]);
   useEffect(() => {
     if (docKey) setSaveStatus(docKey, status);
   }, [docKey, status]);
@@ -520,7 +536,7 @@ export function BlockEditor({
       editable={editable}
       className={cn(isPage && 'bn-page', scope)}
       onChange={() => {
-        if (docKey && isPage) bumpEditor(docKey);
+        if (docKey && (isPage || register)) bumpEditor(docKey);
         if (applying.current) return;
         dirty.current = true;
         setStatus('editing');

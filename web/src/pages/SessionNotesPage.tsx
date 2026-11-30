@@ -1,14 +1,13 @@
-import { FolderOpen, NotebookPen, Presentation } from 'lucide-react';
+import { NotebookPen } from 'lucide-react';
 import { useParams } from 'react-router';
 import { SessionNotes } from '@/components/editor/Notes';
 import { countWords, NoteSurface, type Crumb } from '@/components/editor/NoteSurface';
 import { PanelArea } from '@/components/panels/PanelArea';
-import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { formatSessionDate } from '@/lib/format';
 import { navigateTo } from '@/lib/navigation';
-import { startPresenting } from '@/lib/present';
 import { folderPath, folderStatus } from '@/lib/tree';
+import { usePageMode } from '@/store/chrome';
 import { useCanEdit, useStore } from '@/store/store';
 
 // A folder's session notes in a tab of their own: the plan, talking points, what happened.
@@ -27,6 +26,8 @@ function SessionNotesView() {
     state.folders[folderId] ? folderStatus(state.folders, folderId) === 'trashed' : false
   );
   const canEdit = useCanEdit() && !trashed;
+  // Editing or Viewing, chosen in the browser bar.
+  const editing = usePageMode(`folder:${folderId}`, 'session', canEdit) === 'write';
 
   if (!ready) {
     return (
@@ -40,7 +41,6 @@ function SessionNotesView() {
     return <div className="text-muted-foreground p-10 text-center text-sm">This folder doesn’t exist any more.</div>;
   }
 
-  const folderUrl = `/s/${folder.spaceId}/f/${folder.id}`;
   const crumbs: Crumb[] = folderPath(folders, folder.id).map((f) => ({
     label: f.title,
     onOpen: () => navigateTo(`/s/${f.spaceId}/f/${f.id}`),
@@ -49,25 +49,6 @@ function SessionNotesView() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <header className="flex h-11 shrink-0 items-center gap-1 border-b px-3">
-        <NotebookPen className="text-primary size-4 shrink-0" />
-        <p className="min-w-0 flex-1 truncate text-sm font-medium">
-          {folder.title} <span className="text-muted-foreground font-normal">· Session notes</span>
-        </p>
-        <Button variant="ghost" size="sm" onClick={() => navigateTo(folderUrl)} title="Open the folder">
-          <FolderOpen /> <span className="hidden sm:inline">Folder</span>
-        </Button>
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          className="hidden sm:inline-flex"
-          onClick={() => startPresenting(folder.spaceId, folder.id)}
-          aria-label="Present this folder"
-          title="Present this folder full screen"
-        >
-          <Presentation />
-        </Button>
-      </header>
       <div className="flex min-h-0 flex-1">
         <section className="min-h-0 min-w-0 flex-1">
           <NoteSurface
@@ -80,7 +61,7 @@ function SessionNotesView() {
                 <span className="text-muted-foreground block text-base font-medium tracking-normal">Session notes</span>
               </h1>
             }
-            editable={canEdit}
+            editable={editing}
             exportTitle={`${folder.title}: session notes`}
             details={[
               folder.sessionDate && formatSessionDate(folder.sessionDate),
@@ -88,7 +69,7 @@ function SessionNotesView() {
               words > 0 && `${words} ${words === 1 ? 'word' : 'words'}`,
             ]}
           >
-            <SessionNotes folder={folder} variant="page" />
+            <SessionNotes folder={folder} variant="page" editable={editing} />
           </NoteSurface>
         </section>
         <PanelArea kind="session" folder={folder} docKey={`folder:${folder.id}`} />

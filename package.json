@@ -17,7 +17,7 @@
     "dev": "node scripts/dev.ts",
     "build": "npm run build -w web && npm run build -w extension",
     "start": "npm run start -w server",
-    "test": "npm test -w server",
+    "test": "npm test -w server && npm test -w web",
     "typecheck": "npm run typecheck -w server && npm run typecheck -w web && npm run typecheck -w extension",
     "lint": "npm run lint -w web",
     "db:generate": "npm run db:generate -w server",

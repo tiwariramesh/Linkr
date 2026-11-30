@@ -7,6 +7,7 @@ import {
   Inbox,
   Link2,
   Maximize2,
+  PanelLeft,
   Monitor,
   Moon,
   Palette,
@@ -45,6 +46,7 @@ import { setTheme } from '@/lib/theme';
 import { folderPath, folderStatus } from '@/lib/tree';
 import type { Folder, Item, SearchHit } from '@/lib/types';
 import { addFromText, createFolder, useCanEdit, useStore } from '@/store/store';
+import { toggleSidebar, useChrome } from '@/store/chrome';
 import { focusFolderTitle, openPalette, openSettings, setFocusMode, useUi } from '@/store/ui';
 import { reopenClosedTab, toggleSplit, useWorkspace } from '@/store/workspace';
 import { pickFiles } from '@/store/uploads';
@@ -262,10 +264,17 @@ export function CommandPalette() {
     },
     {
       id: 'focus',
-      label: useUi.getState().focusMode ? 'Leave focus mode' : 'Focus mode',
-      keywords: 'zen hide sidebar',
+      label: useUi.getState().focusMode ? 'Leave full screen' : 'Full screen reading',
+      keywords: 'zen focus hide sidebar reading',
       icon: <Maximize2 />,
       run: () => setFocusMode(!useUi.getState().focusMode),
+    },
+    {
+      id: 'sidebar',
+      label: useChrome.getState().sidebar === 'expanded' ? 'Collapse the sidebar' : 'Open the sidebar',
+      keywords: 'rail navigation hide',
+      icon: <PanelLeft />,
+      run: toggleSidebar,
     },
     ...spaces
       .filter((space) => space.id !== spaceId)

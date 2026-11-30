@@ -1,116 +1,34 @@
-import { BookOpen, ChevronLeft, ChevronRight, ExternalLink, Globe, History, PenLine, Presentation } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router';
 import { ItemNotes } from '@/components/editor/Notes';
+import { ItemBody, useNotesInBody } from '@/components/item-body/ItemBody';
 import { countWords, NoteSurface, type Crumb } from '@/components/editor/NoteSurface';
-import { Favicon, ItemMenu } from '@/components/items/ItemParts';
+import { Favicon } from '@/components/items/ItemParts';
 import { PanelArea } from '@/components/panels/PanelArea';
-import { defaultMode, Preview, type LinkMode } from '@/components/preview/Preview';
+import { defaultMode } from '@/components/preview/Preview';
 import { usePane, isFocusedPane } from '@/components/workspace/pane';
 import { Button } from '@/components/ui/button';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
-import { videoEmbedUrl } from '@/lib/embed';
-import { formatSessionDate, hostOf } from '@/lib/format';
-import { readInboxView } from '@/lib/inbox-view';
+import { documentFormat, startWriting } from '@/lib/document-files';
+import { hostOf } from '@/lib/format';
 import { externalUrl, itemPath, itemSubtitle } from '@/lib/items';
 import { navigateTo } from '@/lib/navigation';
-import { startPresenting } from '@/lib/present';
-import { folderPath, itemsInFolder } from '@/lib/tree';
-import { sameLinkElsewhere } from '@/lib/urls';
+import { useSiblings } from '@/lib/siblings';
+import { folderPath } from '@/lib/tree';
 import type { Item } from '@/lib/types';
-import { cn } from '@/lib/utils';
+import { setLinkMode, setPageMode, useChrome, usePageMode } from '@/store/chrome';
 import { updateItem, useCanEdit, useStore } from '@/store/store';
 import { focusHighlight, focusItemTitle, useUi } from '@/store/ui';
 import { openInTab } from '@/store/workspace';
 
-// An item in its tab. Links and files have two modes: Read (the page, video or file, with notes and
-// highlights in the panels) and Write (the notes as a page, the source in a panel beside them).
-// Notes are always written.
-
-type Mode = 'read' | 'write';
-const MODES_KEY = 'linkr-item-modes';
-
-function readMode(itemId: string): Mode {
-  try {
-    return (JSON.parse(localStorage.getItem(MODES_KEY) ?? '{}') as Record<string, Mode>)[itemId] ?? 'read';
-  } catch {
-    return 'read';
-  }
-}
-function writeMode(itemId: string, mode: Mode) {
-  try {
-    const modes = JSON.parse(localStorage.getItem(MODES_KEY) ?? '{}') as Record<string, Mode>;
-    delete modes[itemId];
-    if (mode === 'write') modes[itemId] = mode;
-    // Most recent last; old entries fall off.
-    const entries = Object.entries(modes).slice(-300);
-    localStorage.setItem(MODES_KEY, JSON.stringify(Object.fromEntries(entries)));
-  } catch {
-    // storage blocked
-  }
-}
-
-// One option of the Read/Write switch: the chosen one sits raised on the muted track.
-// Both switches in the header (Read/Write and Live/Reader) share this look.
-const TRACK = 'bg-muted gap-0.5 rounded-lg p-0.5';
-const SEGMENT =
-  'text-muted-foreground hover:text-foreground hover:bg-transparent data-[state=on]:bg-background data-[state=on]:text-foreground h-7 rounded-md px-2.5 transition-[color,background-color,box-shadow] duration-(--duration-fast) data-[state=on]:shadow-xs max-sm:h-9 max-sm:px-3';
-// Header buttons: 32px on a desktop, 40px to tap on a phone.
-const HEADER_BUTTON = 'max-sm:size-10';
+// An item in its tab. Links and files have two modes, chosen in the browser bar above the page
+// (store/chrome.ts): Viewing (the page, video or file, with notes and highlights in the panels) and
+// Editing (the notes as a page, the source in a panel beside them). Notes open in Editing; Viewing
+// shows them read-only.
 
 const isTyping = (target: EventTarget | null) =>
   target instanceof Element &&
   !!target.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])');
-
-// The same link saved in other folders: where else it has been used, across sessions and terms.
-function UsedIn({ item }: { item: Item }) {
-  const items = useStore((s) => s.items);
-  const folders = useStore((s) => s.folders);
-  const others = useMemo(() => sameLinkElsewhere(items, item), [items, item]);
-  if (others.length === 0) return null;
-  return (
-    <Popover>
-      <PopoverTrigger asChild>
-        <Button variant="ghost" size="sm" title="Where else this link is saved">
-          <History /> <span className="hidden lg:inline">Used in</span> {others.length}
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent align="end" className="w-80 p-1">
-        <p className="text-muted-foreground px-2 pt-1.5 pb-1 text-xs">Also saved in</p>
-        {others.map((other) => {
-          const folder = other.folderId ? folders[other.folderId] : undefined;
-          return (
-            <button
-              key={other.id}
-              type="button"
-              onClick={() => navigateTo(itemPath(other))}
-              className="hover:bg-muted flex w-full flex-col rounded-md px-2 py-1.5 text-left"
-            >
-              <span className="truncate text-sm">
-                {folder
-                  ? folderPath(folders, folder.id)
-                      .map((f) => f.title)
-                      .join(' / ')
-                  : 'Inbox'}
-              </span>
-              <span className="text-muted-foreground truncate text-xs">
-                {[
-                  folder?.term,
-                  folder?.sessionDate && formatSessionDate(folder.sessionDate),
-                  other.deletedAt && 'in Trash',
-                ]
-                  .filter(Boolean)
-                  .join(' · ') || `Saved ${new Date(other.createdAt).toLocaleDateString()}`}
-              </span>
-            </button>
-          );
-        })}
-      </PopoverContent>
-    </Popover>
-  );
-}
 
 // The title, edited in place like a document title. Enter moves on to the text.
 function TitleField({ item }: { item: Item }) {
@@ -167,9 +85,8 @@ function TitleField({ item }: { item: Item }) {
 }
 
 // The notes of an item (or a note itself) as a page.
-function WritePage({ item }: { item: Item }) {
+function WritePage({ item, editable }: { item: Item; editable: boolean }) {
   const folders = useStore((s) => s.folders);
-  const canEdit = useCanEdit();
   const crumbs: Crumb[] = [
     item.folderId && folders[item.folderId]
       ? folderPath(folders, item.folderId).map((folder) => ({
@@ -186,7 +103,7 @@ function WritePage({ item }: { item: Item }) {
       crumbs={crumbs}
       icon={item.kind === 'note' ? undefined : <Favicon item={item} />}
       title={<TitleField key={item.title} item={item} />}
-      editable={canEdit}
+      editable={editable}
       exportTitle={item.title}
       details={[
         item.kind !== 'note' && source && (
@@ -198,7 +115,7 @@ function WritePage({ item }: { item: Item }) {
         words > 0 && `${words} ${words === 1 ? 'word' : 'words'}`,
       ]}
     >
-      <ItemNotes item={item} variant="page" />
+      <ItemNotes item={item} variant="page" editable={editable} />
     </NoteSurface>
   );
 }
@@ -214,28 +131,11 @@ function ItemView() {
   const ready = useStore((state) => state.spaceId === spaceId && !state.loading);
   const item = useStore((state) => state.items[itemId]);
   const folder = useStore((state) => (item?.folderId ? state.folders[item.folderId] : undefined));
-  const items = useStore((state) => state.items);
-  const [linkMode, setLinkMode] = useState<LinkMode>(() => (item ? defaultMode(item) : 'reader'));
-  const [mode, setModeState] = useState<Mode>(() => readMode(itemId));
+  const canEdit = useCanEdit();
+  const mode = usePageMode(itemId, item?.kind ?? 'link', canEdit);
+  const linkMode = useChrome((state) => state.linkModes[itemId]) ?? (item ? defaultMode(item) : 'reader');
   const [searchParams] = useSearchParams();
   const focusId = useUi((s) => s.focusHighlightId);
-
-  const setMode = (next: Mode) => {
-    setModeState(next);
-    writeMode(itemId, next);
-  };
-
-  // "Edit as note" on an uploaded .md or .docx file opens Write mode (lib/document-files.ts).
-  useEffect(() => {
-    const listen = (event: Event) => {
-      const detail = (event as CustomEvent<{ itemId: string; mode: Mode }>).detail;
-      if (detail?.itemId !== itemId) return;
-      setModeState(detail.mode);
-      writeMode(itemId, detail.mode);
-    };
-    window.addEventListener('linkr:item-mode', listen);
-    return () => window.removeEventListener('linkr:item-mode', listen);
-  }, [itemId]);
 
   // Opened from a folder's highlights (?h=id): go to that highlight.
   useEffect(() => {
@@ -246,41 +146,33 @@ function ItemView() {
   // A link to a block in this item's notes opens them.
   const blockParam = searchParams.get('b');
   useEffect(() => {
-    if (blockParam) setModeState('write');
-  }, [blockParam]);
+    if (blockParam) setPageMode(itemId, 'write', false);
+  }, [blockParam, itemId]);
 
-  // Highlights live in the reader view, so picking one reads the page.
-  if (focusId && item?.kind === 'link' && (mode !== 'read' || linkMode !== 'reader')) {
-    setModeState('read');
-    setLinkMode('reader');
-  }
-  // PDF highlights are in the PDF viewer, shown in Read mode.
-  if (focusId && item?.kind === 'pdf' && mode !== 'read') setModeState('read');
-
-  // Previous and next follow the folder's order on screen.
-  const siblings = useMemo(() => {
-    if (!item) return [];
-    const sort = (folder ? folder.view.sort : readInboxView().sort) ?? 'manual';
-    return itemsInFolder(items, item.folderId, sort);
-  }, [items, item, folder]);
-  const index = siblings.findIndex((sibling) => sibling.id === itemId);
-  const previous = index > 0 ? siblings[index - 1] : undefined;
-  const next = index >= 0 ? siblings[index + 1] : undefined;
-  const keys = useRef({ previous, next, mode, isNote: item?.kind === 'note' });
+  // Highlights live in the reader view (PDF highlights in the PDF viewer), so picking one views the page.
+  const kind = item?.kind;
   useEffect(() => {
-    keys.current = { previous, next, mode, isNote: item?.kind === 'note' };
-  });
+    if (!focusId || (kind !== 'link' && kind !== 'pdf')) return;
+    setPageMode(itemId, 'read', false);
+    if (kind === 'link') setLinkMode(itemId, 'reader');
+  }, [focusId, kind, itemId]);
 
-  // ← and → step through the folder; Alt+M switches between reading and writing.
+  // ← and → step through the folder (the bar shows where you are); Alt+M switches Editing and Viewing.
+  const { previous, next } = useSiblings(item);
+  const keys = useRef({ previous, next, mode, canEdit });
+  useEffect(() => {
+    keys.current = { previous, next, mode, canEdit };
+  });
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (!isFocusedPane(pane) || isTyping(event.target) || document.querySelector('[role="dialog"]')) return;
-      const { previous: before, next: after, mode: current, isNote } = keys.current;
-      if (event.altKey && !event.ctrlKey && !event.metaKey && event.code === 'KeyM' && !isNote) {
+      const { previous: before, next: after, mode: current, canEdit: may } = keys.current;
+      if (event.altKey && !event.ctrlKey && !event.metaKey && event.code === 'KeyM') {
         event.preventDefault();
-        const nextMode = current === 'read' ? 'write' : 'read';
-        setModeState(nextMode);
-        writeMode(itemId, nextMode);
+        const shown = useStore.getState().items[itemId];
+        // Writing with a text file first asks what that means (lib/document-files.ts).
+        if (may && current === 'read' && shown && documentFormat(shown)) startWriting(shown);
+        else if (may) setPageMode(itemId, current === 'read' ? 'write' : 'read');
         return;
       }
       if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
@@ -290,6 +182,8 @@ function ItemView() {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [pane, itemId]);
+
+  const notesInBody = useNotesInBody(item, item?.kind === 'note' || mode === 'write');
 
   if (!ready) {
     return (
@@ -316,129 +210,23 @@ function ItemView() {
 
   const isNote = item.kind === 'note';
   const writing = isNote || mode === 'write';
-  const hasLinkModes = item.kind === 'link' && !videoEmbedUrl(item.url);
-  const external = externalUrl(item);
+
+  const panelKind = isNote ? 'note' : notesInBody ? 'item-view' : writing ? 'item-write' : 'item-read';
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <header className="flex h-11 shrink-0 items-center gap-1 border-b px-2">
-        <div className="flex items-center">
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            className={HEADER_BUTTON}
-            disabled={!previous}
-            onClick={() => previous && openInTab(pane, itemPath(previous))}
-            aria-label="Previous item (←)"
-            title="Previous in this folder (←)"
-          >
-            <ChevronLeft />
-          </Button>
-          <span className="text-muted-foreground hidden w-11 text-center text-xs tabular-nums sm:block">
-            {index + 1} / {siblings.length}
-          </span>
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            className={HEADER_BUTTON}
-            disabled={!next}
-            onClick={() => next && openInTab(pane, itemPath(next))}
-            aria-label="Next item (→)"
-            title="Next in this folder (→)"
-          >
-            <ChevronRight />
-          </Button>
-        </div>
-        <div className="min-w-0 flex-1 px-1">
-          <p className="truncate text-sm font-medium">{item.title}</p>
-        </div>
-        {!isNote && (
-          <ToggleGroup
-            type="single"
-            variant="default"
-            size="sm"
-            value={mode}
-            onValueChange={(value) => value && setMode(value as Mode)}
-            aria-label="Mode"
-            className={TRACK}
-          >
-            <ToggleGroupItem
-              value="read"
-              className={SEGMENT}
-              aria-label="Read"
-              title="Read: the page, with notes beside it (Alt+M)"
-            >
-              <BookOpen /> <span className="hidden md:inline">Read</span>
-            </ToggleGroupItem>
-            <ToggleGroupItem
-              value="write"
-              className={SEGMENT}
-              aria-label="Write"
-              title="Write: your notes as a page, the source beside them (Alt+M)"
-            >
-              <PenLine /> <span className="hidden md:inline">Write</span>
-            </ToggleGroupItem>
-          </ToggleGroup>
-        )}
-        {hasLinkModes && !writing && (
-          <ToggleGroup
-            type="single"
-            variant="default"
-            size="sm"
-            value={linkMode}
-            onValueChange={(value) => value && setLinkMode(value as LinkMode)}
-            className={cn(TRACK, 'hidden sm:flex')}
-            aria-label="Page view"
-          >
-            <ToggleGroupItem value="live" className={SEGMENT} aria-label="Live page" title="Live page">
-              <Globe /> <span className="hidden xl:inline">Live</span>
-            </ToggleGroupItem>
-            <ToggleGroupItem value="reader" className={SEGMENT} aria-label="Reader view" title="Reader view">
-              <BookOpen /> <span className="hidden xl:inline">Reader</span>
-            </ToggleGroupItem>
-          </ToggleGroup>
-        )}
-        <UsedIn item={item} />
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          onClick={() => startPresenting(item.spaceId, item.folderId, item.id)}
-          aria-label="Present from here"
-          title="Present the folder from this item"
-          className="hidden sm:inline-flex"
-        >
-          <Presentation />
-        </Button>
-        {external && (
-          <Button variant="ghost" size="icon-sm" className={HEADER_BUTTON} asChild>
-            <a
-              href={external}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label="Open in new tab"
-              title="Open in a browser tab"
-            >
-              <ExternalLink />
-            </a>
-          </Button>
-        )}
-        <ItemMenu item={item} className="size-8 border-0 shadow-none max-sm:size-10" />
-      </header>
-
       <div className="flex min-h-0 flex-1">
-        {/* Keyed by mode so switching fades the new view in (opacity only, nothing moves). */}
-        <section
-          key={writing ? 'write' : 'read'}
-          className="animate-in fade-in min-h-0 min-w-0 flex-1 duration-(--duration-slow) ease-(--ease-out-soft)"
-        >
-          {writing ? <WritePage item={item} /> : <Preview item={item} mode={linkMode} onModeChange={setLinkMode} />}
+        {/* Keyed by mode so switching cross-fades the new view in (opacity only, nothing moves). */}
+        <section key={mode} className="animate-in fade-in min-h-0 min-w-0 flex-1 duration-150 ease-(--ease-out-soft)">
+          <ItemBody
+            item={item}
+            writing={writing}
+            linkMode={linkMode}
+            onModeChange={(next) => setLinkMode(item.id, next)}
+            writePage={<WritePage item={item} editable={canEdit && mode === 'write'} />}
+          />
         </section>
-        <PanelArea
-          kind={isNote ? 'note' : writing ? 'item-write' : 'item-read'}
-          item={item}
-          folder={folder}
-          docKey={writing ? `item:${item.id}` : undefined}
-        />
+        <PanelArea kind={panelKind} item={item} folder={folder} docKey={writing ? `item:${item.id}` : undefined} />
       </div>
     </div>
   );

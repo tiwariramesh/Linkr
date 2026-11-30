@@ -1,6 +1,7 @@
 import { Columns2, Layers, RotateCcw, X } from 'lucide-react';
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { Outlet, useLocation, useNavigate, useParams } from 'react-router';
+import { BrowserBar } from '@/components/workspace/BrowserBar';
 import { PaneContext } from '@/components/workspace/pane';
 import { PaneRouter } from '@/components/workspace/PaneRouter';
 import { TabBar, useTabInfo } from '@/components/workspace/TabBar';
@@ -9,6 +10,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sh
 import { useIsDesktop } from '@/lib/media';
 import { parsePlace, pathOnly } from '@/lib/places';
 import { cn } from '@/lib/utils';
+import { setSidebar, toggleSidebar, useChrome } from '@/store/chrome';
 import { setFocusMode, useUi } from '@/store/ui';
 import {
   activateTab,
@@ -65,14 +67,36 @@ function useScrollMemory(pane: PaneId, container: React.RefObject<HTMLDivElement
   };
 }
 
-function PaneFrame({ pane, children, style }: { pane: PaneId; children: ReactNode; style?: React.CSSProperties }) {
+// The tabs and the browser bar slide away in full screen (180ms) and back (160ms).
+const CHROME_MOTION =
+  'transition-[opacity,translate,display] transition-discrete ease-(--ease-out-soft) starting:-translate-y-2 starting:opacity-0';
+
+function PaneFrame({
+  pane,
+  children,
+  style,
+  hidden,
+}: {
+  pane: PaneId;
+  children: ReactNode;
+  style?: React.CSSProperties;
+  hidden?: boolean;
+}) {
   const container = useRef<HTMLDivElement>(null);
   const onScroll = useScrollMemory(pane, container);
   const isDesktop = useIsDesktop();
+  const fullscreen = useUi((state) => state.focusMode);
+  const roomForCard = useChrome((state) => state.fullscreenCard);
   return (
     <PaneContext.Provider value={pane}>
       <section
-        className="flex min-h-0 min-w-0 flex-col"
+        className={cn(
+          'flex min-h-0 min-w-0 flex-col',
+          hidden && 'hidden',
+          // Full screen reading: the page as a sheet on a tinted ground, with room for the notes card.
+          fullscreen && 'bg-muted px-6 pt-16 pb-10 max-md:px-2 max-md:pt-14 max-md:pb-6',
+          fullscreen && roomForCard && 'md:pr-[420px]'
+        )}
         style={style}
         onPointerDownCapture={() => {
           focusPane(pane);
@@ -81,8 +105,25 @@ function PaneFrame({ pane, children, style }: { pane: PaneId; children: ReactNod
         onFocusCapture={() => focusPane(pane)}
         aria-label={pane === 0 ? 'Main pane' : 'Second pane'}
       >
-        {isDesktop && <TabBar pane={pane} />}
-        <div ref={container} className="relative flex min-h-0 flex-1 flex-col" onScrollCapture={onScroll}>
+        <div
+          className={cn(
+            'flex shrink-0 flex-col',
+            CHROME_MOTION,
+            fullscreen ? 'hidden -translate-y-2 opacity-0 duration-180' : 'duration-160'
+          )}
+        >
+          {isDesktop && <TabBar pane={pane} />}
+          <BrowserBar pane={pane} />
+        </div>
+        <div
+          ref={container}
+          className={cn(
+            'relative flex min-h-0 flex-1 flex-col',
+            fullscreen &&
+              'bg-background animate-in fade-in-0 zoom-in-[0.99] overflow-hidden rounded-[14px] border duration-220 ease-(--ease-out-soft)'
+          )}
+          onScrollCapture={onScroll}
+        >
           {children}
           {pane === 0 && <BesideDropZone />}
         </div>
@@ -170,6 +211,13 @@ function useTabShortcuts() {
         setFocusMode(!useUi.getState().focusMode);
         return;
       }
+      // Ctrl+\ (Cmd+\): the sidebar open or collapsed to a rail; with Shift, hidden or back.
+      if ((event.ctrlKey || event.metaKey) && !event.altKey && event.code === 'Backslash') {
+        event.preventDefault();
+        if (event.shiftKey) setSidebar(useChrome.getState().sidebar === 'hidden' ? 'expanded' : 'hidden');
+        else toggleSidebar();
+        return;
+      }
       if (event.key === 'Escape' && useUi.getState().focusMode && !document.querySelector('[role="dialog"]')) {
         const typing = (event.target as Element | null)?.closest?.('input, textarea, [contenteditable="true"]');
         if (!typing) setFocusMode(false);
@@ -229,43 +277,6 @@ function MobileTabRow({ tabId, path, active }: { tabId: string; path: string; ac
   );
 }
 
-// Phones: the open page's name in the top bar, where desktop has its tab.
-export function MobileTitle() {
-  const path = useWorkspace((state) => {
-    const pane = state.panes[0];
-    return pane.tabs.find((tab) => tab.id === pane.activeId)?.path ?? '';
-  });
-  const { title, icon } = useTabInfo(path);
-  return (
-    <span className="flex min-w-0 flex-1 items-center gap-2 px-1">
-      {path ? (
-        <span className="text-muted-foreground flex size-4 shrink-0 items-center justify-center">{icon}</span>
-      ) : (
-        <img src="/logo.svg" alt="" className="size-5" />
-      )}
-      <span className="truncate text-[15px] font-semibold">{path ? title : 'Linkr'}</span>
-    </span>
-  );
-}
-
-// Phones: the open pages as a list, from a button in the top bar.
-export function MobileTabsButton() {
-  const count = useWorkspace((state) => state.panes[0].tabs.length);
-  return (
-    <Button
-      variant="ghost"
-      size="icon"
-      className="size-10"
-      onClick={() => useUi.setState({ mobileTabsOpen: true })}
-      aria-label={`Open pages (${count})`}
-    >
-      <span className="flex h-5 min-w-5 items-center justify-center rounded-md border-[1.5px] border-current px-1 text-xs font-semibold tabular-nums">
-        {count}
-      </span>
-    </Button>
-  );
-}
-
 function MobileTabsSheet() {
   const open = useUi((state) => state.mobileTabsOpen);
   const pane = useWorkspace((state) => state.panes[0]);
@@ -300,12 +311,14 @@ export function Workspace() {
   const isDesktop = useIsDesktop();
   const second = useWorkspace((state) => state.panes[1]);
   const split = useWorkspace((state) => state.split);
+  const focused = useWorkspace((state) => state.focused);
+  const fullscreen = useUi((state) => state.focusMode);
   // The second pane's router starts on the page it opened with.
   const secondStart = second?.tabs.find((tab) => tab.id === second.activeId)?.path ?? second?.tabs[0]?.path;
   useTabShortcuts();
 
   useEffect(() => {
-    registerNavigator(0, (to) => navigate(to));
+    registerNavigator(0, (to) => (typeof to === 'number' ? navigate(to) : navigate(to)));
     return () => registerNavigator(0, null);
   }, [navigate]);
 
@@ -319,15 +332,21 @@ export function Workspace() {
   if (parsePlace(location.pathname)?.kind === 'present') return <Outlet />;
 
   const showSecond = isDesktop && !!second && !!secondStart;
+  // Full screen shows only the pane being worked in (the other stays mounted, out of sight).
+  const solo = fullscreen && showSecond ? focused : null;
   return (
     <div className="flex min-h-0 flex-1">
-      <PaneFrame pane={0} style={{ flex: showSecond ? `0 0 ${split * 100}%` : '1 1 0%' }}>
+      <PaneFrame
+        pane={0}
+        hidden={solo === 1}
+        style={{ flex: showSecond && solo === null ? `0 0 ${split * 100}%` : '1 1 0%' }}
+      >
         <Outlet />
       </PaneFrame>
       {showSecond && (
         <>
-          <SplitDivider />
-          <PaneFrame pane={1} style={{ flex: '1 1 0%' }}>
+          {solo === null && <SplitDivider />}
+          <PaneFrame pane={1} hidden={solo === 0} style={{ flex: '1 1 0%' }}>
             <PaneRouter key={spaceId} initialPath={secondStart} />
           </PaneFrame>
         </>

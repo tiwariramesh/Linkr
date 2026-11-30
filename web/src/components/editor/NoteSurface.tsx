@@ -7,24 +7,25 @@ import { useAiOn } from '@/store/ai';
 import { openWriterFor, useEditors } from '@/store/editors';
 
 // The page every note is written on: notes of their own, notes on a link or file, and session
-// notes. A centred column of reading width (or full width), with where it lives, an icon, the
+// notes. Full width (or a centred column of reading width), with where it lives, an icon, the
 // title, and a line of details including whether it's saved.
 
 export type Crumb = { label: string; onOpen?: () => void };
 
-const WIDE_KEY = 'linkr-wide-notes';
+// Notes are full width unless narrowed to reading width; the narrowed ones are remembered.
+const NARROW_KEY = 'linkr-narrow-notes';
 function readWide(docKey: string) {
   try {
-    return (JSON.parse(localStorage.getItem(WIDE_KEY) ?? '[]') as string[]).includes(docKey);
+    return !(JSON.parse(localStorage.getItem(NARROW_KEY) ?? '[]') as string[]).includes(docKey);
   } catch {
-    return false;
+    return true;
   }
 }
 function writeWide(docKey: string, wide: boolean) {
   try {
-    const list = (JSON.parse(localStorage.getItem(WIDE_KEY) ?? '[]') as string[]).filter((key) => key !== docKey);
-    if (wide) list.push(docKey);
-    localStorage.setItem(WIDE_KEY, JSON.stringify(list.slice(-200)));
+    const list = (JSON.parse(localStorage.getItem(NARROW_KEY) ?? '[]') as string[]).filter((key) => key !== docKey);
+    if (!wide) list.push(docKey);
+    localStorage.setItem(NARROW_KEY, JSON.stringify(list.slice(-500)));
   } catch {
     // storage blocked
   }

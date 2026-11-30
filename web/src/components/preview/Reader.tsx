@@ -1,5 +1,5 @@
 import DOMPurify from 'dompurify';
-import { Copy, Globe, Loader2, MessageSquarePlus, Trash2 } from 'lucide-react';
+import { Copy, Globe, Loader2, MessageSquarePlus, Quote, Trash2 } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
 import { toast } from 'sonner';
 import { useShallow } from 'zustand/react/shallow';
@@ -7,14 +7,14 @@ import { Message } from '@/components/preview/Message';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { describeSelection, markPassage, type TextQuote } from '@/lib/anchoring';
-import { api, ApiError } from '@/lib/api';
 import { HIGHLIGHT_COLOR_NAMES, HIGHLIGHT_COLORS } from '@/lib/colors';
+import { quoteInNotes } from '@/lib/item-notes';
+import { loadReaderCopy, type ReaderCopy } from '@/lib/link-readability';
 import type { HighlightColor, Item } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { createHighlight, deleteHighlight, updateHighlight, useStore } from '@/store/store';
 import { focusHighlight, useUi } from '@/store/ui';
 
-type ReaderCopy = { html: string; byline: string | null; words: number; fetchedAt: string };
 
 // Reader copies come from other sites: keep only plain article markup, and make links open in a new tab.
 DOMPurify.addHook('afterSanitizeAttributes', (node) => {
@@ -105,13 +105,9 @@ export function Reader({ item, onLive }: { item: Item; onLive: () => void }) {
 
   useEffect(() => {
     let cancelled = false;
-    api
-      .get<ReaderCopy>(`/items/${item.id}/content`)
-      .then((copy) => !cancelled && setState({ copy: { ...copy, html: sanitize(copy.html) }, loading: false }))
-      .catch((error) => {
-        if (!cancelled) setState({ loading: false });
-        if (!(error instanceof ApiError) || error.status !== 404) console.warn(error);
-      });
+    void loadReaderCopy(item).then((copy) => {
+      if (!cancelled) setState(copy ? { copy: { ...copy, html: sanitize(copy.html) }, loading: false } : { loading: false });
+    });
     return () => {
       cancelled = true;
     };
@@ -214,6 +210,31 @@ export function Reader({ item, onLive }: { item: Item; onLive: () => void }) {
     setPopup({ kind: 'edit', id: mark.dataset.highlightId!, ...place(mark.getBoundingClientRect()) });
   };
 
+  // The passage goes into the notes as a quote marked "from the page", and stays highlighted here.
+  const quote = (passage: TextQuote) => {
+    void quoteInNotes(item, passage.quote);
+    create(passage, 'yellow');
+  };
+  const quoteRef = useRef(quote);
+  useEffect(() => {
+    quoteRef.current = quote;
+  });
+  // N quotes the selected passage.
+  const selected = popup?.kind === 'new' && !popup.commenting ? popup.quote : null;
+  useEffect(() => {
+    if (!selected) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'n' && event.key !== 'N') return;
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      const target = event.target as Element | null;
+      if (target?.closest('input, textarea, [contenteditable="true"]')) return;
+      event.preventDefault();
+      quoteRef.current(selected);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [selected]);
+
   const create = (quote: TextQuote, color: HighlightColor, comment = '') => {
     void createHighlight({ itemId: item.id, ...quote, color, comment });
     window.getSelection()?.removeAllRanges();
@@ -280,15 +301,26 @@ export function Reader({ item, onLive }: { item: Item; onLive: () => void }) {
             <>
               <div className="flex items-center justify-between gap-2">
                 <Swatches onPick={(color) => create(popup.quote, color)} />
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  title="Highlight with a comment"
-                  aria-label="Highlight with a comment"
-                  onClick={() => setPopup({ ...popup, commenting: true })}
-                >
-                  <MessageSquarePlus />
-                </Button>
+                <div className="flex">
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    title="Quote in your notes (N)"
+                    aria-label="Quote in your notes"
+                    onClick={() => quote(popup.quote)}
+                  >
+                    <Quote />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    title="Highlight with a comment"
+                    aria-label="Highlight with a comment"
+                    onClick={() => setPopup({ ...popup, commenting: true })}
+                  >
+                    <MessageSquarePlus />
+                  </Button>
+                </div>
               </div>
               {popup.commenting && (
                 <CommentBox initial="" autoFocus onSave={(text) => create(popup.quote, 'yellow', text)} />
