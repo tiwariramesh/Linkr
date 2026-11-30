@@ -2,15 +2,17 @@ import { BookOpen, ChevronLeft, ChevronRight, ExternalLink, Globe, History, PenL
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router';
 import { ItemNotes } from '@/components/editor/Notes';
+import { ItemBody, useNotesInBody } from '@/components/item-body/ItemBody';
 import { countWords, NoteSurface, type Crumb } from '@/components/editor/NoteSurface';
 import { Favicon, ItemMenu } from '@/components/items/ItemParts';
 import { PanelArea } from '@/components/panels/PanelArea';
-import { defaultMode, Preview, type LinkMode } from '@/components/preview/Preview';
+import { defaultMode, type LinkMode } from '@/components/preview/Preview';
 import { usePane, isFocusedPane } from '@/components/workspace/pane';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import { documentFormat, startWriting } from '@/lib/document-files';
 import { videoEmbedUrl } from '@/lib/embed';
 import { formatSessionDate, hostOf } from '@/lib/format';
 import { readInboxView } from '@/lib/inbox-view';
@@ -221,6 +223,8 @@ function ItemView() {
   const focusId = useUi((s) => s.focusHighlightId);
 
   const setMode = (next: Mode) => {
+    // Writing with a text file first asks what that means (lib/document-files.ts).
+    if (next === 'write' && item && documentFormat(item)) return void startWriting(item);
     setModeState(next);
     writeMode(itemId, next);
   };
@@ -266,19 +270,20 @@ function ItemView() {
   const index = siblings.findIndex((sibling) => sibling.id === itemId);
   const previous = index > 0 ? siblings[index - 1] : undefined;
   const next = index >= 0 ? siblings[index + 1] : undefined;
-  const keys = useRef({ previous, next, mode, isNote: item?.kind === 'note' });
+  const keys = useRef({ previous, next, mode, isNote: item?.kind === 'note', item });
   useEffect(() => {
-    keys.current = { previous, next, mode, isNote: item?.kind === 'note' };
+    keys.current = { previous, next, mode, isNote: item?.kind === 'note', item };
   });
 
   // ← and → step through the folder; Alt+M switches between reading and writing.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (!isFocusedPane(pane) || isTyping(event.target) || document.querySelector('[role="dialog"]')) return;
-      const { previous: before, next: after, mode: current, isNote } = keys.current;
+      const { previous: before, next: after, mode: current, isNote, item: shown } = keys.current;
       if (event.altKey && !event.ctrlKey && !event.metaKey && event.code === 'KeyM' && !isNote) {
         event.preventDefault();
         const nextMode = current === 'read' ? 'write' : 'read';
+        if (nextMode === 'write' && shown && documentFormat(shown)) return void startWriting(shown);
         setModeState(nextMode);
         writeMode(itemId, nextMode);
         return;
@@ -290,6 +295,8 @@ function ItemView() {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [pane, itemId]);
+
+  const notesInBody = useNotesInBody(item, item?.kind === 'note' || mode === 'write');
 
   if (!ready) {
     return (
@@ -318,6 +325,7 @@ function ItemView() {
   const writing = isNote || mode === 'write';
   const hasLinkModes = item.kind === 'link' && !videoEmbedUrl(item.url);
   const external = externalUrl(item);
+  const panelKind = isNote ? 'note' : notesInBody ? 'item-view' : writing ? 'item-write' : 'item-read';
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -380,7 +388,7 @@ function ItemView() {
             </ToggleGroupItem>
           </ToggleGroup>
         )}
-        {hasLinkModes && !writing && (
+        {hasLinkModes && !writing && !notesInBody && (
           <ToggleGroup
             type="single"
             variant="default"
@@ -431,10 +439,16 @@ function ItemView() {
           key={writing ? 'write' : 'read'}
           className="animate-in fade-in min-h-0 min-w-0 flex-1 duration-(--duration-slow) ease-(--ease-out-soft)"
         >
-          {writing ? <WritePage item={item} /> : <Preview item={item} mode={linkMode} onModeChange={setLinkMode} />}
+          <ItemBody
+            item={item}
+            writing={writing}
+            linkMode={linkMode}
+            onModeChange={setLinkMode}
+            writePage={<WritePage item={item} />}
+          />
         </section>
         <PanelArea
-          kind={isNote ? 'note' : writing ? 'item-write' : 'item-read'}
+          kind={panelKind}
           item={item}
           folder={folder}
           docKey={writing ? `item:${item.id}` : undefined}

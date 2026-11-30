@@ -116,6 +116,6 @@ export const publicRoutes = new Hono<AppEnv>()
       .where(eq(files.id, c.req.param('fileId')))
       .get();
     const item = file && db.select().from(items).where(eq(items.id, file.itemId)).get();
-    if (!file || !item || item.folderId !== folder.id || item.deletedAt) throw new HttpError(404, 'Not found');
+    if (!file || !item || item.fileId !== file.id || item.folderId !== folder.id || item.deletedAt) throw new HttpError(404, 'Not found');
     return fileResponse(c, file);
   });

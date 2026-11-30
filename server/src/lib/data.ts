@@ -79,6 +79,7 @@ export const itemWire = (item: ItemRow, tagIds: string[], file: FileRow | undefi
   frameable: item.frameable,
   file: file ? { id: file.id, name: file.name, mime: file.mime, size: file.size } : null,
   tagIds,
+  createdBy: item.createdBy,
   createdAt: item.createdAt,
   updatedAt: item.updatedAt,
   deletedAt: item.deletedAt,

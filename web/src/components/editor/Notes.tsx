@@ -29,7 +29,20 @@ export function SessionNotes({ folder, variant = 'panel' }: { folder: Folder; va
 }
 
 // An item's notes. For a note item this is the note itself (its title is edited separately).
-export function ItemNotes({ item, variant = 'panel' }: { item: Item; variant?: Variant }) {
+// `register` and `placeholder`: notes in a card beside a file or link stand in for the page's editor.
+export function ItemNotes({
+  item,
+  variant = 'panel',
+  register,
+  placeholder,
+  className,
+}: {
+  item: Item;
+  variant?: Variant;
+  register?: boolean;
+  placeholder?: string;
+  className?: string;
+}) {
   const canEdit = useCanEdit();
   return (
     <BlockEditor
@@ -37,19 +50,21 @@ export function ItemNotes({ item, variant = 'panel' }: { item: Item; variant?: V
       body={item.body}
       fallbackText={item.notes}
       placeholder={
-        item.kind === 'note'
+        placeholder ??
+        (item.kind === 'note'
           ? 'Start writing…'
           : variant === 'page'
             ? 'What you learned, why it matters, questions to ask… (type “/” for more)'
-            : 'Why it matters, what to point out, questions to ask…'
+            : 'Why it matters, what to point out, questions to ask…')
       }
+      register={register}
       folderId={item.folderId}
       editable={canEdit}
       ai={{ itemId: item.id, kind: item.kind }}
       variant={variant}
       docKey={`item:${item.id}`}
       onSave={({ body, text }) => void updateItem(item.id, { body, notes: text })}
-      className={variant === 'panel' ? 'h-full' : undefined}
+      className={className ?? (variant === 'panel' ? 'h-full' : undefined)}
     />
   );
 }
