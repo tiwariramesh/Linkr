@@ -78,7 +78,9 @@ function NavItem({
       }
     >
       {icon}
-      <span className="flex-1 truncate">{label}</span>
+      <span className="flex-1 truncate" title={label}>
+        {label}
+      </span>
       {count ? <span className="text-muted-foreground text-xs tabular-nums">{count}</span> : null}
     </NavLink>
   );
@@ -206,23 +208,20 @@ export function Sidebar({ inSheet = false }: { inSheet?: boolean }) {
           )}
         </div>
         <nav aria-label="Places" className="flex flex-col gap-0.5">
-          <div className="flex items-center gap-1">
-            <button
-              type="button"
-              onClick={() => {
-                setMobileNav(false);
-                openPalette(true);
-              }}
-              className="hover:bg-sidebar-accent/60 flex h-8 flex-1 items-center gap-2 rounded-md px-2 text-sm transition-colors duration-(--duration-fast) max-md:h-10"
-            >
-              <ICONS.search className="size-4" strokeWidth={ICON_STROKE} />
-              <span className="flex-1 text-left">Search</span>
-              <kbd className="bg-background text-muted-foreground rounded border px-1.5 font-sans text-xs leading-5 max-md:hidden">
-                {isMac ? '⌘K' : 'Ctrl K'}
-              </kbd>
-            </button>
-            <NotificationsBell />
-          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setMobileNav(false);
+              openPalette(true);
+            }}
+            className="hover:bg-sidebar-accent/60 flex h-8 flex-1 items-center gap-2 rounded-md px-2 text-sm transition-colors duration-(--duration-fast) max-md:h-10"
+          >
+            <ICONS.search className="size-4" strokeWidth={ICON_STROKE} />
+            <span className="flex-1 text-left">Search</span>
+            <kbd className="bg-background text-muted-foreground rounded border px-1.5 font-sans text-xs leading-5 max-md:hidden">
+              {isMac ? '⌘K' : 'Ctrl K'}
+            </kbd>
+          </button>
           {dailyNotes && (
             <button
               type="button"
@@ -257,7 +256,9 @@ export function Sidebar({ inSheet = false }: { inSheet?: boolean }) {
         </nav>
         <div className="bg-sidebar-border mx-1 mt-2.5 h-px" />
       </div>
-      <ScrollArea className="min-h-0 flex-1">
+      {/* Radix wraps scroll content in a display:table box, which lets long names widen the list
+          (no truncation) and lets drag auto-scroll shift it sideways; a plain block keeps it to width. */}
+      <ScrollArea className="min-h-0 flex-1 [&_[data-slot=scroll-area-viewport]>div]:!block">
         <nav aria-label="Folders and pages" className="flex flex-col gap-0.5 px-2 pt-1 pb-4">
           {favourites.length > 0 && (
             <>
@@ -311,8 +312,11 @@ export function Sidebar({ inSheet = false }: { inSheet?: boolean }) {
           </div>
         </nav>
       </ScrollArea>
-      <div className="border-t p-2">
-        <UserMenu />
+      <div className="flex items-center gap-1 border-t p-2">
+        <div className="min-w-0 flex-1">
+          <UserMenu />
+        </div>
+        <NotificationsBell />
       </div>
     </div>
   );

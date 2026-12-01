@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { hostOf, timeAgo } from '@/lib/format';
 import { countOpen, NO_TEXT_LINE, opensOf, type NoTextReason } from '@/lib/link-readability';
 import type { Item } from '@/lib/types';
-import { LinkedPagesCard, NotesCard, WithCards } from './Cards';
+import { PageFrame } from './Cards';
 
 // A link Linkr can't show or read (a sign-in page, an app such as Gmail, a page that blocks being
 // shown and has no reader copy): what it is and how to open it, never text scraped from a login
@@ -13,7 +13,10 @@ import { LinkedPagesCard, NotesCard, WithCards } from './Cards';
 
 function SiteIcon({ item }: { item: Item }) {
   const [failed, setFailed] = useState(false);
-  const letter = (item.siteName || hostOf(item.url) || item.title || '?').replace(/^www\./, '').charAt(0).toUpperCase();
+  const letter = (item.siteName || hostOf(item.url) || item.title || '?')
+    .replace(/^www\./, '')
+    .charAt(0)
+    .toUpperCase();
   return (
     // The site's first letter, covered by its icon once that loads.
     <span className="bg-primary/10 text-primary relative flex size-16 items-center justify-center overflow-hidden rounded-2xl text-3xl font-bold">
@@ -81,18 +84,8 @@ function NoTextPage({ item, reason }: { item: Item; reason: NoTextReason }) {
 
 export function NoTextLink({ item, reason }: { item: Item; reason: NoTextReason }) {
   return (
-    <WithCards
-      main={<NoTextPage item={item} reason={reason} />}
-      cards={
-        <>
-          <NotesCard
-            item={item}
-            title="Notes about this link"
-            placeholder="Add a to-do, a reminder or anything to remember about it…"
-          />
-          <LinkedPagesCard item={item} />
-        </>
-      }
-    />
+    <PageFrame>
+      <NoTextPage item={item} reason={reason} />
+    </PageFrame>
   );
 }

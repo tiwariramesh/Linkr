@@ -9,7 +9,7 @@ import { cn } from '@/lib/utils';
 // "Write with AI" under a note: pick a quick action or say what to write (including what you learned,
 // in your own words), watch it being written, then insert it into the note.
 
-// What the notes are about: an item (a link, file or the note itself) or a folder's session notes.
+// What the notes are about: an item (a link, file or the note itself) or a folder's linked notes.
 export type AiTarget = { itemId: string; kind: ItemKind } | { folderId: string };
 
 export type WriterActions = {

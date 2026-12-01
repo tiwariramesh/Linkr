@@ -125,7 +125,9 @@ export function GraphView({
       degree.set(edge.target, (degree.get(edge.target) ?? 0) + 1);
     }
     const nodes: Node[] = data.nodes
-      .filter((node) => (showTags || node.kind !== 'tag') && (showOrphans || degree.has(node.id) || node.id === centerId))
+      .filter(
+        (node) => (showTags || node.kind !== 'tag') && (showOrphans || degree.has(node.id) || node.id === centerId)
+      )
       .map((node) => {
         const before = previous.current.get(node.id);
         return { ...node, degree: degree.get(node.id) ?? 0, x: before?.x, y: before?.y };
@@ -134,9 +136,7 @@ export function GraphView({
     previous.current = new Map(nodes.map((node) => [node.id, node]));
     return {
       nodes,
-      links: edges
-        .filter((edge) => ids.has(edge.source) && ids.has(edge.target))
-        .map((edge) => ({ ...edge }) as Link),
+      links: edges.filter((edge) => ids.has(edge.source) && ids.has(edge.target)).map((edge) => ({ ...edge }) as Link),
     };
   }, [data, showTags, showOrphans, centerId]);
 
@@ -182,7 +182,7 @@ export function GraphView({
       return;
     }
     const id = node.id.slice(node.id.indexOf(':') + 1);
-    // A folder's point stands for its session notes.
+    // A folder's point stands for its linked notes.
     if (node.kind === 'folder') navigateTo(notesPath(spaceId, id), openOptionsFor(event));
     else openTarget(node.id, event);
   };
@@ -210,7 +210,7 @@ export function GraphView({
           linkColor={(link) => {
             const source = typeof link.source === 'object' ? link.source.id : link.source;
             const target = typeof link.target === 'object' ? link.target.id : link.target;
-            if (lit && (lit.has(String(source)) && lit.has(String(target)))) return colors.primary(0.6);
+            if (lit && lit.has(String(source)) && lit.has(String(target))) return colors.primary(0.6);
             return colors.note(lit ? 0.08 : 0.25);
           }}
           linkWidth={(link) => Math.min(3, 0.6 + (link.count - 1) * 0.4)}

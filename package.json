@@ -1,9 +1,15 @@
 {
   "name": "linkr",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "description": "Linkr: organise your ideas. Self-hosted links and notes, synced across your devices.",
   "license": "MIT",
+  "author": "Ramesh Tiwari",
+  "homepage": "https://github.com/tiwariramesh/Linkr",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/tiwariramesh/Linkr.git"
+  },
   "type": "module",
   "engines": {
     "node": ">=24"

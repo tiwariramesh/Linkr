@@ -374,7 +374,7 @@ export async function createFolder(input: { parentId: string | null; title: stri
   return folder;
 }
 
-// Turns a folder's public read-only page on or off, and whether it shows the session notes.
+// Turns a folder's public read-only page on or off, and whether it shows the linked notes.
 export async function shareFolder(id: string, options: { enabled: boolean; notes?: boolean }) {
   if (
     !options.enabled &&

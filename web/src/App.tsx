@@ -5,6 +5,7 @@ import { ConfirmHost } from '@/components/ConfirmHost';
 import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { LoginPage, RegisterPage } from '@/pages/AuthPages';
+import { PrivacyPage, TermsPage } from '@/pages/LegalPages';
 import { presentPage, spacePages } from '@/routes';
 import { loadAppInfo, loadSession, preferredSpaceId, useStore } from '@/store/store';
 
@@ -96,6 +97,8 @@ const router = createBrowserRouter([
       </Suspense>
     ),
   },
+  { path: '/terms', element: <TermsPage /> },
+  { path: '/privacy', element: <PrivacyPage /> },
   // Folders shared with a link: no sign-in.
   {
     path: '/p/:token',

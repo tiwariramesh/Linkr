@@ -1,4 +1,4 @@
-import { ArchiveRestore, Eye, LayoutGrid, List, Undo2 } from 'lucide-react';
+import { ArchiveRestore, Eye, LayoutGrid, List, Table2, Undo2 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useParams } from 'react-router';
 import { useShallow } from 'zustand/react/shallow';
@@ -41,6 +41,16 @@ function matches(item: Item, tags: Record<string, Tag>, query: string) {
     item.tagIds.some((id) => tags[id]?.title.toLowerCase().includes(q.replace(/^#/, '')))
   );
 }
+
+// The kind filter: everything, or just links, notes or files (images, videos and PDFs count as files).
+type KindFilter = 'all' | 'link' | 'note' | 'file';
+const KIND_FILTERS: { id: KindFilter; label: string }[] = [
+  { id: 'all', label: 'All' },
+  { id: 'link', label: 'Links' },
+  { id: 'note', label: 'Notes' },
+  { id: 'file', label: 'Files' },
+];
+const kindGroup = (item: Item): KindFilter => (item.kind === 'link' || item.kind === 'note' ? item.kind : 'file');
 
 function EmptyItems({
   query,
@@ -92,6 +102,7 @@ function FolderContents() {
   const canEdit = useCanEdit();
   const [inboxView, setInboxView] = useState(readInboxView);
   const [query, setQuery] = useState('');
+  const [kind, setKind] = useState<KindFilter>('all');
 
   const view = folderId ? (folder?.view ?? {}) : inboxView;
   const layout = view.layout ?? 'cards';
@@ -99,11 +110,20 @@ function FolderContents() {
 
   const counts = useMemo(() => itemCounts(allItems), [allItems]);
   const inFolder = useMemo(() => itemsInFolder(allItems, folderId, sort), [allItems, folderId, sort]);
+  const kindCounts = useMemo(() => {
+    const out: Record<KindFilter, number> = { all: inFolder.length, link: 0, note: 0, file: 0 };
+    for (const item of inFolder) out[kindGroup(item)]++;
+    return out;
+  }, [inFolder]);
   const items = useMemo(
-    () => (query.trim() ? inFolder.filter((item) => matches(item, tags, query.trim())) : inFolder),
-    [inFolder, query, tags]
+    () =>
+      inFolder.filter(
+        (item) => (kind === 'all' || kindGroup(item) === kind) && (!query.trim() || matches(item, tags, query.trim()))
+      ),
+    [inFolder, query, tags, kind]
   );
   const total = inFolder.length;
+  const filtering = kind !== 'all' || !!query.trim();
 
   // Selection belongs to the folder on screen; Escape clears it.
   useEffect(() => {
@@ -198,12 +218,35 @@ function FolderContents() {
             </div>
           )}
 
-          {/* The items' own toolbar: what's here, then find, sort, view and add. */}
-          {/* On a phone: the heading and New note share a row, with the tools on a row of their own. */}
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-3">
-            <h2 className="text-sm font-semibold">
-              Items <span className="text-muted-foreground font-normal tabular-nums">{total}</span>
+          {/* The items' own toolbar: the heading and a kind filter on the left; search, sort, view and
+              New note on the right. On a phone the tools take a row of their own. */}
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-3 border-b pb-3">
+            <h2 className="flex items-center gap-2 text-base font-semibold">
+              Items
+              <span className="bg-muted text-muted-foreground rounded-full px-2 py-0.5 text-xs font-medium tabular-nums">
+                {total}
+              </span>
             </h2>
+            {total > 0 && (
+              <div role="radiogroup" aria-label="Show" className="flex items-center gap-1">
+                {KIND_FILTERS.filter((f) => f.id === 'all' || kindCounts[f.id] > 0).map((f) => (
+                  <button
+                    key={f.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={kind === f.id}
+                    onClick={() => setKind(f.id)}
+                    className={cn(
+                      'flex h-7 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium transition-colors duration-(--duration-fast) max-sm:h-9',
+                      kind === f.id ? 'bg-foreground text-background' : 'text-muted-foreground hover:bg-muted'
+                    )}
+                  >
+                    {f.label}
+                    {f.id !== 'all' && <span className="tabular-nums opacity-70">{kindCounts[f.id]}</span>}
+                  </button>
+                ))}
+              </div>
+            )}
             {total > 0 && (
               <div className="order-last flex w-full items-center gap-1.5 sm:order-none sm:ml-auto sm:w-auto">
                 <FolderSearch value={query} onChange={setQuery} />
@@ -224,13 +267,16 @@ function FolderContents() {
                   variant="outline"
                   size="sm"
                   value={layout}
-                  onValueChange={(value) => value && changeView({ layout: value as 'cards' | 'list' })}
+                  onValueChange={(value) => value && changeView({ layout: value as FolderView['layout'] })}
                 >
                   <ToggleGroupItem value="cards" aria-label="Cards" title="Cards" className="max-sm:size-10!">
                     <LayoutGrid />
                   </ToggleGroupItem>
                   <ToggleGroupItem value="list" aria-label="List" title="List" className="max-sm:size-10!">
                     <List />
+                  </ToggleGroupItem>
+                  <ToggleGroupItem value="table" aria-label="Table" title="Table" className="max-sm:size-10!">
+                    <Table2 />
                   </ToggleGroupItem>
                 </ToggleGroup>
               </div>
@@ -243,11 +289,16 @@ function FolderContents() {
           </div>
 
           {items.length > 0 ? (
-            <ItemsView items={items} layout={layout} reorderable={sort === 'manual' && !query.trim() && !readOnly} />
+            <ItemsView items={items} layout={layout} reorderable={sort === 'manual' && !filtering && !readOnly} />
           ) : (
             <EmptyItems
-              query={query.trim()}
-              onClear={() => setQuery('')}
+              query={
+                query.trim() || (kind !== 'all' ? KIND_FILTERS.find((f) => f.id === kind)!.label.toLowerCase() : '')
+              }
+              onClear={() => {
+                setQuery('');
+                setKind('all');
+              }}
               title={folderId ? 'Nothing here yet' : 'Your Inbox is empty'}
               hint={
                 readOnly

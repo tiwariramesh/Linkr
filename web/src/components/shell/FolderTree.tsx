@@ -54,6 +54,13 @@ function FolderNode({ folder, depth, counts }: { folder: Folder; depth: number; 
   const expanded = useExpanded((state) => state.ids.includes(folder.id));
   const drop = useDragState((state) => (state.folderDrop?.folderId === folder.id ? state.folderDrop.zone : null));
   const [renaming, setRenaming] = useState(false);
+  // The date only shows when another folder has the same name (a session run in several terms),
+  // so ordinary names get the whole row.
+  const sameName = useStore(
+    (state) =>
+      !!folder.sessionDate &&
+      Object.values(state.folders).some((f) => f.id !== folder.id && !f.deletedAt && f.title === folder.title)
+  );
   const inputRef = useRef<HTMLInputElement>(null);
 
   const dropData: DropData = { type: 'folder', folderId: folder.id };
@@ -96,7 +103,7 @@ function FolderNode({ folder, depth, counts }: { folder: Folder; depth: number; 
               draggable.isDragging && 'opacity-40',
               drop === 'inside' && 'bg-primary/10 ring-primary/40 ring-1'
             )}
-            style={{ paddingLeft: 4 + depth * 14 }}
+            style={{ paddingLeft: 2 + depth * 12 }}
           >
             {drop === 'before' && <span className="bg-primary absolute inset-x-1 -top-px h-0.5 rounded-full" />}
             {drop === 'after' && <span className="bg-primary absolute inset-x-1 -bottom-px h-0.5 rounded-full" />}
@@ -138,9 +145,10 @@ function FolderNode({ folder, depth, counts }: { folder: Folder; depth: number; 
                 draggable={false}
               >
                 <FolderGlyph folder={folder} open={expanded && children.length > 0} />
-                <span className="truncate">{folder.title}</span>
-                {/* Sessions run in several terms share a name; the date tells them apart. */}
-                {folder.sessionDate && (
+                <span className="truncate" title={folder.title}>
+                  {folder.title}
+                </span>
+                {folder.sessionDate && sameName && (
                   <span className="text-muted-foreground shrink-0 text-xs font-normal">
                     {new Date(`${folder.sessionDate}T00:00:00`).toLocaleDateString(undefined, {
                       day: 'numeric',

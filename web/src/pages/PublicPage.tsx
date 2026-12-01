@@ -206,9 +206,7 @@ export function PublicPage() {
 
           {folder.notes && folder.notes.text.trim() && (
             <section>
-              <h2 className="text-muted-foreground mb-2 text-xs font-semibold tracking-wide uppercase">
-                Session notes
-              </h2>
+              <h2 className="text-muted-foreground mb-2 text-xs font-semibold tracking-wide uppercase">Linked notes</h2>
               <Suspense fallback={<p className="text-sm whitespace-pre-line">{folder.notes.text}</p>}>
                 <BlockView body={folder.notes.body} fallbackText={folder.notes.text} className="bn-compact" />
               </Suspense>

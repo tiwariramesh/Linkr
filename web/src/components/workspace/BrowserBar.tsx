@@ -77,11 +77,11 @@ export type PageInfo = {
   path: string;
   place: Place | null;
   item?: Item;
-  // The folder page, the session notes' folder, or the folder an item is in.
+  // The folder page, the linked notes' folder, or the folder an item is in.
   folder?: Folder;
   spaceName: string;
   canEdit: boolean;
-  // Pages with Editing and Viewing: items and session notes.
+  // Pages with Editing and Viewing: items and linked notes.
   modeKey?: string;
   mode: PageMode;
   panelKind?: PanelKind;
@@ -200,7 +200,7 @@ function crumbsFor(info: PageInfo, folders: Record<string, Folder>, title: strin
     case 'folder':
       return [space, ...trail(folder?.parentId), { label: title }];
     case 'notes':
-      return [space, ...trail(place.folderId), { label: 'Session notes' }];
+      return [space, ...trail(place.folderId), { label: 'Linked notes' }];
     default:
       return [space, { label: title }];
   }
@@ -560,7 +560,7 @@ function MoreMenu({
         {folder && place?.kind === 'folder' && (
           <>
             <DropdownMenuItem onSelect={() => navigateTo(notesPath(folder.spaceId, folder.id), { newTab: true })}>
-              <NotebookPen /> Session notes
+              <NotebookPen /> Linked notes
             </DropdownMenuItem>
             <FolderMenuItems folder={folder} parts={menuParts} onRename={() => focusFolderTitle(folder.id)} />
           </>
@@ -681,7 +681,7 @@ export function BrowserBar({ pane }: { pane: PaneId }) {
       {place?.kind === 'folder' && folder && !compact && (
         <BarButton
           icon="note"
-          label="Session notes, in a new tab"
+          label="Linked notes, in a new tab"
           onClick={() => navigateTo(notesPath(folder.spaceId, folder.id), { newTab: true })}
         >
           Notes

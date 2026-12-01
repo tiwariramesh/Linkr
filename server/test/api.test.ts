@@ -1442,7 +1442,12 @@ describe('Linkr API', () => {
     );
     // Only the last few are kept.
     for (let round = 0; round < 6; round++) {
-      const next = await send('PUT', `/api/items/${up.body.id}/file?name=plan.md`, Buffer.from(`v${round}`), 'text/markdown');
+      const next = await send(
+        'PUT',
+        `/api/items/${up.body.id}/file?name=plan.md`,
+        Buffer.from(`v${round}`),
+        'text/markdown'
+      );
       assert.equal(next.status, 200);
     }
     const kept = (await call('GET', `/api/items/${up.body.id}/file/versions`)).body;
@@ -1568,3 +1573,22 @@ async function loginCookie(name: string) {
     .map((c) => c.split(';')[0])
     .join('; ');
 }
+
+describe('Sign-in lockout', () => {
+  test('locks an account after five wrong passwords, from any address', async () => {
+    await signUp('lockme');
+    const attempt = (password: string, n: number) =>
+      fetch(`${BASE}/api/auth/login`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-forwarded-for': `198.51.100.${n}` },
+        body: JSON.stringify({ login: 'lockme', password }),
+      });
+    for (let n = 1; n <= 5; n++) assert.equal((await attempt('wrong-password', n)).status, 401);
+    // Locked now, even with the right password from a fresh address.
+    const locked = await attempt('password123', 50);
+    assert.equal(locked.status, 429);
+    assert.match(((await locked.json()) as { message: string }).message, /Too many wrong passwords/);
+    const info = (await (await fetch(`${BASE}/api/app-info`)).json()) as { google: boolean };
+    assert.equal(info.google, false);
+  });
+});

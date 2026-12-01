@@ -22,7 +22,7 @@ export type RunAgainOptions = {
   parentId?: string | null;
   // Copy subfolders too (a whole course rather than one session).
   subfolders: boolean;
-  // Copy session notes and item notes; otherwise the copy starts with blank notes.
+  // Copy linked notes and item notes; otherwise the copy starts with blank notes.
   notes: boolean;
   highlights: boolean;
 };

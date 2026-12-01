@@ -24,7 +24,7 @@ const coverLimit = bodyLimit({
 
 const dateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD');
 const viewSchema = z.object({
-  layout: z.enum(['cards', 'list']).optional(),
+  layout: z.enum(['cards', 'list', 'table']).optional(),
   sort: z.enum(['manual', 'newest', 'oldest', 'title']).optional(),
 });
 

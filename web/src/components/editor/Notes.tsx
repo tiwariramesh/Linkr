@@ -8,7 +8,7 @@ import { updateFolder, updateItem, useCanEdit } from '@/store/store';
 
 type Variant = 'page' | 'panel';
 
-// A folder's session notes: the plan, talking points, what happened.
+// A folder's linked notes: the plan, talking points, what happened.
 // editable: false shows them read-only (Viewing) to someone who could edit them.
 export function SessionNotes({
   folder,
@@ -25,7 +25,7 @@ export function SessionNotes({
       key={folder.id}
       body={folder.body}
       fallbackText={folder.notes}
-      placeholder="Session notes: the plan, talking points, what happened…"
+      placeholder="Linked notes: the plan, talking points, what happened…"
       folderId={folder.id}
       editable={canEdit}
       ai={{ folderId: folder.id }}
@@ -82,7 +82,7 @@ export function ItemNotes({
 
 type Draft = { body: string | null; notes: string };
 
-// Your private draft for a folder: thoughts before they're ready for the shared session notes. Nobody
+// Your private draft for a folder: thoughts before they're ready for the shared linked notes. Nobody
 // else in the space can see it, viewers included; it follows you across your own devices.
 export function DraftNotes({ folder }: { folder: Folder }) {
   const [draft, setDraft] = useState<Draft | null>(null);

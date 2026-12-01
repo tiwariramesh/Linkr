@@ -77,7 +77,7 @@ const FIELD_LABELS: Record<SearchHit['field'], string> = {
   notes: 'Notes',
   page: 'Page',
   highlight: 'Highlight',
-  session: 'Session notes',
+  session: 'Linked notes',
   transcript: 'Transcript',
 };
 
@@ -142,7 +142,7 @@ export function CommandPalette() {
     ? paths.filter(({ path }) => terms.every((term) => path.toLowerCase().includes(term))).slice(0, 6)
     : [];
 
-  // Full-text matches from the server (notes, saved pages, highlights, session notes), shortly after typing
+  // Full-text matches from the server (notes, saved pages, highlights, linked notes), shortly after typing
   // stops. Results are kept with the query they answer, so a slow reply never shows under newer text.
   const [found, setFound] = useState<{ query: string; hits: SearchHit[] } | null>(null);
   useEffect(() => {

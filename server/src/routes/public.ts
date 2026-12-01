@@ -20,7 +20,7 @@ function publicNotes(body: string | null, notes: string, shared: Set<string>) {
 }
 
 // Public, read-only pages for folders shared with a link (/p/<token>). No sign-in: the token is the
-// key. Only the folder's own items are shown; private item notes never are, and session notes only
+// key. Only the folder's own items are shown; private item notes never are, and linked notes only
 // when the sharer included them. Search engines are asked not to index these pages.
 
 const limitPublic = rateLimiter(240, 60_000);
@@ -116,6 +116,7 @@ export const publicRoutes = new Hono<AppEnv>()
       .where(eq(files.id, c.req.param('fileId')))
       .get();
     const item = file && db.select().from(items).where(eq(items.id, file.itemId)).get();
-    if (!file || !item || item.fileId !== file.id || item.folderId !== folder.id || item.deletedAt) throw new HttpError(404, 'Not found');
+    if (!file || !item || item.fileId !== file.id || item.folderId !== folder.id || item.deletedAt)
+      throw new HttpError(404, 'Not found');
     return fileResponse(c, file);
   });

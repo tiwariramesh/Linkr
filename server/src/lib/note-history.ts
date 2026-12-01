@@ -5,7 +5,7 @@ import { folders, items, noteVersions } from '../db/schema.ts';
 import type { Tx } from '../events.ts';
 import type { DocKind } from './note-index.ts';
 
-// Note history: earlier versions of every note (items' notes and folders' session notes; private
+// Note history: earlier versions of every note (items' notes and folders' linked notes; private
 // drafts are left out). mutate() in events.ts calls recordVersion for each item or folder a write
 // touches, so every way a note changes (typing, Ask AI, run again, restoring) leaves a version.
 //

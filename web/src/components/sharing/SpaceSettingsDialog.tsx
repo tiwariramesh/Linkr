@@ -279,7 +279,7 @@ function LinksSection() {
           <SettingsRow
             key={folder.id}
             label={<span className="block truncate">{folder.title || 'Untitled folder'}</span>}
-            help={folder.shareNotes ? 'Shows the session notes too' : 'Links and notes only'}
+            help={folder.shareNotes ? 'Shows the Linked notes too' : 'Links and notes only'}
           >
             <div className="flex gap-1">
               <Button
