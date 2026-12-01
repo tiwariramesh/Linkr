@@ -5,45 +5,55 @@
 <h1 align="center">Linkr</h1>
 
 <p align="center"><b>Organise your ideas.</b><br>
-A self-hosted home for the links, files and notes behind your work, synced live across your devices.</p>
+A self-hosted workspace for links, notes, files and the sessions that bring them together.</p>
 
 ---
 
+Linkr helps you collect what you find, make sense of it, and keep your notes connected. Organise research, classes, projects or personal reading into spaces, folders and sessions. Read and annotate sources, write rich notes, and pick up where you left off on another device.
+
+Linkr runs on a server you control and opens in a web browser on your computer, tablet or phone. Your content and uploaded files stay on that server; there is no hosted Linkr account or separate database server to set up.
+
 ## What you can do
 
-**Collect**
+### Organise and capture
 
-- Paste a link or type a note in the add box. You can also drop files anywhere, or press Ctrl+V with nothing selected. Titles, pictures and page text fill in by themselves.
-- Save from the browser with the Chrome/Edge extension: the page, a selection, or a whole tab group as a new session.
-- Import bookmarks (Chrome, Edge, Firefox, Safari, Raindrop, Pocket) or Markdown files and Obsidian vaults.
+- Create **Personal** and **Shared** spaces, then organise them with nested folders, pages, colours, icons, favourites and tags.
+- Give a folder **details**, a date and an optional session detail (term, cohort, week), to make it a dated **session** for a class, meeting, reading list or project. Archive finished ones, or run a session again with its notes, links, files and highlights.
+- See a folder's items as cards, a list or a table; filter by links, notes or files, then search and sort.
+- Capture a link, several links or a note from one box. Paste or drop files into the app, drop content onto a folder, or paste clipboard content with **Ctrl+V**. On a phone, use the attachment button.
+- Import browser bookmarks, Raindrop.io or Pocket exports, Markdown files, or an Obsidian vault. Keep folders, dates, images, tags and note links where supported.
 
-**Organise**
+### Read, annotate and write
 
-- **Spaces:** a Personal space that only you see, and Shared spaces where people you invite edit or view.
-- **Folders** nest as deep as you like, with an icon, colour, cover and description. Give a folder a date and an optional session detail (term, cohort, week) to make it a session. **Run again** copies it for the next time.
-- See a folder's items as cards, a list or a table. Filter them by links, notes or files, search and sort them, and drag them into folders.
+- Read saved pages in their live view when a site allows it, or in a clean reader view. Pages that cannot be displayed clearly offer options to open or copy the original link.
+- Open PDFs in the built-in reader; highlight and comment by page. View YouTube transcripts and jump from a transcript line to its place in the video.
+- Preview uploaded files with page or zoom controls where supported; your notes about the file, its details and backlinks sit in the side panel with the folder's **Linked notes**. Markdown, text and Word documents render as pages; edit supported files as notes and save back to Markdown or Word.
+- Write in a rich block editor with headings, lists, tables, code, images, videos, callouts, equations, diagrams and columns. Notes save as you type and sync to your other devices.
+- Connect ideas with `[[links]]`, `@` mentions, block embeds, backlinks, tags and properties. Review note history, compare versions, and restore an earlier one.
+- Highlight passages in saved pages and gather a session's highlights into a recap. Use templates, daily notes, a graph of connected notes, or presenter mode to review a folder.
 
-**Read and write**
+### Work in a focused workspace
 
-- Every page opens in a tab, behind a browser-style bar with back, forward, up to the folder, reload, and previous/next in the folder.
-- Switch any page between **Viewing** and **Editing** from the chip in the bar, as in Google Docs.
-- Links show live or as a clean reader copy, with highlights and comments. PDFs open in a built-in reader. YouTube videos get a transcript. Word, Markdown and text files show as pages, and you can edit the file or turn it into a note.
-- Your notes on a file or link sit in the panel on the right. So do **Linked notes** (shared notes for the whole folder), details, backlinks, history and more.
-- Notes use a block editor: headings, lists, tables, callouts, maths, Mermaid diagrams, columns, embeds, templates and daily notes. `@` or `[[` links to any note, item or block, `#` adds a tag, and the Graph shows how notes connect.
+- Open pages in **tabs**, keep a temporary tab for quick browsing, and split the workspace into two panes with independent tabs.
+- Use the browser-style bar for page navigation, folder context, item actions, sharing and **Viewing / Editing** mode.
+- Collapse or hide the sidebar, arrange multiple side-panel cards, or enter full-screen reading. The status bar shows page details and save or sync state.
+- Search titles, notes, saved page text, highlights and Linked notes with **Ctrl+K**.
 
-**Find and share**
+### Share and sync
 
-- Ctrl+K searches everything, including page text, notes and highlights, and runs any command.
-- Share a space with people, or publish a folder as a read-only link that needs no account.
-- Present a folder full screen, with speaker notes.
+- Changes sync live across devices connected to your server.
+- Invite members to a Shared space as editors or viewers. Personal spaces remain private; each member can keep private drafts in a shared folder.
+- Publish a folder as a read-only page for people without an account. Choose whether Linked notes are included, and turn off the public link whenever you like.
+- Deleted content stays in the Trash for 30 days and can be restored.
 
-**Optional AI**
+### Save from your browser and use optional AI
 
-- Bring your own Claude, OpenAI or OpenRouter key, or use a local Ollama model. You can write notes with it, ask about anything you've saved, or find new resources on a topic. AI stays off until you turn it on in Settings.
+- The Chrome and Edge extension saves the current page, a selection or a whole tab group to a Linkr folder or session. It can also open a session as a browser tab group.
+- AI is optional and off until enabled. Connect your own Claude, OpenAI or OpenRouter account, or use a local Ollama model to draft notes, ask questions about saved material, or find resources. Provider requests are made only when you use an AI feature.
 
-## Run it
+## Install Linkr
 
-Requires [Node.js](https://nodejs.org) 24 or newer. No database server, Docker or admin rights needed.
+Linkr is self-hosted: run it on a computer or server, then open it in a browser. **[Node.js 24 or newer](https://nodejs.org/)** and Git are required. No Docker, administrator rights or separate database service is needed; Linkr uses a SQLite database.
 
 ```sh
 git clone https://github.com/tiwariramesh/Linkr.git
@@ -53,50 +63,97 @@ npm run build
 npm start
 ```
 
-Open http://localhost:8080 and create your account. To change the port, address or who can register, copy `.env.example` to `.env`. Every setting there is optional and explained in the file.
+Open [http://localhost:8080](http://localhost:8080) and create an account. By default, Linkr listens only on this computer (`HOST=127.0.0.1`).
 
-### Reach it from your other devices
+### Configure your server
 
-Linkr listens only on its own computer by default. To reach it from anywhere over HTTPS, without opening router ports, use a free [Cloudflare Tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/):
+Before starting Linkr, optionally copy `.env.example` to `.env` and adjust the settings. For example, in PowerShell:
 
-```sh
-cloudflared tunnel login
-cloudflared tunnel create linkr
-cloudflared tunnel route dns linkr linkr.example.com
-cloudflared tunnel run --url http://localhost:8080 linkr
+```powershell
+Copy-Item .env.example .env
 ```
 
-Then set `BASE_URL=https://linkr.example.com` in `.env` and restart Linkr. The computer running it must stay on.
+The sample file documents each setting, including the port, public address, allowed origins, data directory, upload limit, AI model access and registration. Registration is open by default, so anyone who can reach the server can create an account. Set `REGISTRATION=closed` if you want to limit sign-ups; the first account can still be created as the server owner.
+
+### Reach Linkr from your other devices
+
+To use Linkr outside the server computer, make it reachable on your network or put it behind an HTTPS reverse proxy or tunnel. One option is [Cloudflare Tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/), which can expose a local service without opening router ports:
+
+1. Install `cloudflared` for your operating system from its [releases](https://github.com/cloudflare/cloudflared/releases), then sign in and create a tunnel:
+
+   ```sh
+   cloudflared tunnel login
+   cloudflared tunnel create linkr
+   cloudflared tunnel route dns linkr linkr.example.com
+   ```
+
+2. Set `BASE_URL=https://linkr.example.com` in `.env`, then run the tunnel:
+
+   ```sh
+   cloudflared tunnel run --url http://localhost:8080 linkr
+   ```
+
+3. Keep the Linkr server computer on and connected for your other devices to use it.
+
+The default upload limit is 100 MB. Check your proxy or tunnel's own upload limit as well; for example, Cloudflare Tunnel's free plan has a 100 MB request-body limit.
 
 ### Sign in with Google (optional)
 
-1. In the [Google Cloud console](https://console.cloud.google.com/apis/credentials), create an OAuth client of type **Web application**.
-2. Add the redirect URI `BASE_URL/api/auth/callback/google`.
-3. Put its ID and secret in `.env` as `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, and restart.
+Create an OAuth client of type **Web application** in the [Google Cloud console](https://console.cloud.google.com/apis/credentials), add the redirect URI `BASE_URL/api/auth/callback/google`, and set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in `.env`. After a restart, **Continue with Google** appears on the sign-in and sign-up pages. With `REGISTRATION=closed`, new Google accounts can't sign up.
 
-The **Continue with Google** button appears once both are set.
+### Install the browser extension
 
-### Browser extension
+Build the extension with the app by running `npm run build`. Then, in Chrome or Edge:
 
-`npm run build` also builds the extension into `extension/dist`. To install it:
+1. Open `chrome://extensions` or `edge://extensions` and enable **Developer mode**.
+2. Choose **Load unpacked** and select `extension/dist`.
+3. Open the Linkr extension, enter your server address and choose **Connect**. Approve the connection on the Linkr page that opens.
 
-1. In Chrome or Edge, open `chrome://extensions` and turn on **Developer mode**.
-2. Choose **Load unpacked** and pick `extension/dist`.
-3. Click the Linkr icon, enter your Linkr address and choose **Connect**.
+The extension uses a separate key for each browser; your Linkr password is not shared with it. The key can read and save to your spaces, but cannot change your account. Manage connected browsers in **Settings → Browser extension**. **Alt+Shift+S** saves to your last folder and **Alt+Shift+L** opens Linkr; change these in the browser's extension-shortcuts settings.
 
-You can see connected browsers, and disconnect them, under **Settings → Browser extension**.
+### Set up AI (optional)
+
+Enable AI in **Settings → AI** and choose a provider:
+
+| Provider | What you need |
+| --- | --- |
+| Claude | An API key from [Anthropic Console](https://console.anthropic.com/settings/keys) |
+| OpenAI | An API key from [OpenAI](https://platform.openai.com/api-keys) |
+| OpenRouter | A key from [OpenRouter](https://openrouter.ai/keys) |
+| Ollama | [Ollama](https://ollama.com) running with a model available, such as `ollama pull llama3.2` |
+
+Choose a model and use **Check it works**. Provider keys are encrypted with the server's authentication secret and are not sent back to the browser. When you use an AI action, Linkr sends the relevant content and request to your chosen provider. With Ollama, processing can stay on the machine running the model.
 
 ## Security
 
-- Passwords are salted and hashed, and sessions use secure, HTTP-only cookies.
-- Sign-in is rate-limited per address. Five wrong passwords lock that account's sign-in for 15 minutes.
+- Passwords are salted and hashed; sign-in sessions use secure, HTTP-only cookies.
+- Sign-in is rate-limited per address, and five wrong passwords lock that account's sign-in for 15 minutes.
 - Requests from other websites are refused. Browser-extension keys are hashed, can be revoked, and can't change the account.
-- AI keys are encrypted at rest and never sent back to the browser.
-- Use HTTPS (for example the tunnel above) whenever Linkr is reachable beyond your own computer.
+- AI provider keys are encrypted at rest and never sent back to the browser.
+- Serve Linkr over HTTPS (for example through the tunnel above) whenever it is reachable beyond your own computer.
 
-Report vulnerabilities privately, as described in [SECURITY.md](SECURITY.md).
+## Keyboard shortcuts
+
+| Shortcut | Action |
+| --- | --- |
+| **Ctrl+K** | Search, navigate or run a command |
+| **Ctrl+.** | Toggle full-screen reading |
+| **Ctrl+\\** | Expand or collapse the sidebar |
+| **Ctrl+Shift+\\** | Hide or show the sidebar |
+| **Alt+W** | Close the current Linkr tab |
+| **Alt+1–8**, **Alt+9** | Switch to a tab |
+| **Alt+[**, **Alt+]** | Switch to the previous or next tab |
+| **Alt+\\** | Open a second pane or close it |
+| **Alt+M** | Switch between Viewing and Editing |
+| **←**, **→** | Move to the previous or next item in a folder |
+| **/** | Search the current folder; open the block menu in a note |
+| **@** or **`[[`** in a note | Link to a note, item, folder or block |
+
+Ctrl-click or middle-click opens a page in a new tab; Alt-click opens it beside the current page. Shortcuts can depend on your browser or operating system.
 
 ## Update and back up
+
+To update a Git checkout:
 
 ```sh
 git pull
@@ -104,19 +161,28 @@ npm install
 npm run build
 ```
 
-Restart Linkr afterwards; database changes apply on start. Everything Linkr stores lives in the `data` folder. To back up, stop Linkr and copy that folder.
+Restart Linkr after building. Database migrations are applied automatically on startup.
+
+To back up your content, stop Linkr and copy its `data` directory. It contains the SQLite database, uploaded files, cached previews and the generated authentication secret. Keep this directory private and include it in your backup; without the secret, existing sign-in sessions and encrypted provider keys may be affected.
 
 ## Develop
 
-`npm run dev` starts the API on port 8080 and the app on http://localhost:5173. Before sending a change, run `npm run typecheck`, `npm run lint` and `npm test`.
+Use the development command to run the API server with restart-on-change and the web app with its development server:
 
-| Folder       | What's in it                                                                 |
-| ------------ | ---------------------------------------------------------------------------- |
-| `web/`       | The app: React 19, TypeScript, Vite, Tailwind CSS 4, shadcn/ui, BlockNote    |
-| `server/`    | Hono API on Node 24, SQLite via Drizzle, accounts via Better Auth, and tests |
-| `extension/` | The Chrome/Edge extension (Manifest V3)                                      |
-| `design/`    | Design tokens, components and brand assets (live at `/styleguide`)           |
+```sh
+npm run dev
+```
+
+The web app is available at [http://localhost:5173](http://localhost:5173). Before sending a change, run:
+
+```sh
+npm run typecheck
+npm run lint
+npm test
+```
+
+The main project areas are `web/` (React and TypeScript app), `server/` (Hono API, SQLite and migrations), `extension/` (Chrome and Edge extension), and `design/` (design system and brand assets).
 
 ## Licence
 
-Linkr is made by Ramesh Tiwari and released under the [MIT licence](LICENSE). It started from [Faved](https://github.com/denho/faved) (MIT).
+Linkr is made by Ramesh Tiwari and released under the [MIT licence](LICENSE). It started from [Faved](https://github.com/denho/faved) (MIT). To report a security issue, follow the private reporting instructions in [SECURITY.md](SECURITY.md). Changes are listed in [CHANGELOG.md](CHANGELOG.md).
