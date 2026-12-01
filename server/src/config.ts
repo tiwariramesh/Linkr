@@ -59,6 +59,11 @@ export const config = {
   aiLocalModels: (['owner', 'everyone', 'off'].includes(process.env.AI_LOCAL_MODELS ?? '')
     ? process.env.AI_LOCAL_MODELS
     : 'owner') as 'owner' | 'everyone' | 'off',
+  // Optional "Continue with Google": set both to show the button (redirect URI: BASE_URL/api/auth/callback/google).
+  google:
+    process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET
+      ? { clientId: process.env.GOOGLE_CLIENT_ID, clientSecret: process.env.GOOGLE_CLIENT_SECRET }
+      : null,
   version: appPackage.version as string,
   githubRepo: 'tiwariramesh/Linkr',
 };

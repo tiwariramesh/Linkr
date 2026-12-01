@@ -1,3 +1,4 @@
+import { reducedMotion } from '@/lib/theme';
 import '@blocknote/shadcn/style.css';
 import { BlockNoteEditor, filterSuggestionItems, insertOrUpdateBlockForSlashMenu } from '@blocknote/core';
 import { SuggestionMenu } from '@blocknote/core/extensions';
@@ -105,7 +106,8 @@ export async function appendBlocks(
   }
   // A note that ends in an empty line takes the new blocks in its place.
   const last = existing.at(-1) as Block | undefined;
-  if (last && last.type === 'paragraph' && !(last.children ?? []).length && !inlineText(last.content).trim()) existing.pop();
+  if (last && last.type === 'paragraph' && !(last.children ?? []).length && !inlineText(last.content).trim())
+    existing.pop();
   const added = (typeof make === 'function' ? make(editor) : make) as Block[];
   const before = stored ? blocksToText(existing as Block[]) : fallbackText.trim();
   return {
@@ -410,7 +412,7 @@ export function BlockEditor({
   useEffect(() => {
     if (lastZoom.current === zoomId) return;
     lastZoom.current = zoomId;
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (reducedMotion()) return;
     editor.domElement?.animate(
       [
         { opacity: 0, transform: 'translateY(4px)' },

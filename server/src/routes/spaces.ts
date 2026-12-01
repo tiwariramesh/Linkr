@@ -151,7 +151,7 @@ export const spaceRoutes = new Hono<AppEnv>()
     if (!Number.isInteger(since) || since < 0) throw new HttpError(422, 'Invalid "since"');
     return c.json(changesSince(spaceId, since));
   })
-  // Full-text search across the space's items, reader copies, highlights and session notes.
+  // Full-text search across the space's items, reader copies, highlights and linked notes.
   .get('/spaces/:id/search', (c) => {
     const spaceId = c.req.param('id');
     requireRole(c.var.user.id, spaceId, 'viewer');

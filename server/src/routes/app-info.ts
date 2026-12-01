@@ -37,6 +37,7 @@ export const appInfoRoutes = new Hono<AppEnv>().get('/app-info', async (c) => {
     latestVersion: latest,
     updateAvailable: latest ? isNewer(latest, config.version) : null,
     registrationOpen: isRegistrationOpen(),
+    google: !!config.google,
     maxUploadMb: config.maxUploadBytes / 1024 / 1024,
   });
 });

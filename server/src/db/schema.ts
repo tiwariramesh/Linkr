@@ -129,9 +129,9 @@ export const folders = sqliteTable(
     // A folder can be a session: a dated class, meeting or topic run.
     sessionDate: text('session_date'),
     term: text('term'),
-    // Display preferences: { layout: 'cards' | 'list', sort: 'manual' | 'newest' | 'oldest' | 'title' }
+    // Display preferences: { layout: 'cards' | 'list' | 'table', sort: 'manual' | 'newest' | 'oldest' | 'title' }
     view: text('view', { mode: 'json' }).$type<{ layout?: string; sort?: string }>(),
-    // Session notes: the rich document (editor JSON) and its plain text, for search and previews.
+    // Linked notes: the rich document (editor JSON) and its plain text, for search and previews.
     body: text('body'),
     notes: text('notes').notNull().default(''),
     pinned: integer('pinned', { mode: 'boolean' }).notNull().default(false),
@@ -139,7 +139,7 @@ export const folders = sqliteTable(
     deletedAt: text('deleted_at'),
     // A public, read-only page for the folder at /p/<shareToken>; null when not shared.
     shareToken: text('share_token').unique(),
-    // Whether that page includes the session notes.
+    // Whether that page includes the linked notes.
     shareNotes: integer('share_notes', { mode: 'boolean' }).notNull().default(false),
     // The folder this one was copied from with "Run again" (null if the original has since been deleted).
     copiedFrom: text('copied_from').references((): AnySQLiteColumn => folders.id, { onDelete: 'set null' }),
@@ -413,7 +413,7 @@ export const aiChats = sqliteTable(
   (t) => [primaryKey({ columns: [t.itemId, t.userId] })]
 );
 
-// The note index: every block of every note (items' notes and folders' session notes; private
+// The note index: every block of every note (items' notes and folders' linked notes; private
 // drafts are left out), with its plain text, so blocks can be searched and linked to. Rebuilt for a
 // document whenever its body changes (see lib/note-index.ts).
 export const noteDocs = sqliteTable(

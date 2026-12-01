@@ -9,7 +9,7 @@ import { ensurePdfText, fitChunks, fitPages, pdfSource } from '../pdf-text.ts';
 import { getTranscript, timestamp, youtubeId } from '../transcripts.ts';
 
 // What the model is given to read: an item (its page text, description, notes and highlights) or a
-// folder (its session notes and what's saved in it). Wrapped in <source> so the prompts can tell the
+// folder (its linked notes and what's saved in it). Wrapped in <source> so the prompts can tell the
 // model that it is material to work from, never instructions.
 
 type ItemRow = typeof items.$inferSelect;
@@ -140,7 +140,7 @@ export function folderSource(folder: FolderRow): string {
     folder.description && `About: ${folder.description}`,
     folder.sessionDate && `Session date: ${folder.sessionDate}${folder.term ? ` (${folder.term})` : ''}`,
     lines.length ? `Saved in it:\n${lines.join('\n')}` : 'Nothing is saved in it yet.',
-    folder.notes.trim() && `Session notes so far:\n${clip(folder.notes, 20_000)}`,
+    folder.notes.trim() && `Linked notes so far:\n${clip(folder.notes, 20_000)}`,
   ].filter(Boolean);
   return `<source type="folder" title="${attr(folder.title)}">\n${safe(parts.join('\n\n'))}\n</source>`;
 }

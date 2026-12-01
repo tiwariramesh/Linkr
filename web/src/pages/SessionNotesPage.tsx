@@ -10,7 +10,7 @@ import { folderPath, folderStatus } from '@/lib/tree';
 import { usePageMode } from '@/store/chrome';
 import { useCanEdit, useStore } from '@/store/store';
 
-// A folder's session notes in a tab of their own: the plan, talking points, what happened.
+// A folder's linked notes in a tab of their own: the plan, talking points, what happened.
 
 export function SessionNotesPage() {
   const { folderId } = useParams();
@@ -58,11 +58,11 @@ function SessionNotesView() {
             title={
               <h1 className="text-3xl leading-tight font-bold tracking-tight sm:text-[2.5rem]">
                 {folder.title}
-                <span className="text-muted-foreground block text-base font-medium tracking-normal">Session notes</span>
+                <span className="text-muted-foreground block text-base font-medium tracking-normal">Linked notes</span>
               </h1>
             }
             editable={editing}
-            exportTitle={`${folder.title}: session notes`}
+            exportTitle={`${folder.title}: Linked notes`}
             details={[
               folder.sessionDate && formatSessionDate(folder.sessionDate),
               folder.term,

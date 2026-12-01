@@ -61,6 +61,12 @@ app.use('/api/*', async (c, next) => {
   await next();
 });
 
+// Better Auth's own endpoints are used only for "Continue with Google" (start + callback);
+// everything else goes through /api/auth/login and /api/auth/register.
+if (config.google) {
+  app.on(['GET', 'POST'], ['/api/auth/sign-in/social', '/api/auth/callback/*'], (c) => auth.handler(c.req.raw));
+}
+
 app.use('*', secureHeaders({ crossOriginResourcePolicy: 'same-origin', referrerPolicy: 'same-origin' }));
 
 const requireUser = createMiddleware<AppEnv>(async (c, next) => {

@@ -248,13 +248,11 @@ export function PresentPage() {
             )}
             {folder && (
               <section>
-                <h2 className="text-muted-foreground mb-2 text-xs font-medium tracking-wide uppercase">
-                  Session notes
-                </h2>
+                <h2 className="text-muted-foreground mb-2 text-xs font-medium tracking-wide uppercase">Linked notes</h2>
                 {folder.notes.trim() ? (
                   <BlockView body={folder.body} fallbackText={folder.notes} className="bn-compact" />
                 ) : (
-                  <p className="text-muted-foreground text-sm">No session notes.</p>
+                  <p className="text-muted-foreground text-sm">No Linked notes.</p>
                 )}
               </section>
             )}

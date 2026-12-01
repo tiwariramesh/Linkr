@@ -10,7 +10,20 @@ import type { Item } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { toggleSelected, useStore } from '@/store/store';
 
-type Layout = 'cards' | 'list';
+type Layout = 'cards' | 'list' | 'table';
+
+export const KIND_LABELS: Record<Item['kind'], string> = {
+  link: 'Link',
+  note: 'Note',
+  file: 'File',
+  image: 'Image',
+  video: 'Video',
+  pdf: 'PDF',
+};
+
+// Table columns: tick/favicon, name, type, tags, added, menu. Type and tags drop out on narrow screens.
+const TABLE_COLUMNS =
+  'grid grid-cols-[20px_minmax(0,1fr)_72px_28px] items-center gap-3 sm:grid-cols-[20px_minmax(0,1fr)_72px_minmax(0,160px)_28px] md:grid-cols-[20px_minmax(0,1fr)_72px_minmax(0,160px)_88px_28px]';
 
 // The tick box: small to look at, with a 40px hit area for fingers.
 function SelectBox({ item, selected, className }: { item: Item; selected: boolean; className?: string }) {
@@ -96,6 +109,54 @@ function SortableItem({
   const motionClass = motion === 'in' ? 'item-in' : 'item-out';
   // Fingers have no hover, so the menu stays in view there (it also offers Select).
   const menuClass = cn(revealed(false), 'aria-expanded:opacity-100 pointer-coarse:opacity-100');
+
+  if (layout === 'table') {
+    return (
+      <div
+        ref={setNodeRef}
+        style={style}
+        {...attributes}
+        {...listeners}
+        onClick={onClick}
+        onAuxClick={onAuxClick}
+        role="row"
+        className={cn(
+          TABLE_COLUMNS,
+          'group hover:bg-muted/60 focus-visible:ring-ring/50 cursor-pointer border-b px-2 py-1.5 text-sm outline-none transition-colors duration-(--duration-fast) focus-visible:ring-3',
+          selected && 'bg-primary/8 hover:bg-primary/12',
+          isDragging && 'opacity-40',
+          motionClass
+        )}
+      >
+        <span className="relative flex size-5 items-center justify-center">
+          <Favicon
+            item={item}
+            className={cn(
+              'transition-opacity duration-(--duration-fast)',
+              selecting || selected ? 'opacity-0' : 'group-hover:opacity-0 group-has-focus-visible:opacity-0'
+            )}
+          />
+          <SelectBox
+            item={item}
+            selected={selected}
+            className={cn('absolute inset-0', revealed(selecting || selected))}
+          />
+        </span>
+        <span className="flex min-w-0 items-center gap-2">
+          <span className="truncate font-medium" title={item.title}>
+            {item.title}
+          </span>
+          {highlightBadge && <span className="text-muted-foreground text-xs">{highlightBadge}</span>}
+        </span>
+        <span className="text-muted-foreground text-xs">{KIND_LABELS[item.kind]}</span>
+        <span className="hidden min-w-0 overflow-hidden sm:block">
+          <TagChips item={item} max={2} />
+        </span>
+        <span className="text-muted-foreground hidden text-xs tabular-nums md:block">{timeAgo(item.createdAt)}</span>
+        <ItemMenu item={item} className={menuClass} selectable />
+      </div>
+    );
+  }
 
   if (layout === 'list') {
     return (
@@ -227,12 +288,28 @@ export function ItemsView({ items, layout, reorderable }: { items: Item[]; layou
       strategy={layout === 'cards' ? rectSortingStrategy : verticalListSortingStrategy}
     >
       <div
+        role={layout === 'table' ? 'table' : undefined}
         className={
           layout === 'cards'
             ? 'grid grid-cols-2 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(220px,1fr))] sm:gap-4'
-            : '-mx-2 flex flex-col'
+            : layout === 'table'
+              ? 'flex flex-col overflow-hidden rounded-xl border [&>[role=row]:last-child]:border-b-0'
+              : '-mx-2 flex flex-col'
         }
       >
+        {layout === 'table' && (
+          <div
+            role="row"
+            className={cn(TABLE_COLUMNS, 'bg-muted/50 text-muted-foreground border-b px-2 py-2 text-xs font-medium')}
+          >
+            <span />
+            <span>Name</span>
+            <span>Type</span>
+            <span className="hidden sm:block">Tags</span>
+            <span className="hidden md:block">Added</span>
+            <span />
+          </div>
+        )}
         {list.map((item, index) => (
           <SortableItem
             key={`${layout}:${item.id}`}

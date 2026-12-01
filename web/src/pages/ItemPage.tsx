@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router';
 import { ItemNotes } from '@/components/editor/Notes';
-import { ItemBody, useNotesInBody } from '@/components/item-body/ItemBody';
+import { ItemBody, useNotesPlace } from '@/components/item-body/ItemBody';
 import { countWords, NoteSurface, type Crumb } from '@/components/editor/NoteSurface';
 import { Favicon } from '@/components/items/ItemParts';
 import { PanelArea } from '@/components/panels/PanelArea';
@@ -183,7 +183,7 @@ function ItemView() {
     return () => window.removeEventListener('keydown', onKey);
   }, [pane, itemId]);
 
-  const notesInBody = useNotesInBody(item, item?.kind === 'note' || mode === 'write');
+  const notesPlace = useNotesPlace(item, item?.kind === 'note' || mode === 'write');
 
   if (!ready) {
     return (
@@ -211,7 +211,15 @@ function ItemView() {
   const isNote = item.kind === 'note';
   const writing = isNote || mode === 'write';
 
-  const panelKind = isNote ? 'note' : notesInBody ? 'item-view' : writing ? 'item-write' : 'item-read';
+  const panelKind = isNote
+    ? 'note'
+    : notesPlace === 'body'
+      ? 'item-view'
+      : notesPlace === 'panel'
+        ? 'item-side'
+        : writing
+          ? 'item-write'
+          : 'item-read';
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">

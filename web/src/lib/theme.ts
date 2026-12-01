@@ -37,3 +37,41 @@ export function setTheme(theme: Theme) {
 }
 
 media.addEventListener('change', () => apply(useTheme.getState().theme));
+
+// Motion: 'system' follows the device's reduce-motion setting (Windows "Animation effects", macOS
+// "Reduce motion"); 'full' keeps Linkr's short transitions on anyway. Saved on this device.
+export type Motion = 'system' | 'full';
+const MOTION_KEY = 'linkr-motion';
+const reduceMedia = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+function readMotion(): Motion {
+  try {
+    return localStorage.getItem(MOTION_KEY) === 'full' ? 'full' : 'system';
+  } catch {
+    return 'system';
+  }
+}
+
+export const useMotion = create<{ motion: Motion; deviceReduces: boolean }>(() => ({
+  motion: readMotion(),
+  deviceReduces: reduceMedia.matches,
+}));
+
+const applyMotion = (motion: Motion) => {
+  if (motion === 'full') document.documentElement.dataset.motion = 'full';
+  else delete document.documentElement.dataset.motion;
+};
+applyMotion(readMotion());
+reduceMedia.addEventListener('change', () => useMotion.setState({ deviceReduces: reduceMedia.matches }));
+
+export function setMotion(motion: Motion) {
+  try {
+    localStorage.setItem(MOTION_KEY, motion);
+  } catch {
+    // storage blocked: the choice lasts for this visit
+  }
+  applyMotion(motion);
+  useMotion.setState({ motion });
+}
+
+export const reducedMotion = () => reduceMedia.matches && useMotion.getState().motion !== 'full';

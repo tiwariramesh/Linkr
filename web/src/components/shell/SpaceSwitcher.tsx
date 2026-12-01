@@ -145,12 +145,21 @@ export function SpaceSwitcher() {
               <span className="block truncate text-sm font-semibold">{current?.name ?? 'Linkr'}</span>
               <span className="text-muted-foreground flex items-center gap-1 text-xs">
                 <TypeIcon className="size-3" />
-                {isShared(current)
-                  ? `Shared${current?.memberCount ? ` · ${current.memberCount} ${current.memberCount === 1 ? 'person' : 'people'}` : ''}${current?.role === 'viewer' ? ' · view only' : ''}`
-                  : 'Personal'}
+                {isShared(current) ? 'Shared' : 'Personal'}
+                {current?.role === 'viewer' && ' · view only'}
               </span>
             </span>
-            {current && isShared(current) && <MemberAvatars space={current} max={3} className="max-sm:hidden" />}
+            {/* How many people share it, as one small chip (names on hover). */}
+            {current && isShared(current) && (current.memberCount ?? 0) > 0 && (
+              <span
+                className="bg-muted text-muted-foreground flex h-5 shrink-0 items-center gap-1 rounded-full px-1.5 text-[11px] font-medium tabular-nums"
+                title={(current.members ?? []).map((m) => m.username).join(', ')}
+                aria-label={`${current.memberCount} ${current.memberCount === 1 ? 'person' : 'people'}`}
+              >
+                <Users className="size-3" />
+                {current.memberCount}
+              </span>
+            )}
             <ChevronsUpDown className="text-muted-foreground size-4 shrink-0" />
           </button>
         </DropdownMenuTrigger>
