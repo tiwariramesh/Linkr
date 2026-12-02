@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="linkr_icon.svg" width="96" height="96" alt="Linkr logo">
+  <img src="web/public/logo.svg" width="96" height="96" alt="Linkr logo">
 </p>
 
 <h1 align="center">Linkr</h1>
@@ -131,6 +131,8 @@ Choose a model and use **Check it works**. Provider keys are encrypted with the 
 - Requests from other websites are refused. Browser-extension keys are hashed, can be revoked, and can't change the account.
 - AI provider keys are encrypted at rest and never sent back to the browser.
 - Serve Linkr over HTTPS (for example through the tunnel above) whenever it is reachable beyond your own computer.
+
+Planned hardening is listed in [docs/security-upgrades.md](docs/security-upgrades.md).
 
 ## Keyboard shortcuts
 
