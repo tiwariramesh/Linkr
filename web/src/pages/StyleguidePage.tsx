@@ -120,7 +120,7 @@ export function StyleguidePage() {
 
         <Section
           title="Type"
-          note="IBM Plex Sans throughout. Tight tracking on large sizes; one weight step per level."
+          note="Geist throughout, Geist Mono for numbers and code. Tight tracking on large sizes; one weight step per level."
         >
           <div className="grid gap-3">
             {TYPE.map(([name, classes, use]) => (

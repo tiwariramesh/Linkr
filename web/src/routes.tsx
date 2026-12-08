@@ -10,6 +10,9 @@ const ItemPage = lazy(() => import('@/pages/ItemPage').then((m) => ({ default: m
 const SessionNotesPage = lazy(() => import('@/pages/SessionNotesPage').then((m) => ({ default: m.SessionNotesPage })));
 const TrashPage = lazy(() => import('@/pages/TrashPage').then((m) => ({ default: m.TrashPage })));
 const GraphPage = lazy(() => import('@/pages/GraphPage').then((m) => ({ default: m.GraphPage })));
+const HomePage = lazy(() => import('@/pages/HomePage').then((m) => ({ default: m.HomePage })));
+const TodoPage = lazy(() => import('@/pages/TodoPage').then((m) => ({ default: m.TodoPage })));
+const TaskPage = lazy(() => import('@/pages/TaskPage').then((m) => ({ default: m.TaskPage })));
 const PresentPage = lazy(() => import('@/pages/PresentPage').then((m) => ({ default: m.PresentPage })));
 
 const later = (page: ReactNode) => <Suspense>{page}</Suspense>;
@@ -22,6 +25,13 @@ export const spacePages: RouteObject[] = [
   { path: 'archive', element: later(<ArchivePage />) },
   { path: 'trash', element: later(<TrashPage />) },
   { path: 'graph', element: later(<GraphPage />) },
+  { path: 'home', element: later(<HomePage />) },
+  { path: 'todo', element: later(<TodoPage />) },
+  { path: 'todo/upcoming', element: later(<TodoPage />) },
+  { path: 'todo/inbox', element: later(<TodoPage />) },
+  { path: 'todo/all', element: later(<TodoPage />) },
+  { path: 'todo/l/:listId', element: later(<TodoPage />) },
+  { path: 'todo/t/:taskId', element: later(<TaskPage />) },
 ];
 
 // Full screen, outside the tabs: only from the address bar.

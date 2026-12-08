@@ -20,6 +20,8 @@ import type {
   Snapshot,
   Space,
   Tag,
+  Task,
+  TaskList,
   User,
 } from '@/lib/types';
 
@@ -36,10 +38,22 @@ type State = {
   items: Record<string, Item>;
   tags: Record<string, Tag>;
   highlights: Record<string, Highlight>;
+  tasks: Record<string, Task>;
+  taskLists: Record<string, TaskList>;
   selection: string[];
 };
 
-const empty = { spaceId: null, seq: 0, folders: {}, items: {}, tags: {}, highlights: {}, selection: [] };
+const empty = {
+  spaceId: null,
+  seq: 0,
+  folders: {},
+  items: {},
+  tags: {},
+  highlights: {},
+  tasks: {},
+  taskLists: {},
+  selection: [],
+};
 
 export const useStore = create<State>(() => ({
   authStatus: 'loading',
@@ -169,6 +183,8 @@ export async function openSpace(spaceId: string, force = false) {
       items: byId(snapshot.items),
       tags: byId(snapshot.tags),
       highlights: byId(snapshot.highlights),
+      tasks: byId(snapshot.tasks ?? []),
+      taskLists: byId(snapshot.taskLists ?? []),
       loading: false,
     });
   } catch (error) {
@@ -219,6 +235,11 @@ export function catchUp(): Promise<void> {
             ...byId(keep(changes.highlights)),
           }).filter(([, highlight]) => !changes.deleted.items.includes(highlight.itemId))
         ),
+        tasks: { ...without(state.tasks, changes.deleted.tasks ?? []), ...byId(keep(changes.tasks ?? [])) },
+        taskLists: {
+          ...without(state.taskLists, changes.deleted.taskLists ?? []),
+          ...byId(keep(changes.taskLists ?? [])),
+        },
         selection: state.selection.filter((id) => !changes.deleted.items.includes(id)),
       }));
     } while (catchUpAgain);

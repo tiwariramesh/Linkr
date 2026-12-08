@@ -1,7 +1,7 @@
 {
   "name": "linkr-extension",
   "private": true,
-  "version": "1.0.0",
+  "version": "2.0.0",
   "type": "module",
   "description": "Linkr for Chrome and Edge: save pages, notes and tab groups; open sessions as tab groups.",
   "scripts": {
@@ -9,7 +9,7 @@
     "typecheck": "tsc -p ."
   },
   "dependencies": {
-    "@fontsource-variable/ibm-plex-sans": "^5.2.8",
+    "@fontsource-variable/geist": "^5.3.1",
     "cmdk": "^1.1.1",
     "lucide-react": "^1.64.0",
     "react": "^19.3.1",

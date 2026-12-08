@@ -124,7 +124,9 @@ function upPath(info: PageInfo): string | null {
   if (place.kind === 'item') return inFolder(item?.folderId);
   if (place.kind === 'notes') return inFolder(place.folderId);
   if (place.kind === 'folder') return inFolder(folder?.parentId);
-  if (place.kind === 'inbox') return null;
+  if (place.kind === 'inbox' || place.kind === 'home') return null;
+  if (place.kind === 'task') return `/s/${place.spaceId}/todo`;
+  if (place.kind === 'todo') return place.view === 'today' ? `/s/${place.spaceId}/home` : `/s/${place.spaceId}/todo`;
   return `/s/${place.spaceId}`;
 }
 
@@ -201,6 +203,14 @@ function crumbsFor(info: PageInfo, folders: Record<string, Folder>, title: strin
       return [space, ...trail(folder?.parentId), { label: title }];
     case 'notes':
       return [space, ...trail(place.folderId), { label: 'Linked notes' }];
+    case 'todo':
+      return [
+        space,
+        { label: 'To-do', to: `/s/${place.spaceId}/todo` },
+        ...(place.view === 'today' ? [] : [{ label: title }]),
+      ];
+    case 'task':
+      return [space, { label: 'To-do', to: `/s/${place.spaceId}/todo` }, { label: title }];
     default:
       return [space, { label: title }];
   }

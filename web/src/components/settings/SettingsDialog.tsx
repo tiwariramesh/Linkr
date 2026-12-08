@@ -1,6 +1,7 @@
 import { confirmAction } from '@/components/ConfirmHost';
 import {
   ArrowDownUp,
+  CircleCheckBig,
   Info,
   LogOut,
   Monitor,
@@ -23,7 +24,7 @@ import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { api, ApiError } from '@/lib/api';
-import { FEATURES, setFeature, usePrefs } from '@/lib/features';
+import { FEATURES, setFeature, setTodoPrefs, usePrefs, useTodoPrefs } from '@/lib/features';
 import { setMotion, setTheme, useMotion, useTheme, type Theme } from '@/lib/theme';
 import { timeAgo } from '@/lib/format';
 import { cn } from '@/lib/utils';
@@ -396,6 +397,68 @@ function ImportSection() {
   );
 }
 
+const DAY_OPTIONS = [240, 300, 360, 420, 480, 540, 600];
+const QUICK_OPTIONS = [2, 5, 10, 15];
+
+function TodoSection() {
+  const { dayMinutes, quickMinutes } = useTodoPrefs();
+  const hours = (m: number) => `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ''}`;
+  return (
+    <>
+      <SettingsGroup title="Planning">
+        <SettingsRow
+          label="Working day"
+          help="How much you plan to do in a day. Today and Home measure your load against it."
+        >
+          <Select
+            value={String(dayMinutes)}
+            onValueChange={(value) => void setTodoPrefs({ dayMinutes: Number(value) })}
+          >
+            <SelectTrigger size="sm" className="w-32" aria-label="Working day">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {[...new Set([...DAY_OPTIONS, dayMinutes])]
+                .sort((a, b) => a - b)
+                .map((m) => (
+                  <SelectItem key={m} value={String(m)}>
+                    {hours(m)}
+                  </SelectItem>
+                ))}
+            </SelectContent>
+          </Select>
+        </SettingsRow>
+        <SettingsRow label="Quick tasks" help="Tasks due today with an estimate up to this long are grouped first.">
+          <Select
+            value={String(quickMinutes)}
+            onValueChange={(value) => void setTodoPrefs({ quickMinutes: Number(value) })}
+          >
+            <SelectTrigger size="sm" className="w-32" aria-label="Quick task length">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {[...new Set([...QUICK_OPTIONS, quickMinutes])]
+                .sort((a, b) => a - b)
+                .map((m) => (
+                  <SelectItem key={m} value={String(m)}>
+                    Up to {m} min
+                  </SelectItem>
+                ))}
+            </SelectContent>
+          </Select>
+        </SettingsRow>
+      </SettingsGroup>
+      <SettingsGroup title="Writing tasks" className="p-4">
+        <p className="text-muted-foreground text-sm leading-relaxed">
+          In Add task, write the task the way you'd say it: “Send the slides tomorrow 9am p1 30m #Office”. Dates, times,
+          priority (p1 to p4), estimates (30m, 1h30) and #list are picked up as you type. In a note, type /task to add a
+          task that stays in the note and in To-do.
+        </p>
+      </SettingsGroup>
+    </>
+  );
+}
+
 function AboutSection() {
   const info = useStore((state) => state.appInfo);
   return (
@@ -486,6 +549,13 @@ const SECTIONS: SectionDef<SettingsSection>[] = [
     group: 'Preferences',
   },
   {
+    id: 'todo',
+    label: 'To-do',
+    description: 'Your working day and quick tasks. Saved to your account.',
+    icon: CircleCheckBig,
+    group: 'Preferences',
+  },
+  {
     id: 'ai',
     label: 'AI',
     description: 'Summaries, questions and writing help, with the AI provider you choose.',
@@ -498,6 +568,7 @@ const SECTIONS: SectionDef<SettingsSection>[] = [
 const CONTENT: Record<SettingsSection, () => ReactNode> = {
   account: () => <AccountSection />,
   appearance: () => <AppearanceSection />,
+  todo: () => <TodoSection />,
   ai: () => <AiSettingsTab />,
   browser: () => <BrowserSection />,
   import: () => <ImportSection />,

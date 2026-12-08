@@ -43,6 +43,10 @@ export function useTabInfo(path: string): { title: string; icon: ReactNode; deta
   );
   const item = useStore((state) => (place?.kind === 'item' ? state.items[place.itemId] : undefined));
   const loading = useStore((state) => state.loading);
+  const list = useStore((state) =>
+    place?.kind === 'todo' && place.listId ? state.taskLists[place.listId] : undefined
+  );
+  const task = useStore((state) => (place?.kind === 'task' ? state.tasks[place.taskId] : undefined));
   const icon = 'size-4 shrink-0';
   switch (place?.kind) {
     case 'inbox':
@@ -53,6 +57,27 @@ export function useTabInfo(path: string): { title: string; icon: ReactNode; deta
       return { title: 'Trash', icon: <Trash2 className={icon} /> };
     case 'graph':
       return { title: 'Graph', icon: <ICONS.graph className={icon} strokeWidth={ICON_STROKE} /> };
+    case 'home':
+      return { title: 'Home', icon: <ICONS.home className={icon} strokeWidth={ICON_STROKE} /> };
+    case 'todo': {
+      const titles = { today: 'Today', upcoming: 'Next 7 days', inbox: 'To-do inbox', all: 'All tasks', list: '' };
+      if (place.view === 'list')
+        return {
+          title: list?.title ?? (loading ? 'Loading…' : 'List not found'),
+          icon: (
+            <span
+              className="size-2.5 shrink-0 rounded-[3px]"
+              style={{ background: list?.color ?? 'var(--color-primary)' }}
+            />
+          ),
+        };
+      return { title: titles[place.view], icon: <ICONS.task className={icon} strokeWidth={ICON_STROKE} /> };
+    }
+    case 'task':
+      return {
+        title: task?.title ?? (loading ? 'Loading…' : 'Task not found'),
+        icon: <ICONS.task className={icon} strokeWidth={ICON_STROKE} />,
+      };
     case 'folder':
       return folder
         ? { title: folder.title, icon: <FolderGlyph folder={folder} className={icon} /> }
