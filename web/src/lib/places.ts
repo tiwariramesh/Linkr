@@ -8,7 +8,13 @@ export type Place =
   | { kind: 'archive'; spaceId: string }
   | { kind: 'trash'; spaceId: string }
   | { kind: 'graph'; spaceId: string }
-  | { kind: 'present'; spaceId: string };
+  | { kind: 'present'; spaceId: string }
+  | { kind: 'home'; spaceId: string }
+  | { kind: 'todo'; spaceId: string; view: TodoView; listId?: string }
+  | { kind: 'task'; spaceId: string; taskId: string };
+
+// The To-do pages: Today, the next 7 days, tasks with no list, everything, or one list.
+export type TodoView = 'today' | 'upcoming' | 'inbox' | 'all' | 'list';
 
 // "/s/abc/i/xyz?h=1" -> "/s/abc/i/xyz": a tab is the page, whatever its query.
 export const pathOnly = (path: string) => path.split(/[?#]/)[0].replace(/\/+$/, '') || '/';
@@ -26,6 +32,13 @@ export function parsePlace(path: string): Place | null {
   if (section === 'trash') return { kind: 'trash', spaceId };
   if (section === 'graph') return { kind: 'graph', spaceId };
   if (section === 'present') return { kind: 'present', spaceId };
+  if (section === 'home') return { kind: 'home', spaceId };
+  if (section === 'todo') {
+    if (id === 't' && extra) return { kind: 'task', spaceId, taskId: extra };
+    if (id === 'l' && extra) return { kind: 'todo', spaceId, view: 'list', listId: extra };
+    if (!id) return { kind: 'todo', spaceId, view: 'today' };
+    if (id === 'upcoming' || id === 'inbox' || id === 'all') return { kind: 'todo', spaceId, view: id };
+  }
   return null;
 }
 
@@ -38,3 +51,11 @@ export function docKeyOf(path: string): string | null {
 }
 
 export const notesPath = (spaceId: string, folderId: string) => `/s/${spaceId}/f/${folderId}/notes`;
+
+export const todoPath = (spaceId: string, view: TodoView = 'today', listId?: string) =>
+  view === 'list' && listId
+    ? `/s/${spaceId}/todo/l/${listId}`
+    : view === 'today'
+      ? `/s/${spaceId}/todo`
+      : `/s/${spaceId}/todo/${view}`;
+export const taskPath = (spaceId: string, taskId: string) => `/s/${spaceId}/todo/t/${taskId}`;

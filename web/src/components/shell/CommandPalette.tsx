@@ -21,6 +21,8 @@ import {
   Sun,
   Trash2,
   Waypoints,
+  CircleCheckBig,
+  House,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useParams } from 'react-router';
@@ -40,6 +42,7 @@ import { api } from '@/lib/api';
 import { useFeature } from '@/lib/features';
 import { extractUrls, formatSessionDate } from '@/lib/format';
 import { itemSubtitle, openItem } from '@/lib/items';
+import { openAddTask } from '@/store/addTask';
 import { navigateMain, navigateTo } from '@/lib/navigation';
 import { notesPath } from '@/lib/places';
 import { setTheme } from '@/lib/theme';
@@ -225,6 +228,34 @@ export function CommandPalette() {
           },
         ]
       : []),
+    {
+      id: 'add-task',
+      label: 'Add task',
+      keywords: 'todo to-do new create remind',
+      icon: <CircleCheckBig />,
+      run: () => openAddTask(),
+    },
+    {
+      id: 'home',
+      label: 'Go to Home',
+      keywords: 'dashboard start',
+      icon: <House />,
+      run: () => navigateTo(`${base}/home`),
+    },
+    {
+      id: 'todo-today',
+      label: 'Go to To-do: Today',
+      keywords: 'tasks due todo',
+      icon: <CircleCheckBig />,
+      run: () => navigateTo(`${base}/todo`),
+    },
+    {
+      id: 'todo-upcoming',
+      label: 'Go to To-do: Next 7 days',
+      keywords: 'tasks week upcoming',
+      icon: <CircleCheckBig />,
+      run: () => navigateTo(`${base}/todo/upcoming`),
+    },
     { id: 'inbox', label: 'Go to Inbox', icon: <Inbox />, run: () => navigateTo(base) },
     {
       id: 'graph',

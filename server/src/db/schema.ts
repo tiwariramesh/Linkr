@@ -538,12 +538,61 @@ export const noteBlockAttrs = sqliteTable(
 
 // Append-only change log. Devices sync by asking for everything after the last `seq` they saw;
 // later phases read it for activity history.
+// ---- To-do (2.0) ----
+// Lists of tasks, kept per space like folders. Tasks with no list are the space's to-do Inbox.
+export const taskLists = sqliteTable(
+  'task_lists',
+  {
+    id: text('id').primaryKey(),
+    spaceId: text('space_id')
+      .notNull()
+      .references(() => spaces.id, { onDelete: 'cascade' }),
+    title: text('title').notNull(),
+    color: text('color'),
+    position: text('position').notNull(),
+    createdAt: text('created_at').notNull(),
+    updatedAt: text('updated_at').notNull(),
+  },
+  (t) => [index('task_lists_space_idx').on(t.spaceId)]
+);
+
+// What a task points at in Notes mode: an item (link, file, note) or a folder.
+export type TaskLink = { kind: 'item' | 'folder'; id: string };
+// The note a task was written in (the /task block), so the note can show it live.
+export type TaskSource = { kind: 'item' | 'folder'; id: string };
+
+export const tasks = sqliteTable(
+  'tasks',
+  {
+    id: text('id').primaryKey(),
+    spaceId: text('space_id')
+      .notNull()
+      .references(() => spaces.id, { onDelete: 'cascade' }),
+    listId: text('list_id').references(() => taskLists.id, { onDelete: 'set null' }),
+    title: text('title').notNull(),
+    notes: text('notes').notNull().default(''),
+    // 1 (urgent) to 4 (none), as in most to-do apps.
+    priority: integer('priority').notNull().default(4),
+    dueDate: text('due_date'), // YYYY-MM-DD
+    dueTime: text('due_time'), // HH:MM
+    durationMin: integer('duration_min'),
+    doneAt: text('done_at'),
+    position: text('position').notNull(),
+    links: text('links', { mode: 'json' }).$type<TaskLink[]>().notNull().default([]),
+    source: text('source', { mode: 'json' }).$type<TaskSource | null>(),
+    createdBy: text('created_by'),
+    createdAt: text('created_at').notNull(),
+    updatedAt: text('updated_at').notNull(),
+  },
+  (t) => [index('tasks_space_idx').on(t.spaceId), index('tasks_due_idx').on(t.spaceId, t.dueDate)]
+);
+
 export const changes = sqliteTable(
   'changes',
   {
     seq: integer('seq').primaryKey({ autoIncrement: true }),
     spaceId: text('space_id').notNull(),
-    entity: text('entity', { enum: ['space', 'folder', 'item', 'tag', 'highlight'] }).notNull(),
+    entity: text('entity', { enum: ['space', 'folder', 'item', 'tag', 'highlight', 'task', 'taskList'] }).notNull(),
     entityId: text('entity_id').notNull(),
     op: text('op', { enum: ['upsert', 'delete'] }).notNull(),
     actorId: text('actor_id'),
@@ -566,4 +615,6 @@ export type UserPrefs = {
   features?: Partial<Record<string, boolean>>;
   // Per kind of text file (md, txt, docx): 'file', 'copy' or 'beside' (see lib/prefs.ts).
   docChoice?: Partial<Record<string, string>>;
+  // To-do mode: the working day in minutes (capacity), and how short a "quick" task is.
+  todo?: { dayMinutes?: number; quickMinutes?: number };
 };

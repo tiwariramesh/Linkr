@@ -113,7 +113,36 @@ export type Highlight = {
 
 export type HighlightRect = { page: number; x: number; y: number; w: number; h: number };
 
-export type Snapshot = { seq: number; folders: Folder[]; items: Item[]; tags: Tag[]; highlights: Highlight[] };
+// ---- To-do (2.0) ----
+export type TaskRef = { kind: 'item' | 'folder'; id: string };
+export type Task = {
+  id: string;
+  spaceId: string;
+  listId: string | null;
+  title: string;
+  notes: string;
+  priority: 1 | 2 | 3 | 4;
+  dueDate: string | null; // YYYY-MM-DD
+  dueTime: string | null; // HH:MM
+  durationMin: number | null;
+  doneAt: string | null;
+  position: string;
+  links: TaskRef[];
+  source: TaskRef | null;
+  createdAt: string;
+  updatedAt: string;
+};
+export type TaskList = { id: string; spaceId: string; title: string; color: string | null; position: string };
+
+export type Snapshot = {
+  seq: number;
+  folders: Folder[];
+  items: Item[];
+  tags: Tag[];
+  highlights: Highlight[];
+  tasks?: Task[];
+  taskLists?: TaskList[];
+};
 
 export type ChangeSet = {
   seq: number;
@@ -122,7 +151,16 @@ export type ChangeSet = {
   items: Item[];
   tags: Tag[];
   highlights: Highlight[];
-  deleted: { folders: string[]; items: string[]; tags: string[]; highlights: string[] };
+  tasks?: Task[];
+  taskLists?: TaskList[];
+  deleted: {
+    folders: string[];
+    items: string[];
+    tags: string[];
+    highlights: string[];
+    tasks?: string[];
+    taskLists?: string[];
+  };
 };
 
 // A full-text match. The snippet marks matched words with \u0002 … \u0003.

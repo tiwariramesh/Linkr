@@ -14,6 +14,7 @@ import { openTarget, parseTarget, targetPath, useTargetTitle } from '@/lib/targe
 import { cn } from '@/lib/utils';
 import type { BlockAttrs } from '@/store/editors';
 import { useStore } from '@/store/store';
+import { TaskBlock } from '@/components/todo/TaskBlock';
 import { useUi } from '@/store/ui';
 
 // What a note can hold: BlockNote's blocks, plus Linkr's own: a YouTube/Vimeo player, a block shown
@@ -267,11 +268,24 @@ const BlockEmbed = createReactBlockSpec(
   }
 );
 
+// A task from To-do mode, shown live in the note (see components/todo/TaskBlock).
+const TaskRefBlock = createReactBlockSpec(
+  { type: 'taskRef', propSchema: { taskId: { default: '' } }, content: 'none' },
+  {
+    render: ({ block }) => <TaskBlock taskId={block.props.taskId} />,
+    toExternalHTML: ({ block }) => {
+      const task = useStore.getState().tasks[block.props.taskId];
+      return <p>{`${task?.doneAt ? '☑' : '☐'} ${task?.title ?? 'Task'}`}</p>;
+    },
+  }
+);
+
 export const schema = BlockNoteSchema.create({
   blockSpecs: {
     ...defaultBlockSpecs,
     embed: VideoEmbed(),
     blockEmbed: BlockEmbed(),
+    taskRef: TaskRefBlock(),
     // Phase 9c blocks: see components/editor/blocks/.
     callout: Callout(),
     math: MathBlock(),
@@ -335,7 +349,9 @@ export function blocksToText(blocks: Block[]): string {
             ? props.caption || props.name || ''
             : block.type === 'blockEmbed'
               ? ''
-              : inlineText(block.content);
+              : block.type === 'taskRef'
+                ? (useStore.getState().tasks[(block.props as { taskId: string }).taskId]?.title ?? '')
+                : inlineText(block.content);
     if (text.trim()) lines.push(text);
     (block.children ?? []).forEach(walk);
   };

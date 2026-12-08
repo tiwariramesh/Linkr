@@ -14,11 +14,14 @@ import {
   UserRound,
 } from 'lucide-react';
 import { useMemo, type ReactNode } from 'react';
-import { NavLink, useParams } from 'react-router';
+import { useParams } from 'react-router';
 import { useShallow } from 'zustand/react/shallow';
 import { useDragState, type DropData } from '@/components/dnd/dnd';
 import { FolderGlyph } from '@/components/folders/FolderGlyph';
 import { FolderTree } from '@/components/shell/FolderTree';
+import { NavItem } from '@/components/shell/NavItem';
+import { ModeSwitch, useRouteMode } from '@/components/todo/ModeSwitch';
+import { TodoNav } from '@/components/todo/TodoNav';
 import { SpaceSwitcher } from '@/components/shell/SpaceSwitcher';
 import { Button } from '@/components/ui/button';
 import {
@@ -32,7 +35,7 @@ import {
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { ICONS, ICON_STROKE } from '@/lib/icons';
-import { linkHandlers, navigateTo } from '@/lib/navigation';
+import { navigateTo } from '@/lib/navigation';
 import { setTheme, useTheme, type Theme } from '@/lib/theme';
 import { folderStatus, itemCounts } from '@/lib/tree';
 import { cn } from '@/lib/utils';
@@ -41,50 +44,6 @@ import { NotificationsBell } from '@/components/sharing/NotificationsBell';
 import { useFeature } from '@/lib/features';
 import { toggleSidebar } from '@/store/chrome';
 import { focusFolderTitle, openPalette, openSettings, setMobileNav } from '@/store/ui';
-
-function NavItem({
-  to,
-  icon,
-  label,
-  count,
-  end,
-  dropRef,
-  highlight,
-  dropFolder,
-}: {
-  to: string;
-  icon: ReactNode;
-  label: string;
-  count?: number;
-  end?: boolean;
-  dropRef?: (node: HTMLElement | null) => void;
-  highlight?: boolean;
-  // Files and links dragged in from outside the app land in this folder ('' = Inbox).
-  dropFolder?: string;
-}) {
-  return (
-    <NavLink
-      ref={dropRef}
-      to={to}
-      end={end}
-      data-drop-folder={dropFolder}
-      {...linkHandlers(to, () => setMobileNav(false))}
-      className={({ isActive }) =>
-        cn(
-          'data-[file-over]:bg-primary/10 data-[file-over]:ring-primary flex h-8 items-center gap-2 rounded-md px-2 text-sm transition-colors duration-(--duration-fast) data-[file-over]:ring-2 max-md:h-10',
-          isActive ? 'bg-sidebar-accent text-sidebar-accent-foreground font-medium' : 'hover:bg-sidebar-accent/60',
-          highlight && 'bg-primary/10 ring-primary/40 ring-1'
-        )
-      }
-    >
-      {icon}
-      <span className="flex-1 truncate" title={label}>
-        {label}
-      </span>
-      {count ? <span className="text-muted-foreground text-xs tabular-nums">{count}</span> : null}
-    </NavLink>
-  );
-}
 
 function UserMenu() {
   const user = useStore((state) => state.user);
@@ -162,6 +121,7 @@ export function Sidebar({ inSheet = false }: { inSheet?: boolean }) {
   const dragging = useDragState((state) => state.dragging);
   const graph = useFeature('graph');
   const dailyNotes = useFeature('dailyNotes');
+  const mode = useRouteMode();
 
   const inboxDrop = useDroppable({ id: 'inbox', data: { type: 'inbox' } satisfies DropData });
   const { setNodeRef: setRootDropRef, isOver: overRoot } = useDroppable({
@@ -207,6 +167,7 @@ export function Sidebar({ inSheet = false }: { inSheet?: boolean }) {
             </Tooltip>
           )}
         </div>
+        <ModeSwitch spaceId={spaceId} mode={mode} />
         <nav aria-label="Places" className="flex flex-col gap-0.5">
           <button
             type="button"
@@ -222,7 +183,12 @@ export function Sidebar({ inSheet = false }: { inSheet?: boolean }) {
               {isMac ? '⌘K' : 'Ctrl K'}
             </kbd>
           </button>
-          {dailyNotes && (
+          <NavItem
+            to={`${base}/home`}
+            icon={<ICONS.home className="size-4" strokeWidth={ICON_STROKE} />}
+            label="Home"
+          />
+          {mode === 'notes' && dailyNotes && (
             <button
               type="button"
               onClick={() => {
@@ -233,20 +199,22 @@ export function Sidebar({ inSheet = false }: { inSheet?: boolean }) {
               title="Today's note, in your Daily notes folder"
             >
               <ICONS.today className="size-4" strokeWidth={ICON_STROKE} />
-              <span className="flex-1">Today</span>
+              <span className="flex-1">Today’s note</span>
             </button>
           )}
-          <NavItem
-            to={base}
-            end
-            icon={<ICONS.inbox className="size-4" strokeWidth={ICON_STROKE} />}
-            label="Inbox"
-            count={counts.get('')}
-            dropRef={inboxDrop.setNodeRef}
-            highlight={inboxDrop.isOver && dragging?.type === 'item'}
-            dropFolder=""
-          />
-          {graph && (
+          {mode === 'notes' && (
+            <NavItem
+              to={base}
+              end
+              icon={<ICONS.inbox className="size-4" strokeWidth={ICON_STROKE} />}
+              label="Inbox"
+              count={counts.get('')}
+              dropRef={inboxDrop.setNodeRef}
+              highlight={inboxDrop.isOver && dragging?.type === 'item'}
+              dropFolder=""
+            />
+          )}
+          {mode === 'notes' && graph && (
             <NavItem
               to={`${base}/graph`}
               icon={<ICONS.graph className="size-4" strokeWidth={ICON_STROKE} />}
@@ -258,60 +226,68 @@ export function Sidebar({ inSheet = false }: { inSheet?: boolean }) {
       </div>
       {/* Radix wraps scroll content in a display:table box, which lets long names widen the list
           (no truncation) and lets drag auto-scroll shift it sideways; a plain block keeps it to width. */}
-      <ScrollArea className="min-h-0 flex-1 [&_[data-slot=scroll-area-viewport]>div]:!block">
-        <nav aria-label="Folders and pages" className="flex flex-col gap-0.5 px-2 pt-1 pb-4">
-          {favourites.length > 0 && (
-            <>
-              <p className="text-muted-foreground mt-2 mb-1 px-2 text-xs font-medium">Favourites</p>
-              {favourites.map((folder) => (
-                <NavItem
-                  key={folder.id}
-                  to={`${base}/f/${folder.id}`}
-                  icon={<FolderGlyph folder={folder} />}
-                  label={folder.title}
-                  dropFolder={folder.id}
-                />
-              ))}
-            </>
-          )}
+      {mode === 'todo' ? (
+        <TodoNav spaceId={spaceId} />
+      ) : (
+        <ScrollArea className="min-h-0 flex-1 [&_[data-slot=scroll-area-viewport]>div]:!block">
+          <nav aria-label="Folders and pages" className="flex flex-col gap-0.5 px-2 pt-1 pb-4">
+            {favourites.length > 0 && (
+              <>
+                <p className="text-muted-foreground mt-2 mb-1 px-2 text-xs font-medium">Favourites</p>
+                {favourites.map((folder) => (
+                  <NavItem
+                    key={folder.id}
+                    to={`${base}/f/${folder.id}`}
+                    icon={<FolderGlyph folder={folder} />}
+                    label={folder.title}
+                    dropFolder={folder.id}
+                  />
+                ))}
+              </>
+            )}
 
-          <div
-            className={cn(
-              'group/folders mb-1 flex items-center justify-between px-2',
-              favourites.length > 0 ? 'mt-4' : 'mt-2'
-            )}
-          >
-            <p className="text-muted-foreground text-xs font-medium">Folders and pages</p>
-            {canEdit && (
-              <Button variant="ghost" size="icon-xs" onClick={newFolder} aria-label="New folder" title="New folder">
-                <ICONS.plus strokeWidth={ICON_STROKE} />
-              </Button>
-            )}
-          </div>
-          <FolderTree counts={counts} />
-          <div
-            ref={setRootDropRef}
-            className={cn(
-              'text-muted-foreground mt-1 rounded-md border border-dashed border-transparent px-2 py-1.5 text-xs',
-              dragging?.type === 'folder' && 'border-border',
-              overRoot && dragging?.type === 'folder' && 'border-primary/50 bg-primary/5'
-            )}
-          >
-            {dragging?.type === 'folder'
-              ? 'Drop here to move to the top level'
-              : canEdit && (
-                  <button type="button" onClick={newFolder} className="hover:text-foreground flex items-center gap-1.5">
-                    <Plus className="size-3.5" /> New folder
-                  </button>
-                )}
-          </div>
+            <div
+              className={cn(
+                'group/folders mb-1 flex items-center justify-between px-2',
+                favourites.length > 0 ? 'mt-4' : 'mt-2'
+              )}
+            >
+              <p className="text-muted-foreground text-xs font-medium">Folders and pages</p>
+              {canEdit && (
+                <Button variant="ghost" size="icon-xs" onClick={newFolder} aria-label="New folder" title="New folder">
+                  <ICONS.plus strokeWidth={ICON_STROKE} />
+                </Button>
+              )}
+            </div>
+            <FolderTree counts={counts} />
+            <div
+              ref={setRootDropRef}
+              className={cn(
+                'text-muted-foreground mt-1 rounded-md border border-dashed border-transparent px-2 py-1.5 text-xs',
+                dragging?.type === 'folder' && 'border-border',
+                overRoot && dragging?.type === 'folder' && 'border-primary/50 bg-primary/5'
+              )}
+            >
+              {dragging?.type === 'folder'
+                ? 'Drop here to move to the top level'
+                : canEdit && (
+                    <button
+                      type="button"
+                      onClick={newFolder}
+                      className="hover:text-foreground flex items-center gap-1.5"
+                    >
+                      <Plus className="size-3.5" /> New folder
+                    </button>
+                  )}
+            </div>
 
-          <div className="mt-4 flex flex-col gap-0.5">
-            <NavItem to={`${base}/archive`} icon={<Archive className="size-4" />} label="Archive" />
-            <NavItem to={`${base}/trash`} icon={<Trash2 className="size-4" />} label="Trash" count={trashCount} />
-          </div>
-        </nav>
-      </ScrollArea>
+            <div className="mt-4 flex flex-col gap-0.5">
+              <NavItem to={`${base}/archive`} icon={<Archive className="size-4" />} label="Archive" />
+              <NavItem to={`${base}/trash`} icon={<Trash2 className="size-4" />} label="Trash" count={trashCount} />
+            </div>
+          </nav>
+        </ScrollArea>
+      )}
       <div className="flex items-center gap-1 border-t p-2">
         <div className="min-w-0 flex-1">
           <UserMenu />

@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.0.0 (in progress)
+
+To-do mode, alongside Notes.
+
+- A To-do / Notes switch at the top of the sidebar, and a shared **Home** dashboard: today's tasks and load, recent notes, coming sessions and tasks, and this week's finished time.
+- Tasks and lists in every space, synced live like everything else. Today (overdue, quick tasks, done today), Next 7 days, Inbox, All tasks and each list.
+- Natural-language Add task: dates, times, p1 to p4, estimates and #list read as you type.
+- Task pages with a checklist from `- [ ]` lines, details, and linked notes shown inline.
+- Tasks inside notes: /task adds a live task block; tasks link to notes, folders, files and saved links.
+- “I have time”, a capacity badge against your working day, and Settings → To-do.
+- Geist and Geist Mono replace IBM Plex Sans.
+
 ## 1.0.0 (1 December 2026)
 
 The first release.

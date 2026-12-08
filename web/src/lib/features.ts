@@ -42,7 +42,9 @@ type Choices = Partial<Record<FeatureName, boolean>>;
 // What writing with a text file means, once someone ticked “Remember for …” (lib/document-files.ts).
 export type DocFormat = 'md' | 'txt' | 'docx';
 export type DocChoice = 'file' | 'copy' | 'beside';
-export type Prefs = { features?: Choices; docChoice?: Partial<Record<DocFormat, DocChoice>> };
+// To-do mode: the working day (capacity) and the longest quick task, in minutes.
+export type TodoPrefs = { dayMinutes?: number; quickMinutes?: number };
+export type Prefs = { features?: Choices; docChoice?: Partial<Record<DocFormat, DocChoice>>; todo?: TodoPrefs };
 
 const KEY = 'linkr-prefs';
 
@@ -56,16 +58,21 @@ function readCache(): Prefs {
 
 function writeCache(features: Choices) {
   try {
-    localStorage.setItem(KEY, JSON.stringify({ features, docChoice: usePrefs.getState().docChoice }));
+    localStorage.setItem(
+      KEY,
+      JSON.stringify({ features, docChoice: usePrefs.getState().docChoice, todo: usePrefs.getState().todo })
+    );
   } catch {
     // storage blocked: the server copy still applies on the next visit
   }
 }
 
-export const usePrefs = create<{ features: Choices; docChoice: NonNullable<Prefs['docChoice']> }>(() => {
-  const cached = readCache();
-  return { features: cached.features ?? {}, docChoice: cached.docChoice ?? {} };
-});
+export const usePrefs = create<{ features: Choices; docChoice: NonNullable<Prefs['docChoice']>; todo: TodoPrefs }>(
+  () => {
+    const cached = readCache();
+    return { features: cached.features ?? {}, docChoice: cached.docChoice ?? {}, todo: cached.todo ?? {} };
+  }
+);
 
 const resolve = (features: Choices, name: FeatureName) =>
   features[name] ?? FEATURES.find((feature) => feature.name === name)?.default ?? true;
@@ -79,7 +86,7 @@ export const isFeatureOn = (name: FeatureName) => resolve(usePrefs.getState().fe
 // The server's copy (from /me, or after another device changed it) wins over the cache.
 export function receivePrefs(prefs: Prefs | undefined) {
   const features = prefs?.features ?? {};
-  usePrefs.setState({ features, docChoice: prefs?.docChoice ?? {} });
+  usePrefs.setState({ features, docChoice: prefs?.docChoice ?? {}, todo: prefs?.todo ?? {} });
   writeCache(features);
 }
 
@@ -120,5 +127,22 @@ export async function rememberDocChoice(format: DocFormat, choice: DocChoice | n
     receivePrefs(await api.patch<Prefs>('/me/prefs', { docChoice: { [format]: choice } }));
   } catch {
     // offline: kept on this device for now
+  }
+}
+
+// The working day and quick-task length, with their defaults (6 hours, 5 minutes).
+export const useTodoPrefs = () => {
+  const todo = usePrefs((state) => state.todo);
+  return { dayMinutes: todo.dayMinutes ?? 360, quickMinutes: todo.quickMinutes ?? 5 };
+};
+
+export async function setTodoPrefs(patch: TodoPrefs) {
+  const before = usePrefs.getState().todo;
+  usePrefs.setState({ todo: { ...before, ...patch } });
+  writeCache(usePrefs.getState().features);
+  try {
+    receivePrefs(await api.patch<Prefs>('/me/prefs', { todo: patch }));
+  } catch {
+    usePrefs.setState({ todo: before });
   }
 }

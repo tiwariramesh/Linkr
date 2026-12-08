@@ -1,5 +1,11 @@
 import {
   ArrowUp,
+  CalendarDays,
+  CircleCheckBig,
+  Clock,
+  Flag,
+  House,
+  Sun,
   Calendar,
   Check,
   ChevronDown,
@@ -67,7 +73,13 @@ export type IconName =
   | 'check'
   | 'saved'
   | 'alert'
-  | 'settings';
+  | 'settings'
+  | 'home'
+  | 'task'
+  | 'sun'
+  | 'week'
+  | 'clock'
+  | 'flag';
 
 export const ICONS: Record<IconName, LucideIcon> = {
   back: ChevronLeft,
@@ -101,6 +113,12 @@ export const ICONS: Record<IconName, LucideIcon> = {
   saved: CloudCheck,
   alert: TriangleAlert,
   settings: Settings,
+  home: House,
+  task: CircleCheckBig,
+  sun: Sun,
+  week: CalendarDays,
+  clock: Clock,
+  flag: Flag,
 };
 
 // Sizes by place: bars and menus, the collapsed sidebar rail, tabs, and the status bar.

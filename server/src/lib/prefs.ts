@@ -16,6 +16,18 @@ export const prefsPatchSchema = z.strictObject({
   features: z.partialRecord(z.enum(FEATURE_NAMES), z.boolean()).optional(),
   // null forgets the choice for that kind of file.
   docChoice: z.partialRecord(z.enum(DOC_FORMATS), z.enum(DOC_CHOICES).nullable()).optional(),
+  // To-do mode: the working day (capacity) and the longest "quick" task, in minutes.
+  todo: z
+    .strictObject({
+      dayMinutes: z
+        .number()
+        .int()
+        .min(30)
+        .max(16 * 60),
+      quickMinutes: z.number().int().min(1).max(60),
+    })
+    .partial()
+    .optional(),
 });
 
 // Stored choices, minus any for features that no longer exist.
@@ -31,8 +43,13 @@ export function loadPrefs(userId: string): UserPrefs {
     const value = row?.prefs.docChoice?.[format];
     if (value && (DOC_CHOICES as readonly string[]).includes(value)) docChoice[format] = value;
   }
+  const todo = row?.prefs.todo;
   // Left out until something is remembered.
-  return Object.keys(docChoice).length ? { features, docChoice } : { features };
+  return {
+    features,
+    ...(Object.keys(docChoice).length ? { docChoice } : {}),
+    ...(todo && Object.keys(todo).length ? { todo } : {}),
+  };
 }
 
 export function savePrefs(userId: string, patch: z.infer<typeof prefsPatchSchema>): UserPrefs {
@@ -45,6 +62,7 @@ export function savePrefs(userId: string, patch: z.infer<typeof prefsPatchSchema
   const next: UserPrefs = {
     features: { ...current.features, ...patch.features },
     ...(Object.keys(docChoice).length ? { docChoice } : {}),
+    ...(current.todo || patch.todo ? { todo: { ...current.todo, ...patch.todo } } : {}),
   };
   const updatedAt = nowIso();
   db.insert(userPrefs)

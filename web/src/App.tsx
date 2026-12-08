@@ -62,7 +62,7 @@ function GuestOnly() {
 
 function Home() {
   const spaceId = useStore((state) => (state.spaces.length ? preferredSpaceId() : null));
-  return spaceId ? <Navigate to={`/s/${spaceId}`} replace /> : <Splash />;
+  return spaceId ? <Navigate to={`/s/${spaceId}/home`} replace /> : <Splash />;
 }
 
 const router = createBrowserRouter([

@@ -10,12 +10,42 @@ import {
   spaceMembers,
   spaces,
   tags,
+  taskLists,
+  tasks,
   user,
 } from '../db/schema.ts';
 
 type ItemRow = typeof items.$inferSelect;
 type FolderRow = typeof folders.$inferSelect;
 type TagRow = typeof tags.$inferSelect;
+type TaskRow = typeof tasks.$inferSelect;
+type TaskListRow = typeof taskLists.$inferSelect;
+
+export const taskWire = (task: TaskRow) => ({
+  id: task.id,
+  spaceId: task.spaceId,
+  listId: task.listId,
+  title: task.title,
+  notes: task.notes,
+  priority: task.priority,
+  dueDate: task.dueDate,
+  dueTime: task.dueTime,
+  durationMin: task.durationMin,
+  doneAt: task.doneAt,
+  position: task.position,
+  links: task.links,
+  source: task.source,
+  createdAt: task.createdAt,
+  updatedAt: task.updatedAt,
+});
+
+export const taskListWire = (list: TaskListRow) => ({
+  id: list.id,
+  spaceId: list.spaceId,
+  title: list.title,
+  color: list.color,
+  position: list.position,
+});
 type SpaceRow = typeof spaces.$inferSelect;
 type FileRow = typeof files.$inferSelect;
 type HighlightRow = typeof highlights.$inferSelect;
@@ -209,6 +239,8 @@ export function spaceSnapshot(spaceId: string) {
     items: itemsWire(db.select().from(items).where(eq(items.spaceId, spaceId)).orderBy(desc(items.createdAt)).all()),
     tags: db.select().from(tags).where(eq(tags.spaceId, spaceId)).all().map(tagWire),
     highlights: db.select().from(highlights).where(eq(highlights.spaceId, spaceId)).all().map(highlightWire),
+    tasks: db.select().from(tasks).where(eq(tasks.spaceId, spaceId)).all().map(taskWire),
+    taskLists: db.select().from(taskLists).where(eq(taskLists.spaceId, spaceId)).all().map(taskListWire),
   };
 }
 
@@ -225,6 +257,8 @@ export function changesSince(spaceId: string, since: number) {
     item: [] as string[],
     tag: [] as string[],
     highlight: [] as string[],
+    task: [] as string[],
+    taskList: [] as string[],
   };
   for (const row of touched) ids[row.entity].push(row.id);
 
@@ -259,6 +293,20 @@ export function changesSince(spaceId: string, since: number) {
           .all()
       : [],
   };
+  const foundTasks = ids.task.length
+    ? db
+        .select()
+        .from(tasks)
+        .where(and(inArray(tasks.id, ids.task), eq(tasks.spaceId, spaceId)))
+        .all()
+    : [];
+  const foundLists = ids.taskList.length
+    ? db
+        .select()
+        .from(taskLists)
+        .where(and(inArray(taskLists.id, ids.taskList), eq(taskLists.spaceId, spaceId)))
+        .all()
+    : [];
   const missing = (requested: string[], rows: { id: string }[]) => {
     const present = new Set(rows.map((row) => row.id));
     return requested.filter((id) => !present.has(id));
@@ -272,11 +320,15 @@ export function changesSince(spaceId: string, since: number) {
     items: itemsWire(found.items),
     tags: found.tags.map(tagWire),
     highlights: found.highlights.map(highlightWire),
+    tasks: foundTasks.map(taskWire),
+    taskLists: foundLists.map(taskListWire),
     deleted: {
       folders: missing(ids.folder, found.folders),
       items: missing(ids.item, found.items),
       tags: missing(ids.tag, found.tags),
       highlights: missing(ids.highlight, found.highlights),
+      tasks: missing(ids.task, foundTasks),
+      taskLists: missing(ids.taskList, foundLists),
     },
   };
 }

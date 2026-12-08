@@ -21,6 +21,7 @@ import { useNavigate, useParams } from 'react-router';
 import { useDragState, type DragData, type DropData, type FolderZone } from '@/components/dnd/dnd';
 import { Capture } from '@/components/shell/Capture';
 import { Sidebar } from '@/components/shell/Sidebar';
+import { useAddTask } from '@/store/addTask';
 import { SidebarRail } from '@/components/shell/SidebarRail';
 import { StatusBar } from '@/components/shell/StatusBar';
 import { FullScreen } from '@/components/workspace/FullScreen';
@@ -46,6 +47,7 @@ const SettingsDialog = lazy(() =>
 const RunAgainDialog = lazy(() =>
   import('@/components/folders/RunAgainDialog').then((m) => ({ default: m.RunAgainDialog }))
 );
+const AddTaskDialog = lazy(() => import('@/components/todo/AddTaskDialog').then((m) => ({ default: m.AddTaskDialog })));
 const SpaceSettingsDialog = lazy(() =>
   import('@/components/sharing/SpaceSettingsDialog').then((m) => ({ default: m.SpaceSettingsDialog }))
 );
@@ -114,6 +116,7 @@ export function AppShell() {
   const moving = useUi((state) => state.movingItemIds !== null);
   const movingToSpace = useUi((state) => state.movingToSpace !== null);
   const settingsOpen = useUi((state) => state.settingsOpen);
+  const addingTask = useAddTask((state) => state.used);
   const paletteOpen = useUi((state) => state.paletteOpen);
   const runningAgain = useUi((state) => state.runAgainFolderId !== null);
   const spaceSettingsOpen = useUi((state) => state.spaceSettingsOpen);
@@ -317,6 +320,7 @@ export function AppShell() {
         {moving && <MoveDialog />}
         {movingToSpace && <MoveToSpaceDialog />}
         {settingsOpen && <SettingsDialog />}
+        {addingTask && <AddTaskDialog />}
         {paletteUsed && <CommandPalette />}
         {runningAgain && <RunAgainDialog />}
         {spaceSettingsOpen && <SpaceSettingsDialog />}

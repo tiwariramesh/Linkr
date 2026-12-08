@@ -82,12 +82,32 @@ export function SidebarRail() {
           <RailIcon name="search" />
         </button>
       </Tip>
+      <Tip label="Home">
+        <Link
+          to={`${base}/home`}
+          aria-label="Home"
+          className={navClass(`${base}/home`)}
+          {...linkHandlers(`${base}/home`)}
+        >
+          <RailIcon name="home" />
+        </Link>
+      </Tip>
+      <Tip label="To-do: Today">
+        <Link
+          to={`${base}/todo`}
+          aria-label="To-do"
+          className={cn(RAIL_BUTTON, pathname.startsWith(`${base}/todo`) && 'bg-rail-accent text-white')}
+          {...linkHandlers(`${base}/todo`)}
+        >
+          <RailIcon name="task" />
+        </Link>
+      </Tip>
       {dailyNotes && (
-        <Tip label="Today">
+        <Tip label="Today’s note">
           <button
             type="button"
             className={RAIL_BUTTON}
-            aria-label="Today"
+            aria-label="Today’s note"
             onClick={() => void import('@/lib/templates').then((m) => m.openTodaysNote())}
           >
             <RailIcon name="today" />

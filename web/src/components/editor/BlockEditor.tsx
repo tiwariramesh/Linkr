@@ -15,7 +15,7 @@ import {
   useCreateBlockNote,
 } from '@blocknote/react';
 import { BlockNoteView } from '@blocknote/shadcn';
-import { AtSign, Blocks, LayoutTemplate, MonitorPlay, Sparkles, X } from 'lucide-react';
+import { AtSign, Blocks, CircleCheckBig, LayoutTemplate, MonitorPlay, Sparkles, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AiWriter, type AiTarget, type WriterActions } from '@/components/ai/AiWriter';
 import {
@@ -49,7 +49,8 @@ import { useTheme } from '@/lib/theme';
 import { cn } from '@/lib/utils';
 import { useAiOn } from '@/store/ai';
 import { bumpEditor, registerEditor, setSaveStatus, type BlockAttrs } from '@/store/editors';
-import { useStore } from '@/store/store';
+import { useCanEdit, useStore } from '@/store/store';
+import { openAddTask } from '@/store/addTask';
 import { keepActiveTab } from '@/store/workspace';
 import { uploadFiles, whenUploaded } from '@/store/uploads';
 
@@ -161,7 +162,13 @@ function useNoteEditor(
 
 // The standard "/" menu plus a YouTube/Vimeo block, placed with the other media so its group stays together,
 // and "Ask AI" first when AI is on.
-type SlashExtras = { askAi: (() => void) | null; link: () => void; embed: () => void; template: () => void };
+type SlashExtras = {
+  askAi: (() => void) | null;
+  link: () => void;
+  embed: () => void;
+  template: () => void;
+  task: (() => void) | null;
+};
 
 function slashItems(editor: Editor, extras: SlashExtras) {
   // Linkr's extra blocks (callouts, columns, maths, diagrams, web pages) join their groups.
@@ -193,6 +200,18 @@ function slashItems(editor: Editor, extras: SlashExtras) {
   const all =
     lastMedia < 0 ? [...items, video] : [...items.slice(0, lastMedia + 1), video, ...items.slice(lastMedia + 1)];
   const connect = [
+    ...(extras.task
+      ? [
+          {
+            title: 'Task',
+            subtext: 'A to-do with a date and estimate, also listed in To-do',
+            aliases: ['task', 'todo', 'to-do', 'action', 'reminder'],
+            group: 'Connect',
+            icon: <CircleCheckBig size={18} />,
+            onItemClick: extras.task,
+          },
+        ]
+      : []),
     {
       title: 'Link to a note',
       subtext: 'A note, folder or block (or type @ or [[)',
@@ -385,6 +404,7 @@ export function BlockEditor({
   });
 
   const isPage = variant === 'page';
+  const canEditSpace = useCanEdit();
 
   const openMentions = () => window.setTimeout(() => editor.getExtension(SuggestionMenu)?.openSuggestionMenu('@'), 0);
   // Blocks go below the cursor's block, or replace it when it's empty.
@@ -392,6 +412,23 @@ export function BlockEditor({
     const at = editor.getTextCursorPosition().block as Block;
     if (blockIsEmpty(at)) editor.replaceBlocks([at], blocks as never);
     else editor.insertBlocks(blocks as never, at, 'after');
+  };
+  // "/task": a real task, written in the Add task dialog, then shown here live. Notes and folders'
+  // Linked notes can hold tasks; private drafts can't (tasks are shared with the space).
+  const [docKind, docId] = (docKey ?? '').split(':');
+  const canWriteTasks = editable && canEditSpace && (docKind === 'item' || docKind === 'folder') && !!docId;
+  const addTaskHere = () => {
+    const at = editor.getTextCursorPosition().block as Block;
+    openAddTask({
+      source: { kind: docKind as 'item' | 'folder', id: docId },
+      onCreated: (taskId) => {
+        const block = editor.getBlock(at.id);
+        const next = [{ type: 'taskRef', props: { taskId } }] as never;
+        if (block && blockIsEmpty(block as Block)) editor.replaceBlocks([block], next);
+        else if (block) editor.insertBlocks(next, block, 'after');
+        else editor.insertBlocks(next, editor.document.at(-1)!, 'after');
+      },
+    });
   };
   const noteContext: NoteContextValue = {
     docKey,
@@ -562,6 +599,7 @@ export function BlockEditor({
               link: openMentions,
               embed: () => setPicker('embed'),
               template: () => setPicker('template'),
+              task: canWriteTasks ? addTaskHere : null,
             }),
             query
           )
