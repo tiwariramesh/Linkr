@@ -1,6 +1,10 @@
 // Days, times and the quick-add parser for To-do. Kept free of app imports so tests can load it
 // directly (web/test/task-dates.test.ts).
 
+import type { Repeat } from './types.ts';
+
+export type { Repeat };
+
 // A calendar day is 'YYYY-MM-DD' in the person's own time zone; such strings sort like the days do.
 export function dayOf(date: Date): string {
   const pad = (n: number) => String(n).padStart(2, '0');
@@ -54,10 +58,66 @@ export function durationLabel(minutes: number): string {
   return m ? `${h}h ${m}m` : `${h}h`;
 }
 
+// ---- Repeats ----
+
+export const REPEAT_LABEL: Record<Repeat, string> = {
+  daily: 'Every day',
+  weekdays: 'Every weekday',
+  weekly: 'Every week',
+  monthly: 'Every month',
+  yearly: 'Every year',
+};
+export const REPEAT_SHORT: Record<Repeat, string> = {
+  daily: 'Daily',
+  weekdays: 'Weekdays',
+  weekly: 'Weekly',
+  monthly: 'Monthly',
+  yearly: 'Yearly',
+};
+
+// The same day of the month (or year), or the last one when that month is shorter.
+function addMonths(day: string, count: number): string {
+  const [y, m, d] = day.split('-').map(Number);
+  const target = new Date(y, m - 1 + count, 1);
+  const last = new Date(target.getFullYear(), target.getMonth() + 1, 0).getDate();
+  return dayOf(new Date(target.getFullYear(), target.getMonth(), Math.min(d, last)));
+}
+
+function stepOnce(day: string, repeat: Repeat): string {
+  switch (repeat) {
+    case 'daily':
+      return addDays(day, 1);
+    case 'weekdays': {
+      let next = addDays(day, 1);
+      while ([0, 6].includes(dateOfDay(next).getDay())) next = addDays(next, 1);
+      return next;
+    }
+    case 'weekly':
+      return addDays(day, 7);
+    case 'monthly':
+      return addMonths(day, 1);
+    case 'yearly':
+      return addMonths(day, 12);
+  }
+}
+
+// When a repeating task is ticked: its next day after today (a missed one isn't owed again).
+export function nextDue(due: string, repeat: Repeat, from: string = today()): string {
+  let next = stepOnce(due, repeat);
+  // Monthly and yearly keep counting from the first day so a 31st stays the 31st where it exists.
+  for (let n = 2; next <= from; n++) {
+    next =
+      repeat === 'monthly' || repeat === 'yearly'
+        ? addMonths(due, (repeat === 'monthly' ? 1 : 12) * n)
+        : stepOnce(next, repeat);
+  }
+  return next;
+}
+
 // ---- Quick add ----
 // "Send the slides tomorrow 9:30 p1 15m #week" -> title, day, time, priority, estimate and list.
 
-export type TokenKind = 'date' | 'time' | 'priority' | 'estimate' | 'list';
+export type TokenKind = 'date' | 'time' | 'priority' | 'estimate' | 'list' | 'repeat';
 export type Token = { kind: TokenKind; start: number; end: number };
 
 export type ParsedTask = {
@@ -67,6 +127,7 @@ export type ParsedTask = {
   priority: 1 | 2 | 3 | 4 | null;
   estimate: number | null;
   listId: string | null;
+  repeat: Repeat | null;
   // Where each recognised part sits in the text, for highlighting as it is typed.
   tokens: Token[];
 };
@@ -103,6 +164,40 @@ function toTime(hour: number, minute: number, meridiem?: string): string | null 
 }
 
 const RULES: Rule[] = [
+  // Repeats go first, so "every Monday" isn't read as just Monday.
+  {
+    kind: 'repeat',
+    re: new RegExp(
+      `${lead}(?:every (day|weekday|week|month|year)|(daily|weekdays|weekly|monthly|yearly|annually))${end}`,
+      'gi'
+    ),
+    read: (m) => {
+      const word = (m[1] ?? m[2]).toLowerCase();
+      const map: Record<string, Repeat> = {
+        day: 'daily',
+        daily: 'daily',
+        weekday: 'weekdays',
+        weekdays: 'weekdays',
+        week: 'weekly',
+        weekly: 'weekly',
+        month: 'monthly',
+        monthly: 'monthly',
+        year: 'yearly',
+        yearly: 'yearly',
+        annually: 'yearly',
+      };
+      return { repeat: map[word] };
+    },
+  },
+  {
+    kind: 'repeat',
+    re: new RegExp(`${lead}every (sun|mon|tue|tues|wed|thu|thur|thurs|fri|sat)(?:day|nesday|sday|urday)?${end}`, 'gi'),
+    // Weekly, starting on the coming one.
+    read: (m, from) => {
+      const target = WEEKDAYS.findIndex((day) => day.startsWith(m[1].toLowerCase().slice(0, 3)));
+      return { repeat: 'weekly', date: addDays(from, (target - dateOfDay(from).getDay() + 7) % 7 || 7) };
+    },
+  },
   { kind: 'date', re: new RegExp(`${lead}(today|tod)${end}`, 'gi'), read: (_m, from) => from },
   { kind: 'date', re: new RegExp(`${lead}(tomorrow|tmrw?)${end}`, 'gi'), read: (_m, from) => addDays(from, 1) },
   {
@@ -184,6 +279,7 @@ export function parseTask(
     priority: null,
     estimate: null,
     listId: null,
+    repeat: null,
     tokens: [],
   };
   const taken: Token[] = [];
@@ -224,12 +320,20 @@ export function parseTask(
       if (rule.kind === 'time') result.dueTime = value as string;
       if (rule.kind === 'priority') result.priority = value as 1 | 2 | 3 | 4;
       if (rule.kind === 'estimate') result.estimate = value as number;
+      if (rule.kind === 'repeat') {
+        const { repeat, date } = value as { repeat: Repeat; date?: string };
+        result.repeat = repeat;
+        if (date) {
+          result.dueDate = date;
+          seen.add('date');
+        }
+      }
       break;
     }
   }
 
-  // A time without a day means today.
-  if (result.dueTime && !result.dueDate) result.dueDate = from;
+  // A time without a day means today; so does a repeat (it needs a day to move on from).
+  if ((result.dueTime || result.repeat) && !result.dueDate) result.dueDate = from;
 
   taken.sort((a, b) => a.start - b.start);
   let title = '';

@@ -1,6 +1,21 @@
-import { ChevronDown, Moon, Plus, Search, Sun, Trash2 } from 'lucide-react';
+import { Check, ChevronDown, Clock, Moon, Plus, Search, Sun, Trash2 } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Badge } from '@/components/ui/badge';
+import {
+  AvatarStack,
+  Counter,
+  DateBadge,
+  EstimateBadge,
+  Kbd,
+  LinkChip,
+  Pill,
+  PriorityBadge,
+  ProgressBadge,
+  StatusBadge,
+  TagBadge,
+  TrendBadge,
+  TypeBadge,
+} from '@/components/ui/badges';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
@@ -42,6 +57,17 @@ const SEMANTIC = [
   ['ring', 'Focus'],
   ['destructive', 'Danger'],
 ];
+const STATUS_COLOURS = [
+  ['task', 'Task', 'Task accents'],
+  ['note', 'Note', 'Note accents'],
+  ['brand-soft', 'Brand tint', 'Today, sessions'],
+  ['p1', 'Priority 1', 'Urgent'],
+  ['p2', 'Priority 2', 'High'],
+  ['p3', 'Priority 3', 'Medium'],
+  ['ok', 'Success', 'Done, under capacity'],
+  ['warn', 'Warning', 'Near capacity'],
+  ['bad', 'Danger', 'Overdue, over capacity'],
+];
 const TYPE = [
   ['Display', 'text-4xl font-bold tracking-tight', 'Folder and note titles'],
   ['Title', 'text-2xl font-semibold tracking-tight', 'Page headings'],
@@ -59,9 +85,22 @@ const ELEVATION = [
   ['shadow-cta', 'Primary button'],
 ];
 
-function Section({ title, note, children }: { title: string; note: string; children: ReactNode }) {
+// One kind of badge: what it is for on the left, examples on the right.
+function Specimen({ name, use, children }: { name: string; use: string; children: ReactNode }) {
   return (
-    <section className="grid gap-4 border-t py-8">
+    <div className="grid items-center gap-3 border-b py-3.5 last:border-b-0 sm:grid-cols-[160px_minmax(0,1fr)]">
+      <div>
+        <div className="text-sm font-semibold">{name}</div>
+        <div className="text-muted-foreground mt-0.5 text-xs leading-snug">{use}</div>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">{children}</div>
+    </div>
+  );
+}
+
+function Section({ title, note, children, id }: { title: string; note: string; children: ReactNode; id?: string }) {
+  return (
+    <section id={id} className="grid scroll-mt-4 gap-4 border-t py-8">
       <div>
         <h2 className="text-lg font-semibold">{title}</h2>
         <p className="text-muted-foreground text-sm">{note}</p>
@@ -169,6 +208,140 @@ export function StyleguidePage() {
             <Button size="icon" variant="ghost" aria-label="Search">
               <Search />
             </Button>
+          </div>
+        </Section>
+
+        <Section
+          title="Status colours"
+          note="Tasks take a blue tint and notes violet, so mixed lists read at a glance. Orange stays for actions and where you are."
+        >
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+            {STATUS_COLOURS.map(([name, label, use]) => (
+              <div key={name} className="overflow-hidden rounded-lg border">
+                <div className="h-10" style={{ background: `var(--${name})` }} />
+                <div className="px-2.5 py-2">
+                  <span className="block text-sm font-medium">{label}</span>
+                  <span className="text-muted-foreground text-xs">{use}</span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </Section>
+
+        <Section
+          id="badges"
+          title="Badges"
+          note="Badges describe state; chips open something. Every pill shares one height and a line height of 1, so mixed kinds keep one baseline."
+        >
+          <div className="bg-card rounded-xl border px-4">
+            <Specimen name="Tone" use="The plain badge, in each tone.">
+              <Pill tone="ok" icon={Check}>
+                On track
+              </Pill>
+              <Pill tone="warn">Near capacity</Pill>
+              <Pill tone="bad">2 overdue</Pill>
+              <Pill tone="task">Task</Pill>
+              <Pill tone="note">Note</Pill>
+              <Pill tone="brand">Session</Pill>
+              <Pill tone="muted">Draft</Pill>
+              <Pill>Outline</Pill>
+            </Specimen>
+            <Specimen name="Status" use="Where a task or session stands. The dot carries the colour.">
+              <StatusBadge status="todo" />
+              <StatusBadge status="doing" />
+              <StatusBadge status="wait" />
+              <StatusBadge status="blocked" />
+              <StatusBadge status="done" />
+            </Specimen>
+            <Specimen name="Priority" use="Set with p1 to p4. Also the colour of the checkbox ring.">
+              <PriorityBadge priority={1} />
+              <PriorityBadge priority={2} />
+              <PriorityBadge priority={3} />
+              <PriorityBadge priority={4} />
+            </Specimen>
+            <Specimen name="Due date" use="Red when overdue, orange for today, blue for the next days.">
+              <DateBadge tone="late">Yesterday</DateBadge>
+              <DateBadge tone="today">Today, 9:30</DateBadge>
+              <DateBadge tone="soon">Thursday</DateBadge>
+              <DateBadge>14 Jan</DateBadge>
+            </Specimen>
+            <Specimen name="Progress" use="Checklists and a session's tasks.">
+              <ProgressBadge done={1} total={3} />
+              <ProgressBadge done={3} total={5} />
+              <ProgressBadge done={5} total={5} />
+            </Specimen>
+            <Specimen name="Load" use="Planned time against the working day.">
+              <Pill tone="ok" icon={Clock}>
+                3h 10m of 6h
+              </Pill>
+              <Pill tone="warn" icon={Clock}>
+                5h 40m of 6h
+              </Pill>
+              <Pill tone="bad" icon={Clock}>
+                7h 10m of 6h
+              </Pill>
+            </Specimen>
+            <Specimen name="Trend" use="Change against the previous period, on stat cards.">
+              <TrendBadge direction="up">+9%</TrendBadge>
+              <TrendBadge direction="down">-4 pts</TrendBadge>
+              <TrendBadge direction="flat">0%</TrendBadge>
+            </Specimen>
+            <Specimen name="Counter" use="Unread notifications and counts on tabs.">
+              <Counter value={3} />
+              <Counter value={12} />
+              <Counter value={140} />
+              <Counter value={4} muted />
+            </Specimen>
+            <Specimen name="Estimate" use="Time a task should take.">
+              <EstimateBadge>15 min</EstimateBadge>
+              <EstimateBadge>1h 30m</EstimateBadge>
+            </Specimen>
+            <Specimen name="Tag" use="A list, tag or label with its colour. Removable where editable.">
+              <TagBadge color="blue" onRemove={() => {}}>
+                Office priorities
+              </TagBadge>
+              <TagBadge color="green" onRemove={() => {}}>
+                Personal
+              </TagBadge>
+              <TagBadge color="orange">Kyoto trip</TagBadge>
+            </Specimen>
+            <Specimen name="Type" use="What a row is, in mixed lists like search and Home.">
+              <TypeBadge kind="task" />
+              <TypeBadge kind="note" />
+              <TypeBadge kind="session" />
+              <TypeBadge kind="file" />
+            </Specimen>
+            <Specimen name="Link chip" use="A note, file, folder or link. Opens it.">
+              <LinkChip kind="note">Session plan</LinkChip>
+              <LinkChip kind="file">slides.pdf</LinkChip>
+              <LinkChip kind="link">developer.mozilla.org</LinkChip>
+              <LinkChip kind="folder">Week 3</LinkChip>
+              <LinkChip kind="gone">A deleted note</LinkChip>
+            </Specimen>
+            <Specimen name="People" use="Members of a shared space.">
+              <AvatarStack
+                people={[
+                  { initials: 'AL', color: 'blue', name: 'Alex' },
+                  { initials: 'MP', color: 'purple', name: 'Mia' },
+                  { initials: 'RT', color: 'orange', name: 'Ramesh' },
+                ]}
+                more={2}
+              />
+            </Specimen>
+            <Specimen name="Shortcut" use="Keys in menus and hints.">
+              <Kbd>Ctrl K</Kbd>
+              <Kbd>Enter</Kbd>
+              <Kbd>/task</Kbd>
+            </Specimen>
+            <Specimen name="In a row" use="Different kinds next to each other keep one baseline.">
+              <StatusBadge status="doing" />
+              <PriorityBadge priority={1} />
+              <DateBadge tone="today">Today, 9:30</DateBadge>
+              <EstimateBadge>30 min</EstimateBadge>
+              <ProgressBadge done={1} total={3} />
+              <TagBadge color="purple">Week 3</TagBadge>
+              <LinkChip kind="note">Session plan</LinkChip>
+            </Specimen>
           </div>
         </Section>
 

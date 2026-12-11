@@ -23,6 +23,10 @@ export const todoPrefsSchema = z.strictObject({
   weekStart: z.enum(['mon', 'sun']),
   quick: z.number().int().min(1).max(60),
   urgentDays: z.number().int().min(0).max(14),
+  // 2.5, notes and tasks: where a task written in a note goes ('inbox' or a list's id), and whether
+  // today's note shows the day's tasks.
+  noteList: z.string().regex(/^(inbox|[A-Za-z0-9_-]{1,40})$/),
+  dailyTasks: z.boolean(),
 });
 export type TodoPrefs = z.infer<typeof todoPrefsSchema>;
 

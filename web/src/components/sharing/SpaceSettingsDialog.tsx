@@ -22,7 +22,7 @@ const ROLE_LABELS: Record<Role, string> = {
 
 const failed = (error: unknown) => toast.error(error instanceof ApiError ? error.message : 'Something went wrong');
 
-function MembersSection({ space }: { space: Space }) {
+export function MembersSection({ space }: { space: Space }) {
   const me = useStore((state) => state.user);
   const [members, setMembers] = useState<Member[]>([]);
   const [invites, setInvites] = useState<PendingInvite[]>([]);
@@ -214,7 +214,7 @@ async function removeMember(space: Space, userId: string, username: string, leav
   }
 }
 
-function GeneralSection({ space }: { space: Space }) {
+export function GeneralSection({ space }: { space: Space }) {
   const [name, setName] = useState(space.name);
   const isOwner = space.role === 'owner';
   return (
@@ -258,7 +258,7 @@ function GeneralSection({ space }: { space: Space }) {
 }
 
 // Folders in this space with a public, read-only link.
-function LinksSection() {
+export function LinksSection() {
   const folders = useStore((state) => state.folders);
   const shared = useMemo(
     () =>
@@ -306,7 +306,7 @@ function LinksSection() {
   );
 }
 
-function DangerSection({ space }: { space: Space }) {
+export function DangerSection({ space }: { space: Space }) {
   const me = useStore((state) => state.user);
   const canDelete = space.role === 'owner' && space.kind !== 'personal';
   const deleteSpace = async () => {

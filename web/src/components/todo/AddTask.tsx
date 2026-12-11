@@ -18,6 +18,7 @@ const TINT: Record<TokenKind, string> = {
   priority: 'bg-red-500/15',
   estimate: 'bg-emerald-500/15',
   list: 'bg-primary/15',
+  repeat: 'bg-violet-500/15',
 };
 
 export type AddTaskHandle = { focus: () => void };
@@ -25,15 +26,18 @@ export type AddTaskHandle = { focus: () => void };
 export const AddTask = forwardRef<
   AddTaskHandle,
   {
-    defaults?: { dueDate?: string | null; listId?: string | null };
+    // What a new task gets unless the words say otherwise; source is the note it is written in.
+    defaults?: { dueDate?: string | null; listId?: string | null; source?: string | null };
     placeholder?: string;
     // A one-line box without the hint row, for board columns and calendar days.
     compact?: boolean;
     autoFocus?: boolean;
     // Escape on an empty box (to close what it sits in).
     onClose?: () => void;
+    // Told about each task once it is saved (a task block in a note takes it).
+    onCreated?: (task: Task) => void;
   }
->(function AddTask({ defaults = {}, placeholder = 'Add a task', compact = false, autoFocus, onClose }, ref) {
+>(function AddTask({ defaults = {}, placeholder = 'Add a task', compact = false, autoFocus, onClose, onCreated }, ref) {
   const hintId = useId();
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
@@ -57,6 +61,10 @@ export const AddTask = forwardRef<
     estimate: parsed.estimate,
     doneAt: null,
     position: '',
+    checklist: [],
+    repeat: parsed.repeat,
+    links: [],
+    source: defaults.source ?? null,
     createdBy: null,
     createdAt: '',
     updatedAt: '',
@@ -66,9 +74,10 @@ export const AddTask = forwardRef<
   const submit = async () => {
     if (!text.trim() || busy) return;
     setBusy(true);
-    const { title, listId, priority, dueDate, dueTime, estimate } = preview;
+    const { title, listId, priority, dueDate, dueTime, estimate, repeat, source } = preview;
     setText('');
-    const saved = await createTask({ title, listId, priority, dueDate, dueTime, estimate });
+    const saved = await createTask({ title, listId, priority, dueDate, dueTime, estimate, repeat, source });
+    if (saved) onCreated?.(saved);
     setBusy(false);
     // Put the words back if it didn't save, so nothing typed is lost.
     if (!saved) setText((current) => current || text);

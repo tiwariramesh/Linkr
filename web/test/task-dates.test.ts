@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { addDays, durationLabel, parseTask } from '../src/lib/task-dates.ts';
+import { addDays, durationLabel, nextDue, parseTask } from '../src/lib/task-dates.ts';
 
 // Wednesday 9 December 2026.
 const FROM = '2026-12-09';
@@ -84,4 +84,31 @@ test('words inside other words are left alone', () => {
 
 test('the parse never empties the title', () => {
   assert.equal(parse('tomorrow').title, 'tomorrow');
+});
+
+test('repeats are read from the words', () => {
+  // Wednesday 9 December 2026.
+  const from = '2026-12-09';
+  const every = parseTask('Water the plants every Monday', [], from);
+  assert.deepEqual([every.title, every.repeat, every.dueDate], ['Water the plants', 'weekly', '2026-12-14']);
+  const daily = parseTask('Stretch daily 10m', [], from);
+  assert.deepEqual([daily.title, daily.repeat, daily.dueDate, daily.estimate], ['Stretch', 'daily', from, 10]);
+  const monthly = parseTask('Pay rent every month on 1 Jan', [], from);
+  assert.deepEqual([monthly.repeat, monthly.dueDate], ['monthly', '2027-01-01']);
+  assert.equal(parseTask('Read the weekly report', [], from).repeat, 'weekly');
+  assert.equal(parseTask('Everyday things', [], from).repeat, null);
+});
+
+test('the next day of a repeating task', () => {
+  const from = '2026-12-09';
+  assert.equal(nextDue('2026-12-09', 'daily', from), '2026-12-10');
+  // Missed days aren't owed: an overdue daily task moves to tomorrow.
+  assert.equal(nextDue('2026-12-01', 'daily', from), '2026-12-10');
+  // Friday 11 December: the next weekday is Monday.
+  assert.equal(nextDue('2026-12-11', 'weekdays', from), '2026-12-14');
+  assert.equal(nextDue('2026-12-14', 'weekly', from), '2026-12-21');
+  // The 31st stays the 31st where the month has one.
+  assert.equal(nextDue('2027-01-31', 'monthly', from), '2027-02-28');
+  assert.equal(nextDue('2026-10-31', 'monthly', from), '2026-12-31');
+  assert.equal(nextDue('2028-02-29', 'yearly', from), '2029-02-28');
 });

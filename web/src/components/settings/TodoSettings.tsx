@@ -1,4 +1,7 @@
 import { toast } from 'sonner';
+import { useShallow } from 'zustand/react/shallow';
+import { Switch } from '@/components/ui/switch';
+import { useStore } from '@/store/store';
 import { SettingsGroup, SettingsRow } from '@/components/settings/SettingsLayout';
 import { setTodoPrefs, useTodoPrefs, type TodoPrefs } from '@/lib/features';
 import { durationLabel } from '@/lib/task-dates';
@@ -20,6 +23,9 @@ const field =
 
 export function TodoSettings() {
   const prefs = useTodoPrefs();
+  const lists = useStore(
+    useShallow((state) => Object.values(state.taskLists).sort((a, b) => (a.position < b.position ? -1 : 1)))
+  );
   return (
     <>
       <SettingsGroup title="Planning" description="Saved to your account and used on every device.">
@@ -97,6 +103,41 @@ export function TodoSettings() {
               )
             )}
           </select>
+        </SettingsRow>
+      </SettingsGroup>
+      <SettingsGroup
+        title="Notes and tasks"
+        description="Type /task in a note to add a real task; ticking it in either place ticks both."
+      >
+        <SettingsRow
+          label="Tasks written in a note go to"
+          help="They also remember the note, and show in its folder's Tasks."
+          htmlFor="todo-note-list"
+        >
+          <select
+            id="todo-note-list"
+            className={field}
+            value={lists.some((list) => list.id === prefs.noteList) ? prefs.noteList : 'inbox'}
+            onChange={(event) => void save({ noteList: event.target.value })}
+          >
+            <option value="inbox">Inbox</option>
+            {lists.map((list) => (
+              <option key={list.id} value={list.id}>
+                {list.title}
+              </option>
+            ))}
+          </select>
+        </SettingsRow>
+        <SettingsRow
+          label="Show today’s tasks in today’s note"
+          help="New daily notes start with the day’s tasks, kept up to date."
+          htmlFor="todo-daily-tasks"
+        >
+          <Switch
+            id="todo-daily-tasks"
+            checked={prefs.dailyTasks}
+            onCheckedChange={(checked) => void save({ dailyTasks: checked })}
+          />
         </SettingsRow>
       </SettingsGroup>
     </>

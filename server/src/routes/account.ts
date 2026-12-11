@@ -125,6 +125,14 @@ export const accountRoutes = new Hono<AppEnv>()
     });
     return c.body(null, 204);
   })
+  .patch('/me/name', async (c) => {
+    const { name } = parseInput(
+      z.object({ name: z.string().trim().min(1, 'Enter a name').max(80, 'That name is too long') }),
+      await c.req.json()
+    );
+    await auth.api.updateUser({ body: { name }, headers: c.req.raw.headers });
+    return c.json({ name });
+  })
   .patch('/me/password', async (c) => {
     const input = parseInput(
       z.object({ currentPassword: z.string().min(1, 'Current password is required'), newPassword: passwordSchema }),

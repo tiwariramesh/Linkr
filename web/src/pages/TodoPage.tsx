@@ -1,6 +1,6 @@
-import { ChevronRight, Pencil, Trash2 } from 'lucide-react';
+import { ChevronRight, GripVertical, Pencil, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { useParams } from 'react-router';
+import { useParams, useSearchParams } from 'react-router';
 import { useShallow } from 'zustand/react/shallow';
 import { confirmAction } from '@/components/ConfirmHost';
 import { AddTask, type AddTaskHandle } from '@/components/todo/AddTask';
@@ -8,6 +8,7 @@ import { TaskBoard } from '@/components/todo/TaskBoard';
 import { monthTitle, MonthButtons, TaskCalendar, useCalendarMonth } from '@/components/todo/TaskCalendar';
 import { TaskMatrix } from '@/components/todo/TaskMatrix';
 import { ListSwatch, LoadMeter } from '@/components/todo/TaskParts';
+import { SortableTasks } from '@/components/todo/SortableTasks';
 import { TaskRow } from '@/components/todo/TaskRow';
 import { TaskTable } from '@/components/todo/TaskTable';
 import { TodoHeader, TodoShell, useShownAs, useToday, ViewSwitch } from '@/components/todo/TodoShell';
@@ -31,6 +32,7 @@ import {
   byDue,
   isOpen,
   listTasks,
+  manualOrder,
   plannedMinutes,
   todayGroups,
   upcomingGroups,
@@ -107,6 +109,8 @@ function TasksView({ view }: { view: Exclude<TodoView, 'calendar' | 'matrix'> | 
   const [showDone, setShowDone] = useState(false);
   const [upcomingAs, setUpcomingAs] = useShownAs(UPCOMING_AS, 'list');
   const [allAs, setAllAs] = useShownAs(ALL_AS, 'list');
+  const [order, setOrder] = useListOrder();
+  const ordered = (view === 'list' || view === 'inbox') && order === 'mine';
   const board = view === 'upcoming' && upcomingAs === 'board';
   const table = view === 'all' && allAs === 'table';
   const add = useRef<AddTaskHandle>(null);
@@ -145,9 +149,9 @@ function TasksView({ view }: { view: Exclude<TodoView, 'calendar' | 'matrix'> | 
       ].filter((group) => group.tasks.length);
       return { groups, done: tasks.filter((t) => !isOpen(t)).sort(byDone) };
     }
-    const { open, done } = listTasks(tasks, view === 'inbox' ? null : (listId ?? null));
+    const { open, done } = (ordered ? manualOrder : listTasks)(tasks, view === 'inbox' ? null : (listId ?? null));
     return { groups: [{ id: 'open', title: '', tasks: open }], done };
-  }, [tasks, view, day, listId, quick]);
+  }, [tasks, view, day, listId, quick, ordered]);
 
   if (view === 'list' && !list) {
     return (
@@ -216,6 +220,17 @@ function TasksView({ view }: { view: Exclude<TodoView, 'calendar' | 'matrix'> | 
             ]}
           />
         )}
+        {(view === 'list' || view === 'inbox') && (
+          <ViewSwitch
+            label="Order"
+            value={order}
+            onChange={setOrder}
+            options={[
+              { id: 'mine', label: 'My order', icon: <GripVertical /> },
+              { id: 'due', label: 'Due date', icon: <ICONS.today strokeWidth={ICON_STROKE} /> },
+            ]}
+          />
+        )}
         {view === 'all' && (
           <ViewSwitch
             value={allAs}
@@ -249,7 +264,9 @@ function TasksView({ view }: { view: Exclude<TodoView, 'calendar' | 'matrix'> | 
         <>
           <div className="flex flex-col gap-6">
             {page.groups.map((group) =>
-              view === 'upcoming' || group.tasks.length || group.id === 'today' || group.id === 'open' ? (
+              ordered && canEdit && group.tasks.length > 1 ? (
+                <SortableTasks key={group.id} tasks={group.tasks} day={day} showList={false} />
+              ) : view === 'upcoming' || group.tasks.length || group.id === 'today' || group.id === 'open' ? (
                 <Group key={group.id} group={group} day={day} view={view} showTitle={!!group.title} />
               ) : null
             )}
@@ -287,6 +304,24 @@ function TasksView({ view }: { view: Exclude<TodoView, 'calendar' | 'matrix'> | 
       )}
     </TodoShell>
   );
+}
+
+// Lists and the inbox: in the order they were dragged into (the default), or soonest due first.
+// Kept in the address (?order=due).
+function useListOrder(): ['mine' | 'due', (value: 'mine' | 'due') => void] {
+  const [params, setParams] = useSearchParams();
+  const value = params.get('order') === 'due' ? 'due' : 'mine';
+  const set = (next: 'mine' | 'due') =>
+    setParams(
+      (current) => {
+        const copy = new URLSearchParams(current);
+        if (next === 'mine') copy.delete('order');
+        else copy.set('order', next);
+        return copy;
+      },
+      { replace: true }
+    );
+  return [value, set];
 }
 
 function Group({

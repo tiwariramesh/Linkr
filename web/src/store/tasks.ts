@@ -2,6 +2,7 @@ import { generateKeyBetween } from 'fractional-indexing';
 import { toast } from 'sonner';
 import { api } from '@/lib/api';
 import { newId } from '@/lib/ids';
+import { dayLabel, nextDue } from '@/lib/task-dates';
 import type { ColorName, Task, TaskList } from '@/lib/types';
 import { save, useStore } from '@/store/store';
 
@@ -13,7 +14,12 @@ const get = useStore.getState;
 const lastPosition = (rows: { position: string }[]) =>
   rows.reduce<string | null>((max, row) => (max === null || row.position > max ? row.position : max), null);
 
-export type NewTask = Partial<Pick<Task, 'listId' | 'notes' | 'priority' | 'dueDate' | 'dueTime' | 'estimate'>> & {
+export type NewTask = Partial<
+  Pick<
+    Task,
+    'listId' | 'notes' | 'priority' | 'dueDate' | 'dueTime' | 'estimate' | 'checklist' | 'repeat' | 'links' | 'source'
+  >
+> & {
   title: string;
 };
 
@@ -33,6 +39,10 @@ export async function createTask(input: NewTask): Promise<Task | undefined> {
     dueTime: input.dueDate ? (input.dueTime ?? null) : null,
     estimate: input.estimate ?? null,
     doneAt: null,
+    checklist: input.checklist ?? [],
+    repeat: input.repeat ?? null,
+    links: input.links ?? [],
+    source: input.source ?? null,
     position: generateKeyBetween(lastPosition(Object.values(tasks).filter((row) => row.listId === listId)), null),
     createdBy: user?.id ?? null,
     createdAt: now,
@@ -53,6 +63,10 @@ export async function createTask(input: NewTask): Promise<Task | undefined> {
         dueTime: task.dueTime,
         estimate: task.estimate,
         position: task.position,
+        checklist: task.checklist,
+        repeat: task.repeat,
+        links: task.links,
+        source: task.source,
       }),
     () => set((state) => ({ tasks: withoutKey(state.tasks, task.id) }))
   );
@@ -61,7 +75,21 @@ export async function createTask(input: NewTask): Promise<Task | undefined> {
 }
 
 export type TaskPatch = Partial<
-  Pick<Task, 'title' | 'notes' | 'listId' | 'priority' | 'dueDate' | 'dueTime' | 'estimate' | 'position'>
+  Pick<
+    Task,
+    | 'title'
+    | 'notes'
+    | 'listId'
+    | 'priority'
+    | 'dueDate'
+    | 'dueTime'
+    | 'estimate'
+    | 'position'
+    | 'checklist'
+    | 'repeat'
+    | 'links'
+    | 'source'
+  >
 > & { done?: boolean };
 
 export async function updateTask(id: string, patch: TaskPatch) {
@@ -86,7 +114,64 @@ export async function updateTask(id: string, patch: TaskPatch) {
   );
 }
 
-export const toggleTask = (task: Task) => updateTask(task.id, { done: !task.doneAt });
+// Ticking a repeating task with a day moves it to its next day, with its checklist cleared, and
+// says where it went (with an Undo).
+export async function toggleTask(task: Task) {
+  if (!task.doneAt && task.repeat && task.dueDate) {
+    const next = nextDue(task.dueDate, task.repeat);
+    const checklist = task.checklist.map((step) => ({ ...step, done: false }));
+    await updateTask(task.id, { dueDate: next, ...(task.checklist.some((s) => s.done) ? { checklist } : {}) });
+    toast(`Done. Next: ${dayLabel(next)}`, {
+      action: {
+        label: 'Undo',
+        onClick: () =>
+          void updateTask(task.id, { dueDate: task.dueDate, dueTime: task.dueTime, checklist: task.checklist }),
+      },
+    });
+    return;
+  }
+  await updateTask(task.id, { done: !task.doneAt });
+}
+
+// ---- Checklist ----
+// Each reads the task again from the store, so two quick changes in a row both count.
+
+const latest = (task: Task) => get().tasks[task.id] ?? task;
+
+export function addStep(task: Task, text: string) {
+  const step = { id: newId(), text: text.trim(), done: false };
+  if (!step.text) return;
+  return updateTask(task.id, { checklist: [...latest(task).checklist, step] });
+}
+
+export const updateStep = (task: Task, id: string, patch: Partial<{ text: string; done: boolean }>) =>
+  updateTask(task.id, {
+    checklist: latest(task).checklist.map((step) => (step.id === id ? { ...step, ...patch } : step)),
+  });
+
+export const removeStep = (task: Task, id: string) =>
+  updateTask(task.id, { checklist: latest(task).checklist.filter((step) => step.id !== id) });
+
+export const moveSteps = (task: Task, ids: string[]) => {
+  const byId = new Map(latest(task).checklist.map((step) => [step.id, step]));
+  return updateTask(task.id, { checklist: ids.map((id) => byId.get(id)).filter((step) => !!step) });
+};
+
+// ---- Links ----
+
+export function addLink(task: Task, target: string) {
+  const links = latest(task).links;
+  return links.includes(target) ? undefined : updateTask(task.id, { links: [...links, target] });
+}
+
+export const removeLink = (task: Task, target: string) =>
+  updateTask(task.id, { links: latest(task).links.filter((link) => link !== target) });
+
+// Puts a task between two others in its list (drag to reorder).
+export function moveTask(task: Task, before: Task | null, after: Task | null) {
+  const position = generateKeyBetween(before?.position ?? null, after?.position ?? null);
+  return updateTask(task.id, { position });
+}
 
 // Quick to make again, so no question first: an Undo in the toast instead.
 export async function deleteTask(id: string) {
@@ -121,6 +206,10 @@ async function restoreTask(task: Task) {
         dueTime: task.dueTime,
         estimate: task.estimate,
         position: task.position,
+        checklist: task.checklist,
+        repeat: task.repeat,
+        links: task.links,
+        source: task.source,
         done: !!task.doneAt,
       }),
     () => set((state) => ({ tasks: withoutKey(state.tasks, task.id) }))

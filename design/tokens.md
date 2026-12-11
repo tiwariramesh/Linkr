@@ -48,6 +48,22 @@ Don't put white text on `brand-400` or `brand-500`: the contrast is 2.4:1 and 3.
 
 Neutrals are zinc (cool, nearly grey) since 2.3: they keep the orange as the one colour that stands out, and suit Geist. To-do adds three accents of its own: blue for tasks and dates, violet for notes, and red, orange and blue for priorities 1 to 3.
 
+### Status colours (2.5)
+
+Each has a strong colour for text and icons and a soft tint for the fill behind it; text on the tint passes AA. Use them through the badge components (`web/src/components/ui/badges.tsx`), shown live on the style guide under Badges.
+
+| Role                     | Light                   | Dark      | Use                                   |
+| ------------------------ | ----------------------- | --------- | ------------------------------------- |
+| `task` / `task-soft`     | `#2563eb`               | `#60a5fa` | Task accents, dates in the next days  |
+| `note` / `note-soft`     | `#7c3aed`               | `#a78bfa` | Note accents, links to notes, repeats |
+| `brand-soft`/`brand-ink` | `#fff1e8`               | `#2a1806` | Today, sessions                       |
+| `ok` / `ok-soft`         | `#15803d`               | `#4ade80` | Done, under capacity, rising trends   |
+| `warn` / `warn-soft`     | `#a16207`               | `#facc15` | Near capacity, waiting                |
+| `bad` / `bad-soft`       | `#dc2626`               | `#f87171` | Overdue, over capacity, blocked       |
+| `p1` to `p4`             | red, orange, blue, zinc | lighter   | Priority flags and checkbox rings     |
+
+Badges describe state; chips (`LinkChip`) open something. Every pill shares one box (a fixed height, centred content, a line height of 1), and an icon inside one carries its own `size-` class, since the note editor resets icons without one.
+
 ## Elevation
 
 Use `shadow-*` utilities. Each one switches with the theme:

@@ -6,6 +6,9 @@ import {
   moveToQuadrant,
   quadrantOf,
   shiftMonth,
+  tasksOfDoc,
+  tasksOfFolder,
+  checklistProgress,
   todayGroups,
   weekStartOf,
 } from '../src/lib/tasks.ts';
@@ -26,6 +29,10 @@ const task = (fields: Partial<Task>): Task => ({
   estimate: null,
   doneAt: null,
   position: 'a0',
+  checklist: [],
+  repeat: null,
+  links: [],
+  source: null,
   createdBy: null,
   createdAt: '',
   updatedAt: '',
@@ -90,4 +97,32 @@ test('month weeks start on the chosen day and cover the month', () => {
   assert.equal(shiftMonth('2026-01', -1), '2025-12');
   assert.equal(weekStartOf(DAY, 'mon'), '2026-12-07');
   assert.equal(weekStartOf(DAY, 'sun'), '2026-12-06');
+});
+
+test('a note and a folder find their tasks', () => {
+  const written = task({ source: 'item:plan' });
+  const linked = task({ links: ['item:plan#blk'] });
+  const inFolder = task({ source: 'folder:wk3' });
+  const viaNote = task({ links: ['item:other'] });
+  const elsewhere = task({ links: ['folder:x'] });
+  const all = [written, linked, inFolder, viaNote, elsewhere];
+  assert.deepEqual(
+    tasksOfDoc(all, 'item:plan').map((t) => t.id),
+    [written.id, linked.id]
+  );
+  // "plan" and "other" are notes inside the folder.
+  const folderOf = (id: string) => (id === 'plan' || id === 'other' ? 'wk3' : null);
+  assert.deepEqual(
+    tasksOfFolder(all, 'wk3', folderOf).map((t) => t.id),
+    [written.id, linked.id, inFolder.id, viaNote.id]
+  );
+  assert.deepEqual(
+    checklistProgress({
+      checklist: [
+        { id: 'a', text: 'A', done: true },
+        { id: 'b', text: 'B', done: false },
+      ],
+    }),
+    { done: 1, total: 2 }
+  );
 });

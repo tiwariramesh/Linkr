@@ -86,6 +86,17 @@ async function signUp(name: string) {
 
 type TaskRow = { id: string; title: string; listId: string | null; doneAt: string | null; dueTime: string | null };
 
+describe('Profile', () => {
+  test('a display name can be set and is checked', async () => {
+    const zed = await signUp('zed');
+    assert.equal(zed.user.name, 'zed');
+    const saved = await zed.call('PATCH', '/api/me/name', { name: '  Zed Ali ' });
+    assert.equal(saved.status, 200, JSON.stringify(saved.body));
+    assert.equal((await zed.call('GET', '/api/me')).body.user.name, 'Zed Ali');
+    assert.equal((await zed.call('PATCH', '/api/me/name', { name: '   ' })).status, 422);
+  });
+});
+
 describe('To-do: tasks and lists', () => {
   test('a task is made, edited, ticked and deleted, and syncs to other devices', async () => {
     const tia = await signUp('tia');
@@ -127,6 +138,48 @@ describe('To-do: tasks and lists', () => {
     assert.equal((await tia.call('DELETE', `/api/tasks/${made.body.id}`)).status, 204);
     const after = (await tia.call('GET', `/api/spaces/${tia.spaceId}/changes?since=${changes.seq}`)).body;
     assert.deepEqual(after.deleted.tasks, [made.body.id]);
+  });
+
+  test('a task keeps a checklist, a repeat rule, links to notes and the note it came from', async () => {
+    const ivy = await signUp('ivy');
+    const made = await ivy.call('POST', '/api/tasks', {
+      spaceId: ivy.spaceId,
+      title: 'Water the plants',
+      dueDate: '2026-12-14',
+      repeat: 'weekly',
+      checklist: [{ id: 'a1', text: 'Kitchen', done: false }],
+      links: ['folder:abc', 'item:def#blk', 'folder:abc'],
+      source: 'item:def',
+    });
+    assert.equal(made.status, 201, JSON.stringify(made.body));
+    assert.equal(made.body.repeat, 'weekly');
+    assert.deepEqual(made.body.checklist, [{ id: 'a1', text: 'Kitchen', done: false }]);
+    // Repeated links are kept once.
+    assert.deepEqual(made.body.links, ['folder:abc', 'item:def#blk']);
+    assert.equal(made.body.source, 'item:def');
+
+    const plain = (await ivy.call('POST', '/api/tasks', { spaceId: ivy.spaceId, title: 'Plain' })).body;
+    assert.deepEqual([plain.checklist, plain.repeat, plain.links, plain.source], [[], null, [], null]);
+
+    const edited = (
+      await ivy.call('PATCH', `/api/tasks/${made.body.id}`, {
+        checklist: [{ id: 'a1', text: 'Kitchen', done: true }],
+        repeat: null,
+        links: [],
+      })
+    ).body;
+    assert.deepEqual([edited.checklist[0].done, edited.repeat, edited.links], [true, null, []]);
+
+    for (const bad of [
+      { repeat: 'hourly' },
+      { links: ['https://example.com'] },
+      { checklist: [{ id: 'has space', text: 'x', done: false }] },
+      { source: 'note:1' },
+    ]) {
+      assert.equal((await ivy.call('PATCH', `/api/tasks/${made.body.id}`, bad)).status, 422, JSON.stringify(bad));
+    }
+    const snapshot = (await ivy.call('GET', `/api/spaces/${ivy.spaceId}/snapshot`)).body;
+    assert.equal(snapshot.tasks.find((t: TaskRow) => t.id === made.body.id).source, 'item:def');
   });
 
   test('deleting a list moves its tasks to the inbox', async () => {
@@ -178,6 +231,9 @@ describe('To-do: tasks and lists', () => {
     assert.equal((await yan.call('PATCH', '/api/me/prefs', { todo: { capacity: 5 } })).status, 422);
     assert.equal((await yan.call('PATCH', '/api/me/prefs', { todo: { weekStart: 'fri' } })).status, 422);
     assert.equal((await yan.call('PATCH', '/api/me/prefs', { todo: { colour: 'red' } })).status, 422);
+    const notes = (await yan.call('PATCH', '/api/me/prefs', { todo: { noteList: 'inbox', dailyTasks: false } })).body;
+    assert.deepEqual([notes.todo.noteList, notes.todo.dailyTasks], ['inbox', false]);
+    assert.equal((await yan.call('PATCH', '/api/me/prefs', { todo: { noteList: '../x' } })).status, 422);
     assert.deepEqual((await yan.call('GET', '/api/me/prefs')).body.todo.capacity, 300);
   });
 });

@@ -12,19 +12,23 @@ import {
   Sun,
   Upload,
   UserRound,
+  Users,
 } from 'lucide-react';
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { navigateTo } from '@/lib/navigation';
 import { toast } from 'sonner';
 import { AiSettingsTab } from '@/components/ai/AiSettingsTab';
 import { NotesImport } from '@/components/settings/NotesImport';
+import { SpacesSettings } from '@/components/settings/SpacesSettings';
 import { TodoSettings } from '@/components/settings/TodoSettings';
+import { personLook } from '@/components/ui/badges';
 import { SettingsDialogShell, SettingsGroup, SettingsRow, type SectionDef } from '@/components/settings/SettingsLayout';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { api, ApiError } from '@/lib/api';
+import { COLORS } from '@/lib/colors';
 import { FEATURES, setFeature, usePrefs } from '@/lib/features';
 import { setTheme, useTheme, type Theme } from '@/lib/theme';
 import { timeAgo } from '@/lib/format';
@@ -47,6 +51,12 @@ async function attempt(action: () => Promise<unknown>, success: string) {
 function AccountSection() {
   const user = useStore((state) => state.user);
   const [username, setUsername] = useState(user?.username ?? '');
+  const [name, setName] = useState(user?.name ?? '');
+  const look = personLook(user?.name || user?.username || '?');
+  const saveName = async (event: FormEvent) => {
+    event.preventDefault();
+    if (await attempt(() => api.patch('/me/name', { name: name.trim() }), 'Name saved')) await loadSession();
+  };
   const [passwords, setPasswords] = useState({ current: '', next: '' });
   const [deletePassword, setDeletePassword] = useState('');
 
@@ -81,9 +91,40 @@ function AccountSection() {
 
   return (
     <>
-      <SettingsGroup title="Profile">
+      <SettingsGroup description="How you appear to people in shared spaces.">
+        <div className="flex items-center gap-3 px-4 py-3">
+          <span
+            aria-hidden
+            className={cn(
+              'grid size-12 shrink-0 place-items-center rounded-full text-base font-semibold text-white',
+              COLORS[look.color].dot
+            )}
+          >
+            {look.initials}
+          </span>
+          <div className="min-w-0">
+            <div className="truncate text-sm font-semibold">{user?.name || user?.username}</div>
+            <div className="text-muted-foreground truncate text-xs">@{user?.username}</div>
+          </div>
+        </div>
+        <SettingsRow label="Name" help="Shown to members of your shared spaces." htmlFor="settings-name" stacked>
+          <form onSubmit={saveName} className="flex gap-2">
+            <Input
+              id="settings-name"
+              value={name}
+              maxLength={80}
+              onChange={(event) => setName(event.target.value)}
+              aria-label="Name"
+            />
+            <Button type="submit" variant="outline" disabled={!name.trim() || name.trim() === user?.name}>
+              Save
+            </Button>
+          </form>
+        </SettingsRow>
         <SettingsRow label="Email" help="Used to sign in and to be invited to spaces.">
-          <span className="text-muted-foreground text-sm">{user?.email}</span>
+          <span className="flex min-w-0 items-center gap-2">
+            <span className="text-muted-foreground truncate text-sm">{user?.email}</span>
+          </span>
         </SettingsRow>
         <SettingsRow
           label="Username"
@@ -428,7 +469,13 @@ function AboutSection() {
 }
 
 const SECTIONS: SectionDef<SettingsSection>[] = [
-  { id: 'account', label: 'Account', description: 'Your profile, password and sign-in.', icon: UserRound },
+  { id: 'account', label: 'Profile', description: 'Your name, password and sign-in.', icon: UserRound },
+  {
+    id: 'spaces',
+    label: 'Spaces and members',
+    description: 'Your spaces, who is in them and their public links.',
+    icon: Users,
+  },
   {
     id: 'appearance',
     label: 'Appearance',
@@ -464,6 +511,7 @@ const SECTIONS: SectionDef<SettingsSection>[] = [
 
 const CONTENT: Record<SettingsSection, () => ReactNode> = {
   account: () => <AccountSection />,
+  spaces: () => <SpacesSettings />,
   appearance: () => <AppearanceSection />,
   todo: () => <TodoSettings />,
   ai: () => <AiSettingsTab />,

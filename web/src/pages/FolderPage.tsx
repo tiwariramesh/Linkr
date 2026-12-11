@@ -1,3 +1,4 @@
+import { FolderTabs, FolderTasks, useFolderShow, useFolderTasks } from '@/components/folders/FolderTasks';
 import { ArchiveRestore, Eye, LayoutGrid, List, Undo2 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useParams } from 'react-router';
@@ -104,6 +105,8 @@ function FolderContents() {
     [inFolder, query, tags]
   );
   const total = inFolder.length;
+  const [show, setShow] = useFolderShow();
+  const folderTasks = useFolderTasks(folderId);
 
   // Selection belongs to the folder on screen; Escape clears it.
   useEffect(() => {
@@ -189,7 +192,7 @@ function FolderContents() {
             <SubfolderTiles parent={folder} folders={subfolders} counts={counts} canAdd={canEdit} />
           )}
 
-          {!readOnly && (
+          {!readOnly && show === 'items' && (
             <div className="flex items-start gap-2">
               <div className="min-w-0 flex-1">
                 <QuickAdd folderId={folderId} />
@@ -201,10 +204,14 @@ function FolderContents() {
           {/* The items' own toolbar: what's here, then find, sort, view and add. */}
           {/* On a phone: the heading and New note share a row, with the tools on a row of their own. */}
           <div className="flex flex-wrap items-center gap-x-2 gap-y-3">
-            <h2 className="text-sm font-semibold">
-              Items <span className="text-muted-foreground font-normal tabular-nums">{total}</span>
-            </h2>
-            {total > 0 && (
+            {folder ? (
+              <FolderTabs show={show} onShow={setShow} items={total} tasks={folderTasks.length} />
+            ) : (
+              <h2 className="text-sm font-semibold">
+                Items <span className="text-muted-foreground font-normal tabular-nums">{total}</span>
+              </h2>
+            )}
+            {total > 0 && show === 'items' && (
               <div className="order-last flex w-full items-center gap-1.5 sm:order-none sm:ml-auto sm:w-auto">
                 <FolderSearch value={query} onChange={setQuery} />
                 <Select value={sort} onValueChange={(value) => changeView({ sort: value as SortMode })}>
@@ -235,14 +242,16 @@ function FolderContents() {
                 </ToggleGroup>
               </div>
             )}
-            {!readOnly && (
+            {!readOnly && show === 'items' && (
               <div className={cn('ml-auto', total > 0 && 'sm:ml-0')}>
                 <NewNoteButton folderId={folderId} />
               </div>
             )}
           </div>
 
-          {items.length > 0 ? (
+          {show === 'tasks' && folder ? (
+            <FolderTasks folder={folder} tasks={folderTasks} readOnly={readOnly} />
+          ) : items.length > 0 ? (
             <ItemsView items={items} layout={layout} reorderable={sort === 'manual' && !query.trim() && !readOnly} />
           ) : (
             <EmptyItems

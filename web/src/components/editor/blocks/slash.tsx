@@ -2,7 +2,9 @@ import { insertOrUpdateBlockForSlashMenu } from '@blocknote/core';
 import { SourceBlockWithPreviewExtension } from '@blocknote/core/extensions';
 import { TextSelection } from '@tiptap/pm/state';
 import type { DefaultReactSuggestionItem } from '@blocknote/react';
-import { Columns2, Columns3, Globe, Info, Radical, Sigma, Workflow } from 'lucide-react';
+import { CalendarCheck, Columns2, Columns3, Globe, Info, ListTodo, Radical, Sigma, Workflow } from 'lucide-react';
+import { isFeatureOn } from '@/lib/features';
+import { today } from '@/lib/task-dates';
 import type { Editor } from '@/components/editor/schema';
 import { columnsBlock } from './columns';
 
@@ -25,7 +27,29 @@ export function extraSlashItems(editor: Editor): DefaultReactSuggestionItem[] {
     const first = editor.getBlock(block.id)?.children[0]?.children[0];
     if (first) editor.setTextCursorPosition(first, 'start');
   };
+  // Tasks, when To-do is on: a real task, and a day's tasks shown live.
+  const tasks: DefaultReactSuggestionItem[] = isFeatureOn('todo')
+    ? [
+        {
+          title: 'Task',
+          subtext: 'A real task, in To-do too. Ticking it here ticks it there',
+          aliases: ['task', 'todo', 'to-do', 'action', '[ ]'],
+          group: 'Basic blocks',
+          icon: <ListTodo size={18} />,
+          onItemClick: () => insert({ type: 'task' }),
+        },
+        {
+          title: 'Tasks due today',
+          subtext: 'Today’s tasks from To-do, kept up to date',
+          aliases: ['today', 'due', 'tasks', 'agenda', 'plan'],
+          group: 'Basic blocks',
+          icon: <CalendarCheck size={18} />,
+          onItemClick: () => insert({ type: 'dueTasks', props: { date: today() } }),
+        },
+      ]
+    : [];
   return [
+    ...tasks,
     {
       title: 'Callout',
       subtext: 'A coloured box for a note, tip or warning',

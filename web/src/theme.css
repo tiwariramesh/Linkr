@@ -35,6 +35,23 @@
   --color-card: var(--card);
   --color-foreground: var(--foreground);
   --color-background: var(--background);
+  /* 2.5 status colours: tasks blue, notes violet, the brand's soft tint, priorities and states. */
+  --color-task: var(--task);
+  --color-task-soft: var(--task-soft);
+  --color-note: var(--note);
+  --color-note-soft: var(--note-soft);
+  --color-brand-soft: var(--brand-soft);
+  --color-brand-ink: var(--brand-ink);
+  --color-ok: var(--ok);
+  --color-ok-soft: var(--ok-soft);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-bad: var(--bad);
+  --color-bad-soft: var(--bad-soft);
+  --color-p1: var(--p1);
+  --color-p2: var(--p2);
+  --color-p3: var(--p3);
+  --color-p4: var(--p4);
   --shadow-xs: var(--elevation-xs);
   --shadow-sm: var(--elevation-sm);
   --shadow-md: var(--elevation-md);
@@ -129,6 +146,24 @@
     0 3px 8px -2px rgb(204 68 12 / 0.3);
   --overlay: rgb(24 24 27 / 0.28);
   --selection: #fed7aa;
+
+  /* Status colours (design/tokens.md). Text on the soft tints passes AA. */
+  --task: #2563eb;
+  --task-soft: #eff6ff;
+  --note: #7c3aed;
+  --note-soft: #f5f3ff;
+  --brand-soft: #fff1e8;
+  --brand-ink: #9a3412;
+  --ok: #15803d;
+  --ok-soft: #f0fdf4;
+  --warn: #a16207;
+  --warn-soft: #fefce8;
+  --bad: #dc2626;
+  --bad-soft: #fef2f2;
+  --p1: #dc2626;
+  --p2: #ea580c;
+  --p3: #2563eb;
+  --p4: #a1a1aa;
 }
 
 .dark {
@@ -175,6 +210,23 @@
     0 4px 14px -3px rgb(253 137 1 / 0.35);
   --overlay: rgb(0 0 0 / 0.55);
   --selection: rgb(253 137 1 / 0.32);
+
+  --task: #60a5fa;
+  --task-soft: #0d1a30;
+  --note: #a78bfa;
+  --note-soft: #1b1430;
+  --brand-soft: #2a1806;
+  --brand-ink: #fdba74;
+  --ok: #4ade80;
+  --ok-soft: #0b2015;
+  --warn: #facc15;
+  --warn-soft: #231e05;
+  --bad: #f87171;
+  --bad-soft: #2a0f0f;
+  --p1: #f87171;
+  --p2: #fb923c;
+  --p3: #60a5fa;
+  --p4: #71717a;
 }
 
 @layer base {

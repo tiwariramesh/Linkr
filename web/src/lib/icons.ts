@@ -1,5 +1,8 @@
 import {
   ArrowUp,
+  ListChecks,
+  Paperclip,
+  Repeat,
   Calendar,
   CalendarDays,
   Columns3,
@@ -85,9 +88,15 @@ export type IconName =
   | 'flag'
   | 'board'
   | 'matrix'
-  | 'table';
+  | 'table'
+  | 'file'
+  | 'repeat'
+  | 'checklist';
 
 export const ICONS: Record<IconName, LucideIcon> = {
+  file: Paperclip,
+  repeat: Repeat,
+  checklist: ListChecks,
   todo: SquareCheckBig,
   sun: Sun,
   upcoming: CalendarDays,

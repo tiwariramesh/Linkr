@@ -1,5 +1,5 @@
 import { blocksToText, headlessEditor, type Block, type PartialBlock } from '@/components/editor/schema';
-import { isFeatureOn } from '@/lib/features';
+import { isFeatureOn, todoPrefs } from '@/lib/features';
 import { itemPath } from '@/lib/items';
 import { navigateTo } from '@/lib/navigation';
 import type { Folder, Item } from '@/lib/types';
@@ -157,15 +157,21 @@ async function writeBody(item: Item, blocks: PartialBlock[]) {
   });
 }
 
-export async function createNoteFromTemplate(folderId: string | null, template: Template, title?: string) {
+export async function createNoteFromTemplate(
+  folderId: string | null,
+  template: Template,
+  title?: string,
+  // Blocks to put before the template's own (today's tasks, in today's note).
+  lead: ReturnType<typeof templateBlocks> = []
+) {
   const folders = useStore.getState().folders;
   const noteTitle = title ?? (template.source === 'built-in' ? template.name : template.item.title);
   const item = await createItem({ kind: 'note', title: noteTitle, folderId });
   if (!item) return undefined;
-  await writeBody(
-    item,
-    templateBlocks(template, { title: noteTitle, folder: folderId ? folders[folderId]?.title : 'Inbox' })
-  );
+  await writeBody(item, [
+    ...lead,
+    ...templateBlocks(template, { title: noteTitle, folder: folderId ? folders[folderId]?.title : 'Inbox' }),
+  ]);
   return item;
 }
 
@@ -226,6 +232,8 @@ async function openToday() {
   const template =
     templates.find((t) => t.source === 'mine' && t.name.trim().toLowerCase() === 'daily note') ??
     BUILT_IN.find((t) => t.id === 'daily')!;
-  const item = await createNoteFromTemplate(folder.id, template, `${key} ${weekday}`);
+  // With To-do on, the day's tasks come first, live (Settings > To-do can turn this off).
+  const lead = isFeatureOn('todo') && todoPrefs().dailyTasks ? [{ type: 'dueTasks', props: { date: key } }] : [];
+  const item = await createNoteFromTemplate(folder.id, template, `${key} ${weekday}`, lead as never);
   if (item) navigateTo(itemPath(item));
 }

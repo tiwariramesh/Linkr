@@ -7,6 +7,7 @@ import { Callout } from '@/components/editor/blocks/callout';
 import { Column, ColumnList } from '@/components/editor/blocks/columns';
 import { MathBlock, MathInline } from '@/components/editor/blocks/math';
 import { MermaidBlock } from '@/components/editor/blocks/mermaid';
+import { DueTasksBlock, TaskBlock } from '@/components/editor/blocks/tasks';
 import { WebEmbed } from '@/components/editor/blocks/webEmbed';
 import { LinkContext } from '@/components/editor/linkContext';
 import { videoEmbedUrl } from '@/lib/embed';
@@ -279,6 +280,9 @@ export const schema = BlockNoteSchema.create({
     columnList: ColumnList(),
     column: Column(),
     webEmbed: WebEmbed(),
+    // 2.5: tasks in notes (components/editor/blocks/tasks.tsx).
+    task: TaskBlock(),
+    dueTasks: DueTasksBlock(),
   },
   inlineContentSpecs: { ...defaultInlineContentSpecs, ref: RefInline, tag: TagInline, math: MathInline },
 });
@@ -322,6 +326,12 @@ export const inlineText = (content: unknown): string => {
   return '';
 };
 
+// A task block reads as a checklist line, so previews and search find the task's words.
+function taskLine(taskId: string): string {
+  const task = useStore.getState().tasks[taskId];
+  return task ? `${task.doneAt ? '[x]' : '[ ]'} ${task.title}` : '';
+}
+
 export function blocksToText(blocks: Block[]): string {
   const lines: string[] = [];
   const walk = (block: Block) => {
@@ -333,9 +343,11 @@ export function blocksToText(blocks: Block[]): string {
           ? [props.title, props.url].filter(Boolean).join(' ')
           : block.type === 'audio'
             ? props.caption || props.name || ''
-            : block.type === 'blockEmbed'
+            : block.type === 'blockEmbed' || block.type === 'dueTasks'
               ? ''
-              : inlineText(block.content);
+              : block.type === 'task'
+                ? taskLine(block.props.taskId)
+                : inlineText(block.content);
     if (text.trim()) lines.push(text);
     (block.children ?? []).forEach(walk);
   };

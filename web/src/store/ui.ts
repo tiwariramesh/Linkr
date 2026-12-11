@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 
 export type SpaceSettingsSection = 'general' | 'members' | 'links' | 'danger';
-export type SettingsSection = 'account' | 'appearance' | 'todo' | 'ai' | 'browser' | 'import' | 'about';
+export type SettingsSection = 'account' | 'spaces' | 'appearance' | 'todo' | 'ai' | 'browser' | 'import' | 'about';
 
 // Which dialogs are open. Kept apart from the data store so opening a dialog never re-renders lists.
 type Ui = {

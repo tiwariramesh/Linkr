@@ -50,8 +50,24 @@ export type DocFormat = 'md' | 'txt' | 'docx';
 export type DocChoice = 'file' | 'copy' | 'beside';
 // To-do planning (2.4): minutes in the working day, the week's first day, the longest quick task in
 // minutes, and how many days ahead count as urgent.
-export type TodoPrefs = { capacity: number; weekStart: 'mon' | 'sun'; quick: number; urgentDays: number };
-export const TODO_DEFAULTS: TodoPrefs = { capacity: 6 * 60, weekStart: 'mon', quick: 5, urgentDays: 2 };
+export type TodoPrefs = {
+  capacity: number;
+  weekStart: 'mon' | 'sun';
+  quick: number;
+  urgentDays: number;
+  // Where a task written in a note goes: 'inbox' or a list's id.
+  noteList: string;
+  // Today's note shows the day's tasks.
+  dailyTasks: boolean;
+};
+export const TODO_DEFAULTS: TodoPrefs = {
+  capacity: 6 * 60,
+  weekStart: 'mon',
+  quick: 5,
+  urgentDays: 2,
+  noteList: 'inbox',
+  dailyTasks: true,
+};
 
 export type Prefs = {
   features?: Choices;

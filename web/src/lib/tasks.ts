@@ -189,3 +189,36 @@ export function weekStartOf(day: string, weekStart: 'mon' | 'sun'): string {
   const startDay = weekStart === 'mon' ? 1 : 0;
   return addDays(day, -((dateOfDay(day).getDay() - startDay + 7) % 7));
 }
+
+// ---- Notes and tasks (2.5) ----
+
+// The note a link points into, without the block: "item:abc#blk" -> "item:abc".
+export const docOf = (target: string) => target.split('#')[0];
+
+// Tasks written in a note, or linking to it.
+export function tasksOfDoc(all: Task[], docKey: string): Task[] {
+  return all.filter((task) => task.source === docKey || task.links.some((link) => docOf(link) === docKey));
+}
+
+// A folder's tasks: written in it or one of its notes, or linking to either.
+export function tasksOfFolder(all: Task[], folderId: string, folderOfItem: (itemId: string) => string | null): Task[] {
+  const belongs = (target: string | null) => {
+    if (!target) return false;
+    const [kind, id] = docOf(target).split(':');
+    return kind === 'folder' ? id === folderId : folderOfItem(id) === folderId;
+  };
+  return all.filter((task) => belongs(task.source) || task.links.some(belongs));
+}
+
+export function checklistProgress(task: Pick<Task, 'checklist'>): { done: number; total: number } {
+  return { done: task.checklist.filter((step) => step.done).length, total: task.checklist.length };
+}
+
+// A list in the order it was arranged by hand (dragging), open tasks first.
+export function manualOrder(all: Task[], listId: string | null): { open: Task[]; done: Task[] } {
+  const mine = all.filter((task) => task.listId === listId);
+  return {
+    open: mine.filter(isOpen).sort((a, b) => (a.position < b.position ? -1 : a.position > b.position ? 1 : 0)),
+    done: mine.filter((task) => !isOpen(task)).sort(byDone),
+  };
+}

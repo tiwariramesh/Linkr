@@ -573,6 +573,9 @@ export const taskLists = sqliteTable(
   (t) => [index('task_lists_space_idx').on(t.spaceId)]
 );
 
+export const TASK_REPEATS = ['daily', 'weekdays', 'weekly', 'monthly', 'yearly'] as const;
+export type ChecklistEntry = { id: string; text: string; done: boolean };
+
 export const tasks = sqliteTable(
   'tasks',
   {
@@ -593,6 +596,14 @@ export const tasks = sqliteTable(
     estimate: integer('estimate'),
     doneAt: text('done_at'),
     position: text('position').notNull(),
+    // 2.5: steps inside the task, ticked one by one.
+    checklist: text('checklist', { mode: 'json' }).$type<ChecklistEntry[]>().notNull().default([]),
+    // Ticking a repeating task with a day moves it to the next one instead of closing it.
+    repeat: text('repeat', { enum: TASK_REPEATS }),
+    // Notes, folders and items it points at ("item:<id>", "folder:<id>"), shown as chips.
+    links: text('links', { mode: 'json' }).$type<string[]>().notNull().default([]),
+    // The note (or a folder's session notes) the task was written in, as a target.
+    source: text('source'),
     createdBy: text('created_by').references(() => user.id, { onDelete: 'set null' }),
     createdAt: text('created_at').notNull(),
     updatedAt: text('updated_at').notNull(),
@@ -615,5 +626,12 @@ export type UserPrefs = {
   // Per kind of text file (md, txt, docx): 'file', 'copy' or 'beside' (see lib/prefs.ts).
   docChoice?: Partial<Record<string, string>>;
   // To-do planning choices (see lib/prefs.ts).
-  todo?: Partial<{ capacity: number; weekStart: string; quick: number; urgentDays: number }>;
+  todo?: Partial<{
+    capacity: number;
+    weekStart: string;
+    quick: number;
+    urgentDays: number;
+    noteList: string;
+    dailyTasks: boolean;
+  }>;
 };

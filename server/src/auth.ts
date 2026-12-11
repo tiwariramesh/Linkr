@@ -60,5 +60,7 @@ export type SessionUser = typeof auth.$Infer.Session.user;
 export const publicUser = (user: SessionUser) => ({
   id: user.id,
   username: user.displayUsername || user.username || user.name,
+  // How they appear to people in shared spaces (the username until they choose one).
+  name: user.name,
   email: user.email,
 });

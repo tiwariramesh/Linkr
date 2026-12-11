@@ -2,7 +2,8 @@
 
 export type ColorName = 'gray' | 'red' | 'orange' | 'amber' | 'green' | 'teal' | 'blue' | 'indigo' | 'purple' | 'pink';
 
-export type User = { id: string; username: string; email: string };
+// name: how they appear to others (the username until they choose one).
+export type User = { id: string; username: string; email: string; name?: string };
 
 export type Space = {
   id: string;
@@ -141,10 +142,21 @@ export type Task = {
   estimate: number | null;
   doneAt: string | null;
   position: string;
+  // 2.5: steps inside the task.
+  checklist: ChecklistEntry[];
+  // Ticking a repeating task with a day moves it on to the next one.
+  repeat: Repeat | null;
+  // What it points at in Notes ("item:<id>", "folder:<id>"), shown as chips.
+  links: string[];
+  // The note it was written in, as a target.
+  source: string | null;
   createdBy: string | null;
   createdAt: string;
   updatedAt: string;
 };
+
+export type ChecklistEntry = { id: string; text: string; done: boolean };
+export type Repeat = 'daily' | 'weekdays' | 'weekly' | 'monthly' | 'yearly';
 
 export type Snapshot = {
   seq: number;

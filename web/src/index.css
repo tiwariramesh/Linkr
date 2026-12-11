@@ -12,6 +12,12 @@
 
 /* Notes editor (BlockNote): the app's font (menus included), a transparent background, and headings
    scaled to sit below a note's own title rather than above it. */
+/* Tasks inside notes (blocks/tasks.tsx) read as tasks, not as blue links. */
+html .bn-root .bn-linkr-tasks a {
+  color: inherit;
+  text-decoration: none;
+}
+
 /* "html" outranks BlockNote's own .bn-root rules, whose stylesheet loads after this one. */
 html .bn-root,
 html .bn-root[data-color-scheme] {

@@ -1,7 +1,16 @@
 import { Check, Inbox, Trash2 } from 'lucide-react';
 import { Link } from 'react-router';
 import { useShallow } from 'zustand/react/shallow';
-import { DueMeta, EstimateMeta, ListMeta, ListSwatch, PRIORITY_TEXT, TaskCheck } from '@/components/todo/TaskParts';
+import { TaskLinkChips } from '@/components/todo/TaskLinks';
+import {
+  DueMeta,
+  EstimateMeta,
+  ListMeta,
+  ListSwatch,
+  Meta,
+  PRIORITY_TEXT,
+  TaskCheck,
+} from '@/components/todo/TaskParts';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -17,8 +26,8 @@ import {
 import { ICONS, ICON_STROKE } from '@/lib/icons';
 import { linkHandlers } from '@/lib/navigation';
 import { taskPath } from '@/lib/places';
-import { addDays } from '@/lib/task-dates';
-import { isLate, PRIORITY_LABEL, weekStartOf } from '@/lib/tasks';
+import { addDays, REPEAT_LABEL, REPEAT_SHORT } from '@/lib/task-dates';
+import { checklistProgress, isLate, PRIORITY_LABEL, weekStartOf } from '@/lib/tasks';
 import { todoPrefs } from '@/lib/features';
 import type { Priority, Task } from '@/lib/types';
 import { cn } from '@/lib/utils';
@@ -41,7 +50,17 @@ export function TaskRow({
   const done = !!task.doneAt;
   const late = isLate(task, day);
   const to = taskPath(task.spaceId, task.id);
-  const hasMeta = !!(task.dueDate || task.estimate || (showList && list) || task.notes.trim());
+  const steps = checklistProgress(task);
+  const linked = task.links.length > 0 || !!task.source;
+  const hasMeta = !!(
+    task.dueDate ||
+    task.estimate ||
+    (showList && list) ||
+    task.notes.trim() ||
+    task.repeat ||
+    steps.total ||
+    linked
+  );
 
   return (
     <div className="group/task hover:bg-muted/50 relative flex items-start gap-3 rounded-lg px-2 py-2.5 transition-colors duration-(--duration-fast) max-md:py-3">
@@ -63,7 +82,22 @@ export function TaskRow({
           <div className="text-muted-foreground mt-1 flex flex-wrap items-center gap-x-3.5 gap-y-1 text-xs">
             <DueMeta task={task} day={day} late={late} showDay={showDay} />
             <EstimateMeta minutes={task.estimate} />
-            {task.notes.trim() && <span className="max-w-64 truncate">{task.notes.trim().split('\n')[0]}</span>}
+            {task.repeat && (
+              <Meta icon="repeat" title={REPEAT_LABEL[task.repeat]}>
+                {REPEAT_SHORT[task.repeat]}
+              </Meta>
+            )}
+            {steps.total > 0 && (
+              <Meta icon="checklist" title="Checklist">
+                <span className="font-mono tabular-nums">
+                  {steps.done}/{steps.total}
+                </span>
+              </Meta>
+            )}
+            {linked && <TaskLinkChips task={task} />}
+            {task.notes.trim() && !linked && (
+              <span className="max-w-64 truncate">{task.notes.trim().split('\n')[0]}</span>
+            )}
             {showList && <ListMeta list={list} />}
           </div>
         )}

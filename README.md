@@ -37,8 +37,10 @@ Linkr runs on a server you control and opens in a web browser on your computer, 
 - Add a task the way you would say it: `Send the slides tomorrow 9:30 p1 15m #week 3` picks out the day, time, priority, estimate and list as you type.
 - Today shows overdue tasks first, then quick tasks, then the rest, with the day's planned time against your working day. Open a task to write notes and change its details.
 - See the same tasks other ways: Next 7 days as a **board** of day columns, a **priority matrix** (urgent and important), a month **calendar** with the dated sessions from Notes, and All tasks as a **table** with filters and bulk actions. Drag a task to another day or box to reschedule or reprioritise it.
-- Set your working day, the first day of the week, what counts as a quick task and how soon "urgent" begins in **Settings → To-do**.
-- Tasks sync live like everything else, and members of a Shared space share its lists. Switch To-do off in **Settings → Appearance** if you don't use it.
+- Give a task a **checklist** of steps, make it **repeat** (`every Monday`, `daily`, `monthly`: ticking it moves it to its next day), and **link** the notes, files and folders it needs. Drag tasks into your own order on a list page.
+- **Notes and tasks together:** type `/task` in a note to add a real task (it takes the same quick-add words); ticking it in the note or in To-do ticks both. `/Tasks due today` shows the day's tasks live, and today's note starts with them. A folder's **Tasks** tab gathers the tasks written in it or linked to it, with its progress.
+- Set your working day, the first day of the week, what counts as a quick task and how soon "urgent" begins in **Settings → To-do**. Choose where tasks written in notes go, too.
+- Tasks sync live like everything else, and members of a Shared space share its lists. Switch To-do off in **Settings → Appearance** if you don't use it. Your name, your spaces and their members are in **Settings → Profile** and **Settings → Spaces and members**.
 
 ### Work in a focused workspace
 

@@ -3,7 +3,7 @@ import { generateKeyBetween } from 'fractional-indexing';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { db, nowIso } from '../db/client.ts';
-import { taskLists, tasks } from '../db/schema.ts';
+import { TASK_REPEATS, taskLists, tasks } from '../db/schema.ts';
 import { mutate, type Tx } from '../events.ts';
 import { HttpError, parseInput, type AppEnv } from '../http.ts';
 import { assertListInSpace, loadTask, loadTaskList, requireRole } from '../lib/access.ts';
@@ -24,6 +24,10 @@ const dateSchema = z
   .refine((value) => !Number.isNaN(Date.parse(`${value}T00:00:00Z`)), 'Not a real date');
 const timeSchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Use a time like 09:30');
 const positionSchema = z.string().max(200).refine(isValidPosition, 'Invalid position');
+// Something in Notes, written like links inside notes: "item:<id>" or "folder:<id>", maybe "#<block>".
+const targetSchema = z
+  .string()
+  .regex(/^(item|folder):[A-Za-z0-9_-]{1,40}(#[A-Za-z0-9_-]{1,64})?$/, 'Not a link to a note');
 
 const taskFields = z.object({
   title,
@@ -39,6 +43,21 @@ const taskFields = z.object({
     .max(24 * 60 * 7)
     .nullable(),
   position: positionSchema,
+  checklist: z
+    .array(
+      z.object({
+        id: z.string().regex(/^[A-Za-z0-9_-]{1,40}$/),
+        text: z.string().max(500, 'That step is too long'),
+        done: z.boolean(),
+      })
+    )
+    .max(200, 'That checklist is too long'),
+  repeat: z.enum(TASK_REPEATS).nullable(),
+  links: z
+    .array(targetSchema)
+    .max(30, 'That is too many links')
+    .transform((list) => [...new Set(list)]),
+  source: targetSchema.nullable(),
 });
 
 // New tasks and lists go to the end of theirs.
@@ -100,6 +119,10 @@ export const taskRoutes = new Hono<AppEnv>()
           dueDate: input.dueDate ?? null,
           dueTime: input.dueTime ?? null,
           estimate: input.estimate ?? null,
+          checklist: input.checklist ?? [],
+          repeat: input.repeat ?? null,
+          links: input.links ?? [],
+          source: input.source ?? null,
           doneAt: input.done ? now : null,
           position: input.position ?? taskPositionAtEnd(tx, input.spaceId, listId),
           createdBy: userId,
