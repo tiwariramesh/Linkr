@@ -95,7 +95,8 @@ Ordered by what the user asked for most recently. Confirm the order with the use
    - 2.8: itinerary view on list pages, Notifications page and new bell popover (server `noteChanged` notifications, device reminders), `[ ]` in notes becomes a task (pref `todo.checklistTasks`), Run again copies session tasks.
    - 2.9: Settings as one page per the mockup (migration 0019: `spaces.shows`; `notify` prefs; invite Resend). The settings and space-settings dialogs are gone; `openSettings(section)` navigates to `/s/<space>/settings/<section>`.
    - 2.10: task reminder time and assignee (migration 0020), `assigned` and `mention` notifications, @mentions of people in notes, members cache (`store/members.ts`).
-   - Next (user's pick, 11 Dec): 2.11 Today grouping and filters, every-N-days repeats, evening Done log; 2.12 Read by Friday from the extension, profile photo, time zone; then security Phase 1.
+   - 2.11: Today filters and Group by time (`?list=`, `?p=`, `?group=time`), repeats every N days or weeks (`days:3`, `weeks:2`), the `doneTasks` block at the end of today's note.
+   - Next (user's pick, 11 Dec): 2.12 Read by Friday from the extension, profile photo, time zone; then security Phase 1.
    - Open question for the user: any more 2.0 polish before the release.
 3. **Release 2.0.0:**
    - Back up `data/linkr.db` first.

@@ -12,7 +12,7 @@ import { todoPrefs, useFeature } from '@/lib/features';
 import { ICONS, ICON_STROKE } from '@/lib/icons';
 import { linkHandlers } from '@/lib/navigation';
 import { taskPath, todoPath } from '@/lib/places';
-import { dayLabel, durationLabel, today } from '@/lib/task-dates';
+import { dayLabel, dayOf, durationLabel, today } from '@/lib/task-dates';
 import { byDue, checklistProgress, isLate, isOpen, plannedMinutes } from '@/lib/tasks';
 import type { Task } from '@/lib/types';
 import { cn } from '@/lib/utils';
@@ -247,5 +247,74 @@ export const TaskRefBlock = createReactBlockSpec(
       const task = useStore.getState().tasks[block.props.taskId];
       return <p>{task ? `${task.doneAt ? '☑' : '☐'} ${task.title}` : ''}</p>;
     },
+  }
+);
+
+// ---- What got done on a day (2.11) ----
+
+// The evening log of today's note: tasks finished on the day, each linked to its task, with the
+// estimated time they add up to. Fills in as tasks are ticked.
+function DoneTasksView({ date }: { date: string }) {
+  const resolver = useContext(LinkContext);
+  const todoOn = useFeature('todo');
+  const day = today();
+  const when = date || day;
+  const tasks = useStore(
+    useShallow((state) =>
+      Object.values(state.tasks)
+        .filter((task) => task.doneAt && dayOf(new Date(task.doneAt)) === when)
+        .sort((a, b) => (a.doneAt! < b.doneAt! ? -1 : 1))
+    )
+  );
+  if (resolver) return <p className="text-muted-foreground my-1 text-sm italic">Tasks done on {dayLabel(when)}</p>;
+  if (!todoOn) return null;
+  const minutes = plannedMinutes(tasks);
+  return (
+    <div contentEditable={false} className="bn-linkr-tasks bg-card my-1.5 w-full rounded-xl border px-3 py-1">
+      <div className="text-muted-foreground flex items-center gap-2 py-2 text-[13px]">
+        <ICONS.check className="text-ok size-4" strokeWidth={ICON_STROKE} />
+        <span className="min-w-0 truncate">
+          Done {when === day ? 'today' : dayLabel(when, day).toLowerCase()}
+          {tasks.length ? `, ${tasks.length === 1 ? '1 task' : `${tasks.length} tasks`}` : ''}
+        </span>
+        {minutes > 0 && (
+          <Pill tone="ok" size="sm" icon={ICONS.clock}>
+            {durationLabel(minutes)}
+          </Pill>
+        )}
+      </div>
+      {tasks.length === 0 ? (
+        <p className="text-muted-foreground px-2 pb-2 text-sm">
+          {when === day ? 'Fills in as you finish tasks today.' : 'Nothing was finished that day.'}
+        </p>
+      ) : (
+        <ul className="flex flex-col pb-1.5">
+          {tasks.map((task) => {
+            const to = taskPath(task.spaceId, task.id);
+            return (
+              <li key={task.id} className="flex items-center gap-2.5 px-1.5 py-1 text-sm">
+                <span className="bg-ok grid size-4 shrink-0 place-items-center rounded-full text-white">
+                  <ICONS.check className="size-2.5" strokeWidth={3} />
+                </span>
+                <Link to={to} {...linkHandlers(to)} className="min-w-0 flex-1 truncate">
+                  {task.title}
+                </Link>
+                <span className="text-muted-foreground shrink-0 font-mono text-xs tabular-nums">
+                  {new Date(task.doneAt!).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+export const DoneTasksBlock = createReactBlockSpec(
+  { type: 'doneTasks', propSchema: { date: { default: '' } }, content: 'none' },
+  {
+    render: ({ block }) => <DoneTasksView date={block.props.date} />,
+    toExternalHTML: ({ block }) => <p>Tasks done on {block.props.date || 'the day'}</p>,
   }
 );

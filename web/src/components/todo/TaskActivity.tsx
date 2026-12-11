@@ -3,7 +3,7 @@ import { useLinkInfo } from '@/components/todo/TaskLinks';
 import { api } from '@/lib/api';
 import { timeAgo } from '@/lib/format';
 import { ICONS, ICON_STROKE, type IconName } from '@/lib/icons';
-import { dateOfDay, durationLabel, REPEAT_LABEL } from '@/lib/task-dates';
+import { dateOfDay, durationLabel, repeatLabel } from '@/lib/task-dates';
 import type { Repeat, Task, TaskEvent } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { memberName, useSpaceMembers } from '@/store/members';
@@ -123,7 +123,7 @@ function EventText({ event }: { event: TaskEvent }): ReactNode {
     case 'renamed':
       return `Renamed from “${String(d.from ?? '')}”`;
     case 'repeat':
-      return d.to ? `Set to repeat: ${REPEAT_LABEL[d.to as Repeat]?.toLowerCase() ?? d.to}` : 'Stopped repeating';
+      return d.to ? `Set to repeat: ${repeatLabel(d.to as Repeat).toLowerCase()}` : 'Stopped repeating';
     case 'step':
       return `Finished the step “${String(d.text ?? '')}”`;
     case 'focus':

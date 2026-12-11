@@ -184,7 +184,8 @@ export type TaskEvent = {
 };
 
 export type ChecklistEntry = { id: string; text: string; done: boolean };
-export type Repeat = 'daily' | 'weekdays' | 'weekly' | 'monthly' | 'yearly';
+// 2.11: also every N days or weeks ('days:3', 'weeks:2').
+export type Repeat = 'daily' | 'weekdays' | 'weekly' | 'monthly' | 'yearly' | `days:${number}` | `weeks:${number}`;
 
 export type Snapshot = {
   seq: number;

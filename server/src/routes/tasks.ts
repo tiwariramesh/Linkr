@@ -54,7 +54,9 @@ const taskFields = z.object({
       })
     )
     .max(200, 'That checklist is too long'),
-  repeat: z.enum(TASK_REPEATS).nullable(),
+  repeat: z
+    .union([z.enum(TASK_REPEATS), z.string().regex(/^(days|weeks):([2-9]|[1-9]\d)$/, 'Repeat every 2 to 99 days or weeks')])
+    .nullable(),
   remindTime: timeSchema.nullable(),
   assigneeId: idSchema.nullable(),
   links: z

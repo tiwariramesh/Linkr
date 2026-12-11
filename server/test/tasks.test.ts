@@ -173,7 +173,11 @@ describe('To-do: tasks and lists', () => {
     ).body;
     assert.deepEqual([edited.checklist[0].done, edited.repeat, edited.links], [true, null, []]);
 
+    assert.equal((await ivy.call('PATCH', `/api/tasks/${made.body.id}`, { repeat: 'days:3' })).body.repeat, 'days:3');
+    assert.equal((await ivy.call('PATCH', `/api/tasks/${made.body.id}`, { repeat: 'weeks:2' })).body.repeat, 'weeks:2');
     for (const bad of [
+      { repeat: 'days:1' },
+      { repeat: 'days:100' },
       { repeat: 'hourly' },
       { links: ['https://example.com'] },
       { checklist: [{ id: 'has space', text: 'x', done: false }] },

@@ -612,6 +612,7 @@ export const taskLists = sqliteTable(
 );
 
 export const TASK_REPEATS = ['daily', 'weekdays', 'weekly', 'monthly', 'yearly'] as const;
+// 2.11: also every N days or weeks, written 'days:3' or 'weeks:2'.
 export type ChecklistEntry = { id: string; text: string; done: boolean };
 
 export const tasks = sqliteTable(
@@ -637,7 +638,7 @@ export const tasks = sqliteTable(
     // 2.5: steps inside the task, ticked one by one.
     checklist: text('checklist', { mode: 'json' }).$type<ChecklistEntry[]>().notNull().default([]),
     // Ticking a repeating task with a day moves it to the next one instead of closing it.
-    repeat: text('repeat', { enum: TASK_REPEATS }),
+    repeat: text('repeat'),
     // Notes, folders and items it points at ("item:<id>", "folder:<id>"), shown as chips.
     links: text('links', { mode: 'json' }).$type<string[]>().notNull().default([]),
     // The note (or a folder's session notes) the task was written in, as a target.

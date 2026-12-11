@@ -13,7 +13,7 @@ import { ICONS, ICON_STROKE } from '@/lib/icons';
 import { navigateTo } from '@/lib/navigation';
 import { todoPath } from '@/lib/places';
 import { openTarget } from '@/lib/targets';
-import { dayLabel, durationLabel, REPEAT_LABEL, timeLabel, today } from '@/lib/task-dates';
+import { BASIC_REPEATS, dayLabel, durationLabel, repeatLabel, timeLabel, today } from '@/lib/task-dates';
 import { checklistProgress, docOf, isLate, PRIORITY_LABEL } from '@/lib/tasks';
 import type { Priority, Repeat, Task } from '@/lib/types';
 import { cn } from '@/lib/utils';
@@ -70,7 +70,7 @@ export function TaskPage() {
               {task.priority < 4 && <PriorityBadge priority={task.priority} />}
               {task.repeat && (
                 <Pill tone="note" icon={ICONS.repeat}>
-                  {REPEAT_LABEL[task.repeat]}
+                  {repeatLabel(task.repeat)}
                 </Pill>
               )}
               {progress.total > 0 && <ProgressBadge done={progress.done} total={progress.total} />}
@@ -437,9 +437,9 @@ function Details({ task, canEdit }: { task: Task; canEdit: boolean }) {
           }}
         >
           <option value="">Never</option>
-          {(Object.keys(REPEAT_LABEL) as Repeat[]).map((repeat) => (
+          {repeatChoices(task.repeat).map((repeat) => (
             <option key={repeat} value={repeat}>
-              {REPEAT_LABEL[repeat]}
+              {repeatLabel(repeat)}
             </option>
           ))}
         </select>
@@ -449,4 +449,10 @@ function Details({ task, canEdit }: { task: Task; canEdit: boolean }) {
       </p>
     </section>
   );
+}
+
+// The repeat menu: the named repeats, a few common intervals, and the task's own if it's another.
+function repeatChoices(current: Repeat | null): Repeat[] {
+  const choices: Repeat[] = [...BASIC_REPEATS, 'days:2', 'days:3', 'weeks:2', 'weeks:4'];
+  return current && !choices.includes(current) ? [...choices, current] : choices;
 }

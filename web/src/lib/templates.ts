@@ -162,7 +162,9 @@ export async function createNoteFromTemplate(
   template: Template,
   title?: string,
   // Blocks to put before the template's own (today's tasks, in today's note).
-  lead: ReturnType<typeof templateBlocks> = []
+  lead: ReturnType<typeof templateBlocks> = [],
+  // Blocks to put after them (what got done, in today's note).
+  tail: ReturnType<typeof templateBlocks> = []
 ) {
   const folders = useStore.getState().folders;
   const noteTitle = title ?? (template.source === 'built-in' ? template.name : template.item.title);
@@ -171,6 +173,7 @@ export async function createNoteFromTemplate(
   await writeBody(item, [
     ...lead,
     ...templateBlocks(template, { title: noteTitle, folder: folderId ? folders[folderId]?.title : 'Inbox' }),
+    ...tail,
   ]);
   return item;
 }
@@ -234,7 +237,14 @@ async function openToday() {
     BUILT_IN.find((t) => t.id === 'daily')!;
   // With To-do on, the day's tasks come first, live (Settings > To-do can turn this off).
   const lead = isFeatureOn('todo') && todoPrefs().dailyTasks ? [{ type: 'dueTasks', props: { date: key } }] : [];
-  const item = await createNoteFromTemplate(folder.id, template, `${key} ${weekday}`, lead as never);
+  // And ends with the evening log of what got done (2.11).
+  const tail = lead.length
+    ? [
+        { type: 'heading', props: { level: 2 }, content: 'Done today' },
+        { type: 'doneTasks', props: { date: key } },
+      ]
+    : [];
+  const item = await createNoteFromTemplate(folder.id, template, `${key} ${weekday}`, lead as never, tail as never);
   if (item) navigateTo(itemPath(item));
 }
 

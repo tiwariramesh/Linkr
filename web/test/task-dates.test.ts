@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { addDays, durationLabel, nextDue, parseTask } from '../src/lib/task-dates.ts';
+import { addDays, durationLabel, nextDue, parseTask, repeatLabel } from '../src/lib/task-dates.ts';
 
 // Wednesday 9 December 2026.
 const FROM = '2026-12-09';
@@ -111,4 +111,16 @@ test('the next day of a repeating task', () => {
   assert.equal(nextDue('2027-01-31', 'monthly', from), '2027-02-28');
   assert.equal(nextDue('2026-10-31', 'monthly', from), '2026-12-31');
   assert.equal(nextDue('2028-02-29', 'yearly', from), '2029-02-28');
+});
+
+test('every few days or weeks', () => {
+  const from = '2026-12-09';
+  const three = parseTask('Water the ferns every 3 days', [], from);
+  assert.deepEqual([three.title, three.repeat, three.dueDate], ['Water the ferns', 'days:3', from]);
+  assert.equal(parseTask('Team sync every other week', [], from).repeat, 'weeks:2');
+  assert.equal(parseTask('Stretch every 1 day', [], from).repeat, 'daily');
+  assert.equal(nextDue('2026-12-09', 'days:3', from), '2026-12-12');
+  assert.equal(nextDue('2026-12-01', 'days:3', from), '2026-12-10');
+  assert.equal(nextDue('2026-12-09', 'weeks:2', from), '2026-12-23');
+  assert.deepEqual([repeatLabel('days:3'), repeatLabel('weekly')], ['Every 3 days', 'Every week']);
 });

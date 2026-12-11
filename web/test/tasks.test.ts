@@ -10,6 +10,8 @@ import {
   tasksOfFolder,
   checklistProgress,
   pickForTime,
+  timeGroups,
+  filterTasks,
   todayGroups,
   weekStartOf,
 } from '../src/lib/tasks.ts';
@@ -150,5 +152,39 @@ test('I have time picks what fits, most pressing first', () => {
   assert.deepEqual(
     pickForTime(all, 45, DAY).tasks.map((t) => t.id),
     [late.id, undated.id]
+  );
+});
+
+test('a day grouped by time, and filtered', () => {
+  const nine = task({ dueDate: DAY, dueTime: '09:00', priority: 1, listId: 'a' });
+  const two = task({ dueDate: DAY, dueTime: '14:00', listId: 'a' });
+  const six = task({ dueDate: DAY, dueTime: '18:30', priority: 2 });
+  const any = task({ dueDate: DAY, priority: 3 });
+  const groups = timeGroups([any, six, two, nine]);
+  assert.deepEqual(
+    groups.map((g) => [g.title, g.tasks.map((t) => t.id)]),
+    [
+      ['Morning', [nine.id]],
+      ['Afternoon', [two.id]],
+      ['Evening', [six.id]],
+      ['Any time', [any.id]],
+    ]
+  );
+  assert.deepEqual(
+    timeGroups([any]).map((g) => g.id),
+    ['anytime']
+  );
+  const all = [nine, two, six, any];
+  assert.deepEqual(
+    filterTasks(all, 'a', 4).map((t) => t.id),
+    [nine.id, two.id]
+  );
+  assert.deepEqual(
+    filterTasks(all, 'inbox', 2).map((t) => t.id),
+    [six.id]
+  );
+  assert.deepEqual(
+    filterTasks(all, 'all', 1).map((t) => t.id),
+    [nine.id]
   );
 });

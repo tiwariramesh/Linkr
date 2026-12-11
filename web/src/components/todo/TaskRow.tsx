@@ -26,7 +26,7 @@ import {
 import { ICONS, ICON_STROKE } from '@/lib/icons';
 import { linkHandlers } from '@/lib/navigation';
 import { taskPath } from '@/lib/places';
-import { addDays, REPEAT_LABEL, REPEAT_SHORT, timeLabel } from '@/lib/task-dates';
+import { addDays, repeatLabel, repeatShort, timeLabel } from '@/lib/task-dates';
 import { checklistProgress, isLate, PRIORITY_LABEL, weekStartOf } from '@/lib/tasks';
 import { todoPrefs } from '@/lib/features';
 import type { Priority, Task } from '@/lib/types';
@@ -91,8 +91,8 @@ export function TaskRow({
               </Meta>
             )}
             {task.repeat && (
-              <Meta icon="repeat" title={REPEAT_LABEL[task.repeat]}>
-                {REPEAT_SHORT[task.repeat]}
+              <Meta icon="repeat" title={repeatLabel(task.repeat)}>
+                {repeatShort(task.repeat)}
               </Meta>
             )}
             {steps.total > 0 && (

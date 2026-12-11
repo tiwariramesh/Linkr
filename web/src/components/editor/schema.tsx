@@ -7,7 +7,7 @@ import { Callout } from '@/components/editor/blocks/callout';
 import { Column, ColumnList } from '@/components/editor/blocks/columns';
 import { MathBlock, MathInline } from '@/components/editor/blocks/math';
 import { MermaidBlock } from '@/components/editor/blocks/mermaid';
-import { DueTasksBlock, TaskBlock, TaskRefBlock } from '@/components/editor/blocks/tasks';
+import { DoneTasksBlock, DueTasksBlock, TaskBlock, TaskRefBlock } from '@/components/editor/blocks/tasks';
 import { WebEmbed } from '@/components/editor/blocks/webEmbed';
 import { LinkContext } from '@/components/editor/linkContext';
 import { videoEmbedUrl } from '@/lib/embed';
@@ -305,6 +305,7 @@ export const schema = BlockNoteSchema.create({
     // Task blocks written with the first To-do build (2.0).
     taskRef: TaskRefBlock(),
     dueTasks: DueTasksBlock(),
+    doneTasks: DoneTasksBlock(),
   },
   inlineContentSpecs: {
     ...defaultInlineContentSpecs,
@@ -373,7 +374,7 @@ export function blocksToText(blocks: Block[]): string {
           ? [props.title, props.url].filter(Boolean).join(' ')
           : block.type === 'audio'
             ? props.caption || props.name || ''
-            : block.type === 'blockEmbed' || block.type === 'dueTasks'
+            : block.type === 'blockEmbed' || block.type === 'dueTasks' || block.type === 'doneTasks'
               ? ''
               : block.type === 'task' || block.type === 'taskRef'
                 ? taskLine((block.props as { taskId: string }).taskId)

@@ -2,7 +2,18 @@ import { insertOrUpdateBlockForSlashMenu } from '@blocknote/core';
 import { SourceBlockWithPreviewExtension } from '@blocknote/core/extensions';
 import { TextSelection } from '@tiptap/pm/state';
 import type { DefaultReactSuggestionItem } from '@blocknote/react';
-import { CalendarCheck, Columns2, Columns3, Globe, Info, ListTodo, Radical, Sigma, Workflow } from 'lucide-react';
+import {
+  CalendarCheck,
+  ListChecks,
+  Columns2,
+  Columns3,
+  Globe,
+  Info,
+  ListTodo,
+  Radical,
+  Sigma,
+  Workflow,
+} from 'lucide-react';
 import { isFeatureOn } from '@/lib/features';
 import { today } from '@/lib/task-dates';
 import type { Editor } from '@/components/editor/schema';
@@ -45,6 +56,14 @@ export function extraSlashItems(editor: Editor): DefaultReactSuggestionItem[] {
           group: 'Basic blocks',
           icon: <CalendarCheck size={18} />,
           onItemClick: () => insert({ type: 'dueTasks', props: { date: today() } }),
+        },
+        {
+          title: 'Tasks done today',
+          subtext: 'What you finished today, filled in as you go',
+          aliases: ['done', 'finished', 'log', 'completed', 'tasks'],
+          group: 'Basic blocks',
+          icon: <ListChecks size={18} />,
+          onItemClick: () => insert({ type: 'doneTasks', props: { date: today() } }),
         },
       ]
     : [];

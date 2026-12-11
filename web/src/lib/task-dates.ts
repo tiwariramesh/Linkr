@@ -60,20 +60,34 @@ export function durationLabel(minutes: number): string {
 
 // ---- Repeats ----
 
-export const REPEAT_LABEL: Record<Repeat, string> = {
-  daily: 'Every day',
-  weekdays: 'Every weekday',
-  weekly: 'Every week',
-  monthly: 'Every month',
-  yearly: 'Every year',
+export const BASIC_REPEATS = ['daily', 'weekdays', 'weekly', 'monthly', 'yearly'] as const;
+const BASIC_LABEL: Record<(typeof BASIC_REPEATS)[number], [string, string]> = {
+  daily: ['Every day', 'Daily'],
+  weekdays: ['Every weekday', 'Weekdays'],
+  weekly: ['Every week', 'Weekly'],
+  monthly: ['Every month', 'Monthly'],
+  yearly: ['Every year', 'Yearly'],
 };
-export const REPEAT_SHORT: Record<Repeat, string> = {
-  daily: 'Daily',
-  weekdays: 'Weekdays',
-  weekly: 'Weekly',
-  monthly: 'Monthly',
-  yearly: 'Yearly',
-};
+
+// 'days:3' -> ['days', 3]; null for the named repeats.
+export function repeatEvery(repeat: Repeat): ['days' | 'weeks', number] | null {
+  const match = /^(days|weeks):(\d+)$/.exec(repeat);
+  return match ? [match[1] as 'days' | 'weeks', Number(match[2])] : null;
+}
+
+// "Every 3 days", "Every week".
+export function repeatLabel(repeat: Repeat): string {
+  const every = repeatEvery(repeat);
+  if (every) return `Every ${every[1]} ${every[0]}`;
+  return BASIC_LABEL[repeat as (typeof BASIC_REPEATS)[number]]?.[0] ?? 'Repeats';
+}
+
+// "Every 3 days" stays as it is; the named ones are one word on a row ("Weekly").
+export function repeatShort(repeat: Repeat): string {
+  return repeatEvery(repeat)
+    ? repeatLabel(repeat)
+    : (BASIC_LABEL[repeat as (typeof BASIC_REPEATS)[number]]?.[1] ?? 'Repeats');
+}
 
 // The same day of the month (or year), or the last one when that month is shorter.
 function addMonths(day: string, count: number): string {
@@ -84,6 +98,8 @@ function addMonths(day: string, count: number): string {
 }
 
 function stepOnce(day: string, repeat: Repeat): string {
+  const every = repeatEvery(repeat);
+  if (every) return addDays(day, every[0] === 'weeks' ? every[1] * 7 : every[1]);
   switch (repeat) {
     case 'daily':
       return addDays(day, 1);
@@ -98,6 +114,8 @@ function stepOnce(day: string, repeat: Repeat): string {
       return addMonths(day, 1);
     case 'yearly':
       return addMonths(day, 12);
+    default:
+      return addDays(day, 1);
   }
 }
 
@@ -164,7 +182,18 @@ function toTime(hour: number, minute: number, meridiem?: string): string | null 
 }
 
 const RULES: Rule[] = [
-  // Repeats go first, so "every Monday" isn't read as just Monday.
+  // Repeats go first, so "every Monday" isn't read as just Monday. "Every 3 days", "every other week":
+  {
+    kind: 'repeat',
+    re: new RegExp(`${lead}every (\\d{1,2}|other) (day|days|week|weeks)${end}`, 'gi'),
+    read: (m) => {
+      const count = m[1].toLowerCase() === 'other' ? 2 : Number(m[1]);
+      const unit = m[2].toLowerCase().startsWith('week') ? 'weeks' : 'days';
+      if (count < 1) return null;
+      if (count === 1) return { repeat: unit === 'weeks' ? 'weekly' : 'daily' };
+      return { repeat: `${unit}:${count}` };
+    },
+  },
   {
     kind: 'repeat',
     re: new RegExp(

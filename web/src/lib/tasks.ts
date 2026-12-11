@@ -250,3 +250,28 @@ export function pickForTime(all: Task[], minutes: number, day: string): { tasks:
   }
   return { tasks: picked, total };
 }
+
+// ---- Today, grouped by time and filtered (2.11) ----
+
+// Splits a day's tasks by when they're due: Morning (before 12:00), Afternoon (to 17:00), Evening,
+// and Any time (no time). Empty groups are left out.
+export function timeGroups(tasks: Task[]): TaskGroup[] {
+  const parts: [string, string, (task: Task) => boolean][] = [
+    ['morning', 'Morning', (t) => !!t.dueTime && t.dueTime < '12:00'],
+    ['afternoon', 'Afternoon', (t) => !!t.dueTime && t.dueTime >= '12:00' && t.dueTime < '17:00'],
+    ['evening', 'Evening', (t) => !!t.dueTime && t.dueTime >= '17:00'],
+    ['anytime', 'Any time', (t) => !t.dueTime],
+  ];
+  return parts
+    .map(([id, title, test]) => ({ id, title, tasks: tasks.filter(test).sort(byDue) }))
+    .filter((group) => group.tasks.length > 0);
+}
+
+// One list ('inbox' for no list, 'all' for every list) and priorities up to `maxPriority` (4 is all).
+export function filterTasks(tasks: Task[], list: string, maxPriority: number): Task[] {
+  return tasks.filter(
+    (task) =>
+      (list === 'all' || (list === 'inbox' ? task.listId === null : task.listId === list)) &&
+      task.priority <= maxPriority
+  );
+}

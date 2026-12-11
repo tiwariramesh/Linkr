@@ -1,4 +1,4 @@
-import { ChevronRight, GripVertical, Pencil, Trash2 } from 'lucide-react';
+import { Check, ChevronDown, ChevronRight, GripVertical, Pencil, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useParams, useSearchParams } from 'react-router';
 import { useShallow } from 'zustand/react/shallow';
@@ -8,6 +8,7 @@ import { TaskBoard } from '@/components/todo/TaskBoard';
 import { monthTitle, MonthButtons, TaskCalendar, useCalendarMonth } from '@/components/todo/TaskCalendar';
 import { IHaveTime } from '@/components/todo/IHaveTime';
 import { Insights } from '@/components/todo/Insights';
+import { ListFilter } from '@/components/todo/ListFilter';
 import { Itinerary, itineraryOf, itineraryRange } from '@/components/todo/Itinerary';
 import { TaskMatrix } from '@/components/todo/TaskMatrix';
 import { WeeklyReview } from '@/components/todo/WeeklyReview';
@@ -36,6 +37,8 @@ import {
   byDue,
   isOpen,
   listTasks,
+  filterTasks,
+  timeGroups,
   manualOrder,
   plannedMinutes,
   todayGroups,
@@ -144,10 +147,16 @@ function TasksView({ view }: { view: Exclude<TodoView, 'calendar' | 'matrix'> | 
     return () => window.removeEventListener('keydown', onKey);
   }, [canEdit]);
 
+  const [todayView, setTodayView] = useTodayView();
   const page = useMemo(() => {
     if (view === 'today') {
-      const { groups, done, due } = todayGroups(tasks, day, quick);
-      return { groups, done, planned: plannedMinutes(due) };
+      const shown = filterTasks(tasks, todayView.list, todayView.priority);
+      const { groups, done, due } = todayGroups(shown, day, quick);
+      // Group by time: the day's own group splits into Morning, Afternoon, Evening and Any time.
+      const grouped = todayView.byTime
+        ? groups.flatMap((group) => (group.id === 'today' ? timeGroups(group.tasks) : [group]))
+        : groups;
+      return { groups: grouped, done, planned: plannedMinutes(due) };
     }
     if (view === 'upcoming') return { groups: upcomingGroups(tasks, day), done: [] as Task[] };
     if (view === 'all') {
@@ -160,7 +169,7 @@ function TasksView({ view }: { view: Exclude<TodoView, 'calendar' | 'matrix'> | 
     }
     const { open, done } = (ordered ? manualOrder : listTasks)(tasks, view === 'inbox' ? null : (listId ?? null));
     return { groups: [{ id: 'open', title: '', tasks: open }], done };
-  }, [tasks, view, day, listId, quick, ordered]);
+  }, [tasks, view, day, listId, quick, ordered, todayView]);
 
   if (view === 'list' && !list) {
     return (
@@ -288,6 +297,8 @@ function TasksView({ view }: { view: Exclude<TodoView, 'calendar' | 'matrix'> | 
         />
       )}
 
+      {view === 'today' && <TodayToolbar value={todayView} onChange={setTodayView} />}
+
       {itinerary ? (
         <Itinerary tasks={tasks.filter((task) => task.listId === listId)} day={day} />
       ) : board ? (
@@ -356,6 +367,82 @@ function useListOrder(): ['mine' | 'due', (value: 'mine' | 'due') => void] {
       { replace: true }
     );
   return [value, set];
+}
+
+// Today's filters and grouping, kept in the address (?list=, ?p=, ?group=time).
+type TodayView = { list: string; priority: number; byTime: boolean };
+function useTodayView(): [TodayView, (next: Partial<TodayView>) => void] {
+  const [params, setParams] = useSearchParams();
+  const p = Number(params.get('p'));
+  const value: TodayView = {
+    list: params.get('list') ?? 'all',
+    priority: p >= 1 && p <= 3 ? p : 4,
+    byTime: params.get('group') === 'time',
+  };
+  const set = (next: Partial<TodayView>) =>
+    setParams(
+      (current) => {
+        const copy = new URLSearchParams(current);
+        const merged = { ...value, ...next };
+        if (merged.list === 'all') copy.delete('list');
+        else copy.set('list', merged.list);
+        if (merged.priority === 4) copy.delete('p');
+        else copy.set('p', String(merged.priority));
+        if (merged.byTime) copy.set('group', 'time');
+        else copy.delete('group');
+        return copy;
+      },
+      { replace: true }
+    );
+  return [value, set];
+}
+
+const PRIORITY_FILTERS: { value: number; label: string }[] = [
+  { value: 4, label: 'Any priority' },
+  { value: 1, label: 'P1 only' },
+  { value: 2, label: 'P1 and P2' },
+  { value: 3, label: 'P1 to P3' },
+];
+
+function TodayToolbar({ value, onChange }: { value: TodayView; onChange: (next: Partial<TodayView>) => void }) {
+  const current = PRIORITY_FILTERS.find((f) => f.value === value.priority) ?? PRIORITY_FILTERS[0];
+  return (
+    <div className="-mt-2 flex flex-wrap items-center gap-2">
+      <ListFilter value={value.list} onChange={(list) => onChange({ list })} />
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button variant="outline" size="sm" className={cn('border-dashed', value.priority < 4 && 'border-solid')}>
+            <ICONS.flag strokeWidth={ICON_STROKE} />
+            {current.label}
+            <ChevronDown className="text-muted-foreground" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="start" className="w-44">
+          {PRIORITY_FILTERS.map((filter) => (
+            <DropdownMenuItem key={filter.value} onSelect={() => onChange({ priority: filter.value })}>
+              {filter.label}
+              {filter.value === value.priority && <Check className="ml-auto" />}
+            </DropdownMenuItem>
+          ))}
+        </DropdownMenuContent>
+      </DropdownMenu>
+      {(value.list !== 'all' || value.priority < 4) && (
+        <Button variant="ghost" size="sm" onClick={() => onChange({ list: 'all', priority: 4 })}>
+          Clear filters
+        </Button>
+      )}
+      <span className="flex-1" />
+      <Button
+        variant="outline"
+        size="sm"
+        aria-pressed={value.byTime}
+        className={cn(value.byTime && 'bg-muted')}
+        onClick={() => onChange({ byTime: !value.byTime })}
+      >
+        <ICONS.clock strokeWidth={ICON_STROKE} /> Group by time
+      </Button>
+    </div>
+  );
 }
 
 function Group({
