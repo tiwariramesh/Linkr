@@ -127,7 +127,18 @@ if (fs.existsSync(indexHtmlPath)) {
       },
     })
   );
-  app.use('*', serveStatic({ root }));
+  // The page itself (index.html at "/") is always checked for a new version, so a rebuild shows at
+  // once instead of whenever the browser's own guess at freshness runs out. Its hashed assets above
+  // stay cached for a year.
+  app.use(
+    '*',
+    serveStatic({
+      root,
+      onFound: (filePath, c) => {
+        if (filePath.endsWith('.html') || filePath.endsWith('.webmanifest')) c.header('cache-control', 'no-cache');
+      },
+    })
+  );
   // Client-side routes (/login, /edit-item/12 ...) all load the app shell.
   app.get('*', (c) => {
     c.header('cache-control', 'no-cache');

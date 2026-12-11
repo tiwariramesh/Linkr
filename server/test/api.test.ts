@@ -88,6 +88,19 @@ async function signUp(name: string) {
   return { call, send, user: me.body.user, spaceId: me.body.spaces[0].id as string, spaces: me.body.spaces };
 }
 
+describe('Serving the app', () => {
+  test('the page is always checked for a new version; hashed assets are cached', async (t) => {
+    const page = await fetch(`${BASE}/`);
+    if (!page.headers.get('content-type')?.includes('text/html')) return t.skip('no built front end');
+    assert.equal(page.headers.get('cache-control'), 'no-cache');
+    const html = await page.text();
+    const asset = /\/assets\/[^"]+\.js/.exec(html)?.[0];
+    assert.ok(asset);
+    assert.match((await fetch(BASE + asset)).headers.get('cache-control') ?? '', /immutable/);
+    assert.equal((await fetch(`${BASE}/s/x/todo`)).headers.get('cache-control'), 'no-cache');
+  });
+});
+
 describe('Linkr API', () => {
   test('a new account gets one Personal space it owns', async () => {
     const ann = await signUp('ann');
