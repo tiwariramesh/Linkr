@@ -6,7 +6,9 @@ import { confirmAction } from '@/components/ConfirmHost';
 import { AddTask, type AddTaskHandle } from '@/components/todo/AddTask';
 import { TaskBoard } from '@/components/todo/TaskBoard';
 import { monthTitle, MonthButtons, TaskCalendar, useCalendarMonth } from '@/components/todo/TaskCalendar';
+import { Insights } from '@/components/todo/Insights';
 import { TaskMatrix } from '@/components/todo/TaskMatrix';
+import { WeeklyReview } from '@/components/todo/WeeklyReview';
 import { ListSwatch, LoadMeter } from '@/components/todo/TaskParts';
 import { SortableTasks } from '@/components/todo/SortableTasks';
 import { TaskRow } from '@/components/todo/TaskRow';
@@ -57,6 +59,8 @@ export function TodoPage() {
   const view: TodoView | 'list' = listId ? 'list' : ((viewParam as TodoView | undefined) ?? 'today');
   if (view === 'calendar') return <CalendarView />;
   if (view === 'matrix') return <MatrixView />;
+  if (view === 'insights') return <Insights />;
+  if (view === 'review') return <WeeklyReview />;
   return <TasksView key={view === 'list' ? listId : view} view={view} />;
 }
 

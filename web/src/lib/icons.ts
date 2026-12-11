@@ -1,4 +1,6 @@
 import {
+  ChartColumn,
+  Target,
   ArrowUp,
   ListChecks,
   Paperclip,
@@ -95,6 +97,8 @@ export type IconName =
   | 'repeat'
   | 'checklist'
   | 'home'
+  | 'insights'
+  | 'review'
   | 'task'
   | 'week';
 
@@ -143,6 +147,8 @@ export const ICONS: Record<IconName, LucideIcon> = {
   alert: TriangleAlert,
   settings: Settings,
   home: House,
+  insights: ChartColumn,
+  review: Target,
   task: CircleCheckBig,
   week: CalendarDays,
 };

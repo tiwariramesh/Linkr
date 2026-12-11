@@ -237,3 +237,23 @@ async function openToday() {
   const item = await createNoteFromTemplate(folder.id, template, `${key} ${weekday}`, lead as never);
   if (item) navigateTo(itemPath(item));
 }
+
+// ---- Reviews (2.6) ----
+
+export const REVIEWS_FOLDER = 'Reviews';
+
+// A note written from Markdown into a top-level folder of its own (made on first use), such as the
+// weekly review's report in Reviews.
+export async function saveMarkdownNote(folderTitle: string, icon: string, title: string, markdown: string) {
+  const state = useStore.getState();
+  let folder = Object.values(state.folders).find(
+    (f) => !f.deletedAt && f.parentId === null && f.title.trim().toLowerCase() === folderTitle.toLowerCase()
+  );
+  folder ??= await createFolder({ parentId: null, title: folderTitle, icon });
+  if (!folder) return undefined;
+  return createNoteFromTemplate(
+    folder.id,
+    { id: 'generated', name: title, description: '', source: 'built-in', markdown },
+    title
+  );
+}

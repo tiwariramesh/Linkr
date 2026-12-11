@@ -15,14 +15,6 @@ Linkr runs on a server you control and opens in a web browser on your computer, 
 
 ## What you can do
 
-### Plan with To-do
-
-- Switch between **To-do** and **Notes** from the top of the sidebar. **Home** brings both together: what's due today, your load against your working day, recent notes and what's coming up.
-- Write tasks in plain language: “Send the slides tomorrow 9am p1 30m #Office” sets the date, time, priority, estimate and list as you type.
-- See **Today** (with overdue and quick tasks first), the **next 7 days**, the to-do **Inbox**, **all tasks**, or one of your **lists**. Lists live in each space, so a Shared space has shared lists.
-- Link a task to a note, folder, file or saved link, and type **/task** in a note to add a task that stays live in the note and in To-do.
-- **I have time** shows the tasks that fit the minutes you have. Set your working day and quick-task length in **Settings → To-do**.
-
 ### Organise and capture
 
 - Create **Personal** and **Shared** spaces, then organise them with nested folders, pages, colours, icons, favourites and tags.
@@ -42,18 +34,20 @@ Linkr runs on a server you control and opens in a web browser on your computer, 
 
 ### Plan with To-do
 
-- Switch the sidebar between **To-do** and **Notes**. To-do has Today, Next 7 days, All tasks, an Inbox, and lists of your own with colours.
+- **Home** is shared by both modes: what's due today against your working day, recent notes, sessions and important tasks coming up, this week's focus, and tasks whose notes changed. Search and Home sit at the top of the sidebar; below them, **To-do** and **Notes** are tabs, each holding its own pages.
+- To-do has Today, Next 7 days, All tasks, an Inbox, and lists of your own with colours.
 - Add a task the way you would say it: `Send the slides tomorrow 9:30 p1 15m #week 3` picks out the day, time, priority, estimate and list as you type.
 - Today shows overdue tasks first, then quick tasks, then the rest, with the day's planned time against your working day. Open a task to write notes and change its details.
 - See the same tasks other ways: Next 7 days as a **board** of day columns, a **priority matrix** (urgent and important), a month **calendar** with the dated sessions from Notes, and All tasks as a **table** with filters and bulk actions. Drag a task to another day or box to reschedule or reprioritise it.
 - Give a task a **checklist** of steps, make it **repeat** (`every Monday`, `daily`, `monthly`: ticking it moves it to its next day), and **link** the notes, files and folders it needs. Drag tasks into your own order on a list page.
 - **Notes and tasks together:** type `/task` in a note to add a real task (it takes the same quick-add words); ticking it in the note or in To-do ticks both. `/Tasks due today` shows the day's tasks live, and today's note starts with them. A folder's **Tasks** tab gathers the tasks written in it or linked to it, with its progress.
+- **Insights** shows how much got done over a week, month or quarter, how much on time, where the time went by list, the balance across the priority matrix, how notes and tasks work together, and the hours you finish most. The **Weekly review** looks back at last week, lets you decide what happens to each slipped task, checks the week ahead against your working day (and suggests a move when a day is over), then saves a report to the **Reviews** folder in Notes.
 - Set your working day, the first day of the week, what counts as a quick task and how soon "urgent" begins in **Settings → To-do**. Choose where tasks written in notes go, too.
 - Tasks sync live like everything else, and members of a Shared space share its lists. Switch To-do off in **Settings → Appearance** if you don't use it. Your name, your spaces and their members are in **Settings → Profile** and **Settings → Spaces and members**.
 
 ### Work in a focused workspace
 
-- Open pages in **tabs**, keep a temporary tab for quick browsing, and split the workspace into two panes with independent tabs.
+- Open pages in **tabs**, and keep a temporary tab for quick browsing.
 - Use the browser-style bar for page navigation, folder context, item actions, sharing and **Viewing / Editing** mode.
 - Collapse or hide the sidebar, arrange multiple side-panel cards, or enter full-screen reading. The status bar shows page details and save or sync state.
 - Search titles, notes, saved page text, highlights and Linked notes with **Ctrl+K**.
@@ -164,14 +158,13 @@ Planned hardening is listed in [docs/security-upgrades.md](docs/security-upgrade
 | **Alt+W**                      | Close the current Linkr tab                              |
 | **Alt+1–8**, **Alt+9**         | Switch to a tab                                          |
 | **Alt+[**, **Alt+]**           | Switch to the previous or next tab                       |
-| **Alt+\\**                     | Open a second pane or close it                           |
 | **Alt+M**                      | Switch between Viewing and Editing                       |
 | **←**, **→**                   | Move to the previous or next item in a folder            |
 | **/**                          | Search the current folder; open the block menu in a note |
 | **Q** or **N** on a To-do page | Go to the add-task box                                   |
 | **@** or **`[[`** in a note    | Link to a note, item, folder or block                    |
 
-Ctrl-click or middle-click opens a page in a new tab; Alt-click opens it beside the current page. Shortcuts can depend on your browser or operating system.
+Ctrl-click, middle-click or Alt-click opens a page in a new tab. Shortcuts can depend on your browser or operating system.
 
 ## Update and back up
 

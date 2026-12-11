@@ -192,6 +192,16 @@ export function TodoPlaces({ spaceId }: { spaceId: string }) {
         icon={<ICONS.matrix className={icon} strokeWidth={ICON_STROKE} />}
         label="Priority matrix"
       />
+      <Place
+        to={todoPath(spaceId, 'insights')}
+        icon={<ICONS.insights className={icon} strokeWidth={ICON_STROKE} />}
+        label="Insights"
+      />
+      <Place
+        to={todoPath(spaceId, 'review')}
+        icon={<ICONS.review className={icon} strokeWidth={ICON_STROKE} />}
+        label="Weekly review"
+      />
     </>
   );
 }

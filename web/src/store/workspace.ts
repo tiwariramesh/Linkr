@@ -8,6 +8,11 @@ import { parsePlace, pathOnly } from '@/lib/places';
 // Opening something replaces the temporary tab (shown in italics) if there is one, VS Code style, so
 // browsing doesn't pile up tabs; editing a tab, or double-clicking it, keeps it.
 
+// Split screen (a second pane beside the first) is switched off for now (2.6): it made the app feel
+// busy. Everything that would open a page beside opens it in a new tab instead; flip this to bring
+// the second pane back.
+export const SPLIT_PANES = false;
+
 export type PaneId = 0 | 1;
 export type Tab = { id: string; path: string; temp: boolean };
 export type Pane = { tabs: Tab[]; activeId: string | null };
@@ -81,7 +86,7 @@ export function loadWorkspace(spaceId: string) {
     saved = {};
   }
   const first = validPane(saved.panes?.[0], spaceId) ?? emptyPane();
-  const second = validPane(saved.panes?.[1], spaceId);
+  const second = SPLIT_PANES ? validPane(saved.panes?.[1], spaceId) : null;
   set({
     spaceId,
     panes: [first, second],
@@ -199,6 +204,10 @@ export function openInTab(pane: PaneId, path: string) {
 }
 
 function openBeside(path: string) {
+  if (!SPLIT_PANES) {
+    go(0, path, 'new');
+    return;
+  }
   const { panes } = get();
   if (panes[1] && navigators[1]) {
     set({ focused: 1 });
@@ -345,6 +354,7 @@ export function moveTab(from: PaneId, id: string, to: PaneId, before: string | n
 
 // Opens the current tab of the first pane beside it as well (or closes the split).
 export function toggleSplit() {
+  if (!SPLIT_PANES) return;
   const { panes } = get();
   if (panes[1]) {
     set({ panes: [panes[0], null], focused: 0 });

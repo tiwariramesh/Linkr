@@ -18,6 +18,7 @@ import {
   PenLine,
   SquareCheck,
 } from 'lucide-react';
+import { SPLIT_PANES } from '@/store/workspace';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { useShallow } from 'zustand/react/shallow';
@@ -197,9 +198,11 @@ export function ItemMenuItems({ item, selectable, onPage }: { item: Item; select
           <PanelsLeftRight /> Open
         </DropdownMenuItem>
       )}
-      <DropdownMenuItem onSelect={() => openItem(item, { side: true })}>
-        <Columns2 /> Open beside
-      </DropdownMenuItem>
+      {SPLIT_PANES && (
+        <DropdownMenuItem onSelect={() => openItem(item, { side: true })}>
+          <Columns2 /> Open beside
+        </DropdownMenuItem>
+      )}
       {(item.url || item.file?.id) && (
         <DropdownMenuItem onSelect={() => openInNewTab(item)}>
           <ExternalLink /> Open in new tab

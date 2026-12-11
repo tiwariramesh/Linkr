@@ -16,8 +16,8 @@ export type Place =
   | { kind: 'taskList'; spaceId: string; listId: string }
   | { kind: 'task'; spaceId: string; taskId: string };
 
-export type TodoView = 'today' | 'upcoming' | 'all' | 'inbox' | 'calendar' | 'matrix';
-const TODO_VIEWS: TodoView[] = ['upcoming', 'all', 'inbox', 'calendar', 'matrix'];
+export type TodoView = 'today' | 'upcoming' | 'all' | 'inbox' | 'calendar' | 'matrix' | 'insights' | 'review';
+const TODO_VIEWS: TodoView[] = ['upcoming', 'all', 'inbox', 'calendar', 'matrix', 'insights', 'review'];
 
 // "/s/abc/i/xyz?h=1" -> "/s/abc/i/xyz": a tab is the page, whatever its query.
 export const pathOnly = (path: string) => path.split(/[?#]/)[0].replace(/\/+$/, '') || '/';

@@ -26,6 +26,7 @@ import {
   reopenClosedTab,
   setSplit,
   syncLocation,
+  SPLIT_PANES,
   toggleSplit,
   useWorkspace,
   type PaneId,
@@ -137,7 +138,7 @@ function BesideDropZone() {
   const dragging = useWorkspace((state) => state.draggingTab);
   const split = useWorkspace((state) => !!state.panes[1]);
   const [over, setOver] = useState(false);
-  if (!dragging || split) return null;
+  if (!SPLIT_PANES || !dragging || split) return null;
   return (
     <div
       className={cn(
@@ -231,7 +232,7 @@ function useTabShortcuts() {
       } else if (event.code === 'KeyT' && event.shiftKey) reopenClosedTab();
       else if (event.code === 'BracketLeft') cycleTab(-1);
       else if (event.code === 'BracketRight') cycleTab(1);
-      else if (event.code === 'Backslash') toggleSplit();
+      else if (event.code === 'Backslash' && SPLIT_PANES) toggleSplit();
       else if (/^Digit[1-9]$/.test(event.code)) {
         const n = Number(event.code.slice(5));
         activateTabAt(n === 9 ? -1 : n - 1);

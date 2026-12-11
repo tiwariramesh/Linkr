@@ -26,6 +26,7 @@ import {
   keepTab,
   moveTab,
   openPath,
+  SPLIT_PANES,
   toggleSplit,
   useWorkspace,
   type PaneId,
@@ -56,6 +57,8 @@ export function useTabInfo(path: string): { title: string; icon: ReactNode; deta
         inbox: ['Inbox', 'inbox'],
         calendar: ['Calendar', 'today'],
         matrix: ['Priority matrix', 'matrix'],
+        insights: ['Insights', 'insights'],
+        review: ['Weekly review', 'review'],
       } as const;
       const [title, name] = views[place.view];
       const Icon = ICONS[name];
@@ -225,7 +228,11 @@ function TabView({
       </ContextMenuTrigger>
       <ContextMenuContent className="w-56">
         {tab.temp && <ContextMenuItem onSelect={() => keepTab(pane, tab.id)}>Keep open</ContextMenuItem>}
-        <ContextMenuItem onSelect={() => moveTab(pane, tab.id, pane === 0 ? 1 : 0, null)}>{otherSide}</ContextMenuItem>
+        {SPLIT_PANES && (
+          <ContextMenuItem onSelect={() => moveTab(pane, tab.id, pane === 0 ? 1 : 0, null)}>
+            {otherSide}
+          </ContextMenuItem>
+        )}
         <ContextMenuItem onSelect={copyLink}>Copy link</ContextMenuItem>
         <ContextMenuSeparator />
         <ContextMenuItem onSelect={() => closeTab(pane, tab.id)}>
@@ -320,7 +327,7 @@ export function TabBar({ pane }: { pane: PaneId }) {
         )}
       </div>
       <div className="flex shrink-0 items-center gap-0.5 self-center pr-1.5">
-        {pane === 0 && (
+        {SPLIT_PANES && pane === 0 && (
           <Button
             variant="ghost"
             size="icon-sm"

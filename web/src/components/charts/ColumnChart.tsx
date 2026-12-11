@@ -1,4 +1,4 @@
-import { useId, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 
 // Columns over time (days, hours). Thin columns with 4px rounded tops on one baseline, hairline
@@ -35,7 +35,16 @@ export function ColumnChart({
   // Clean steps for the grid.
   const step = niceStep(peak / ticks);
   const top = Math.max(step, Math.ceil(peak / step) * step);
-  const W = 600;
+  // Drawn at its real width, so text keeps its size in narrow cards.
+  const box = useRef<HTMLElement>(null);
+  const [W, setW] = useState(600);
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const observer = new ResizeObserver(([entry]) => setW(Math.max(200, Math.round(entry.contentRect.width))));
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
   const H = height;
   const left = 40;
   const bottom = 20;
@@ -45,10 +54,21 @@ export function ColumnChart({
   const barW = Math.min(24, band * 0.62);
   const y = (value: number) => 6 + plotH - (value / top) * plotH;
   const shown = hover === null ? null : data[hover];
+  // The picked-out column always gets its label; others near it give way so they don't collide.
+  const picked = data.findIndex((column) => column.highlight);
+  const labelled = (i: number) =>
+    i === picked || (i % every === 0 && (picked < 0 || every === 1 || Math.abs(i - picked) >= Math.ceil(every / 2)));
 
   return (
-    <figure className="relative m-0" onMouseLeave={() => setHover(null)}>
-      <svg viewBox={`0 0 ${W} ${H}`} className="block h-auto w-full" role="img" aria-labelledby={`${id}-t`}>
+    <figure ref={box} className="relative m-0" onMouseLeave={() => setHover(null)}>
+      <svg
+        viewBox={`0 0 ${W} ${H}`}
+        width={W}
+        height={H}
+        className="block max-w-full"
+        role="img"
+        aria-labelledby={`${id}-t`}
+      >
         <title id={`${id}-t`}>{label}</title>
         {Array.from({ length: Math.round(top / step) + 1 }, (_, i) => i * step).map((tick) => (
           <g key={tick}>
@@ -71,11 +91,11 @@ export function ColumnChart({
                   className={cn(column.highlight ? 'fill-primary' : 'fill-task', hover === i && 'opacity-80')}
                 />
               )}
-              {(i % every === 0 || column.highlight) && (
+              {labelled(i) && (
                 <text
-                  x={x + barW / 2}
+                  x={i === data.length - 1 ? Math.min(W - 1, x + barW / 2 + 8) : x + barW / 2}
                   y={H - 5}
-                  textAnchor="middle"
+                  textAnchor={i === data.length - 1 && band < 40 ? 'end' : 'middle'}
                   className={cn(
                     'text-[10px]',
                     column.highlight ? 'fill-foreground font-medium' : 'fill-muted-foreground'

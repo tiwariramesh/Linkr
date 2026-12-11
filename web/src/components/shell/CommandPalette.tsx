@@ -52,7 +52,7 @@ import type { Folder, Item, SearchHit } from '@/lib/types';
 import { addFromText, createFolder, useCanEdit, useStore } from '@/store/store';
 import { toggleSidebar, useChrome } from '@/store/chrome';
 import { focusFolderTitle, openPalette, openSettings, setFocusMode, useUi } from '@/store/ui';
-import { reopenClosedTab, toggleSplit, useWorkspace } from '@/store/workspace';
+import { reopenClosedTab, SPLIT_PANES, toggleSplit, useWorkspace } from '@/store/workspace';
 import { pickFiles } from '@/store/uploads';
 
 type Action = { id: string; label: string; keywords?: string; icon: ReactNode; run: () => void };
@@ -295,6 +295,20 @@ export function CommandPalette() {
       run: () => navigateTo(`${base}/todo/matrix`),
     },
     {
+      id: 'todo-insights',
+      label: 'To-do: Insights',
+      keywords: 'tasks stats statistics done charts report',
+      icon: <ICONS.insights strokeWidth={ICON_STROKE} />,
+      run: () => navigateTo(`${base}/todo/insights`),
+    },
+    {
+      id: 'todo-review',
+      label: 'To-do: Weekly review',
+      keywords: 'tasks week review slipped plan report',
+      icon: <ICONS.review strokeWidth={ICON_STROKE} />,
+      run: () => navigateTo(`${base}/todo/review`),
+    },
+    {
       id: 'todo-board',
       label: 'To-do: Board',
       keywords: 'tasks week columns kanban',
@@ -330,13 +344,17 @@ export function CommandPalette() {
       icon: <RotateCcw />,
       run: reopenClosedTab,
     },
-    {
-      id: 'split',
-      label: useWorkspace.getState().panes[1] ? 'Close the second pane' : 'Open this page beside',
-      keywords: 'split pane side',
-      icon: <Columns2 />,
-      run: toggleSplit,
-    },
+    ...(SPLIT_PANES
+      ? [
+          {
+            id: 'split',
+            label: useWorkspace.getState().panes[1] ? 'Close the second pane' : 'Open this page beside',
+            keywords: 'split pane side',
+            icon: <Columns2 />,
+            run: toggleSplit,
+          },
+        ]
+      : []),
     {
       id: 'focus',
       label: useUi.getState().focusMode ? 'Leave full screen' : 'Full screen reading',
@@ -410,7 +428,18 @@ export function CommandPalette() {
   const off = [
     ...(graphOn ? [] : ['graph']),
     ...(dailyNotesOn ? [] : ['today']),
-    ...(todoOn ? [] : ['todo-today', 'todo-upcoming', 'todo-all', 'todo-calendar', 'todo-matrix', 'todo-board']),
+    ...(todoOn
+      ? []
+      : [
+          'todo-today',
+          'todo-upcoming',
+          'todo-all',
+          'todo-calendar',
+          'todo-matrix',
+          'todo-board',
+          'todo-insights',
+          'todo-review',
+        ]),
   ];
   const shown = actions.filter((action) => !off.includes(action.id));
   const allowed = canEdit
