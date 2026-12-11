@@ -7,7 +7,7 @@ import { TaskActivity } from '@/components/todo/TaskActivity';
 import { TaskChecklist } from '@/components/todo/TaskChecklist';
 import { AddLinkButton, LinkedCard, TaskLinkChip, taskTargets } from '@/components/todo/TaskLinks';
 import { dueTone, PRIORITY_TEXT, TaskCheck } from '@/components/todo/TaskParts';
-import { DateBadge, EstimateBadge, Pill, PriorityBadge, ProgressBadge } from '@/components/ui/badges';
+import { DateBadge, EstimateBadge, PersonAvatar, Pill, PriorityBadge, ProgressBadge } from '@/components/ui/badges';
 import { Button } from '@/components/ui/button';
 import { ICONS, ICON_STROKE } from '@/lib/icons';
 import { navigateTo } from '@/lib/navigation';
@@ -17,6 +17,7 @@ import { dayLabel, durationLabel, REPEAT_LABEL, timeLabel, today } from '@/lib/t
 import { checklistProgress, docOf, isLate, PRIORITY_LABEL } from '@/lib/tasks';
 import type { Priority, Repeat, Task } from '@/lib/types';
 import { cn } from '@/lib/utils';
+import { memberName, useSpaceMembers } from '@/store/members';
 import { useCanEdit, useStore } from '@/store/store';
 import { deleteTask, removeLink, toggleTask, updateTask } from '@/store/tasks';
 
@@ -292,6 +293,9 @@ function Details({ task, canEdit }: { task: Task; canEdit: boolean }) {
     useShallow((state) => Object.values(state.taskLists).sort((a, b) => (a.position < b.position ? -1 : 1)))
   );
   const day = today();
+  const members = useSpaceMembers();
+  const me = useStore((state) => state.user?.id);
+  const assignee = members.find((member) => member.userId === task.assigneeId);
   const [estimate, setEstimate] = useState(task.estimate ? String(task.estimate) : '');
   useEffect(() => setEstimate(task.estimate ? String(task.estimate) : ''), [task.estimate]);
   const saveEstimate = () => {
@@ -386,6 +390,37 @@ function Details({ task, canEdit }: { task: Task; canEdit: boolean }) {
                   : `${durationLabel(task.estimate - task.spent)} left`}
             </Pill>
           )}
+        </Row>
+      )}
+      <Row label="Reminder" htmlFor="task-remind">
+        <input
+          id="task-remind"
+          type="time"
+          className={field}
+          disabled={!canEdit || !task.dueDate}
+          title={task.dueDate ? 'When to be reminded on its day' : 'Pick a day first'}
+          value={task.remindTime ?? ''}
+          onChange={(event) => void updateTask(task.id, { remindTime: event.target.value || null })}
+        />
+      </Row>
+      {members.length > 0 && (
+        <Row label="Assigned to" htmlFor="task-assignee">
+          {assignee && <PersonAvatar name={memberName(assignee)} />}
+          <select
+            id="task-assignee"
+            className={field}
+            disabled={!canEdit}
+            value={task.assigneeId ?? ''}
+            onChange={(event) => void updateTask(task.id, { assigneeId: event.target.value || null })}
+          >
+            <option value="">Nobody</option>
+            {members.map((member) => (
+              <option key={member.userId} value={member.userId}>
+                {memberName(member)}
+                {member.userId === me ? ' (you)' : ''}
+              </option>
+            ))}
+          </select>
         </Row>
       )}
       <Row label="Repeat" htmlFor="task-repeat">

@@ -6,6 +6,7 @@ import { ICONS, ICON_STROKE, type IconName } from '@/lib/icons';
 import { dateOfDay, durationLabel, REPEAT_LABEL } from '@/lib/task-dates';
 import type { Repeat, Task, TaskEvent } from '@/lib/types';
 import { cn } from '@/lib/utils';
+import { memberName, useSpaceMembers } from '@/store/members';
 import { useStore } from '@/store/store';
 
 // A task's activity (2.7): made, ticked, moved, renamed, steps finished and focus sessions, newest
@@ -60,6 +61,7 @@ const ICON: Record<TaskEvent['kind'], IconName> = {
   repeat: 'repeat',
   step: 'checklist',
   focus: 'clock',
+  assigned: 'people',
 };
 
 function EventRow({ event }: { event: TaskEvent }) {
@@ -126,6 +128,8 @@ function EventText({ event }: { event: TaskEvent }): ReactNode {
       return `Finished the step “${String(d.text ?? '')}”`;
     case 'focus':
       return `Focused for ${durationLabel(Number(d.minutes) || 0)}`;
+    case 'assigned':
+      return <Assigned to={(d.to as string | null) ?? null} />;
   }
 }
 
@@ -142,4 +146,11 @@ function ListChange({ from, to }: { from: string | null; to: string | null }) {
       Moved from {name(from)} to {name(to)}
     </>
   );
+}
+
+function Assigned({ to }: { to: string | null }) {
+  const members = useSpaceMembers();
+  const me = useStore((state) => state.user?.id);
+  if (!to) return <>No longer given to anyone</>;
+  return <>Given to {to === me ? 'you' : memberName(members.find((m) => m.userId === to))}</>;
 }

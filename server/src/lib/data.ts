@@ -142,6 +142,8 @@ export const taskWire = (task: TaskRow) => ({
   links: task.links,
   source: task.source,
   spent: task.spent,
+  remindTime: task.remindTime,
+  assigneeId: task.assigneeId,
   createdBy: task.createdBy,
   createdAt: task.createdAt,
   updatedAt: task.updatedAt,

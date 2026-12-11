@@ -154,6 +154,9 @@ export type Task = {
   source: string | null;
   // 2.7: minutes of focus logged against it (older servers leave it out).
   spent: number;
+  // 2.10: when to be reminded on its day (HH:MM), and who it's given to.
+  remindTime: string | null;
+  assigneeId: string | null;
   createdBy: string | null;
   createdAt: string;
   updatedAt: string;
@@ -162,7 +165,18 @@ export type Task = {
 // One line of a task's activity log (GET /tasks/:id/events).
 export type TaskEvent = {
   id: string;
-  kind: 'created' | 'done' | 'reopened' | 'due' | 'priority' | 'list' | 'renamed' | 'repeat' | 'step' | 'focus';
+  kind:
+    | 'created'
+    | 'done'
+    | 'reopened'
+    | 'due'
+    | 'priority'
+    | 'list'
+    | 'renamed'
+    | 'repeat'
+    | 'step'
+    | 'focus'
+    | 'assigned';
   detail: Record<string, unknown>;
   at: string;
   actorId: string | null;
@@ -211,7 +225,7 @@ export type SearchHit = {
 };
 
 export type Role = 'owner' | 'editor' | 'viewer';
-export type Member = { userId: string; username: string; role: Role; joinedAt: string };
+export type Member = { userId: string; username: string; name?: string; role: Role; joinedAt: string };
 export type PendingInvite = { id: string; username: string; role: 'editor' | 'viewer'; createdAt: string };
 
 // What the bell shows. `data` depends on the kind:
@@ -219,7 +233,7 @@ export type PendingInvite = { id: string; username: string; role: 'editor' | 'vi
 // sent: from, message, kind ('link' | 'note'), title, url, description, siteName, notes, body, savedItemId?
 export type AppNotification = {
   id: string;
-  kind: 'invite' | 'sent' | 'joined' | 'noteChanged';
+  kind: 'invite' | 'sent' | 'joined' | 'noteChanged' | 'assigned' | 'mention';
   data: Record<string, string | null | undefined>;
   readAt: string | null;
   createdAt: string;

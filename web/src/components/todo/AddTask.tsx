@@ -66,6 +66,8 @@ export const AddTask = forwardRef<
     links: [],
     source: defaults.source ?? null,
     spent: 0,
+    remindTime: null,
+    assigneeId: null,
     createdBy: null,
     createdAt: '',
     updatedAt: '',

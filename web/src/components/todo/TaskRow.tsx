@@ -26,11 +26,13 @@ import {
 import { ICONS, ICON_STROKE } from '@/lib/icons';
 import { linkHandlers } from '@/lib/navigation';
 import { taskPath } from '@/lib/places';
-import { addDays, REPEAT_LABEL, REPEAT_SHORT } from '@/lib/task-dates';
+import { addDays, REPEAT_LABEL, REPEAT_SHORT, timeLabel } from '@/lib/task-dates';
 import { checklistProgress, isLate, PRIORITY_LABEL, weekStartOf } from '@/lib/tasks';
 import { todoPrefs } from '@/lib/features';
 import type { Priority, Task } from '@/lib/types';
 import { cn } from '@/lib/utils';
+import { PersonAvatar } from '@/components/ui/badges';
+import { memberName, useSpaceMembers } from '@/store/members';
 import { useCanEdit, useStore } from '@/store/store';
 import { deleteTask, toggleTask, updateTask } from '@/store/tasks';
 
@@ -58,6 +60,7 @@ export function TaskRow({
     (showList && list) ||
     task.notes.trim() ||
     task.repeat ||
+    task.remindTime ||
     steps.total ||
     linked
   );
@@ -82,6 +85,11 @@ export function TaskRow({
           <div className="text-muted-foreground mt-1 flex flex-wrap items-center gap-x-3.5 gap-y-1 text-xs">
             <DueMeta task={task} day={day} late={late} showDay={showDay} />
             <EstimateMeta minutes={task.estimate} />
+            {task.remindTime && (
+              <Meta icon="bell" title="Reminder">
+                {timeLabel(task.remindTime)}
+              </Meta>
+            )}
             {task.repeat && (
               <Meta icon="repeat" title={REPEAT_LABEL[task.repeat]}>
                 {REPEAT_SHORT[task.repeat]}
@@ -102,6 +110,7 @@ export function TaskRow({
           </div>
         )}
       </Link>
+      {task.assigneeId && <Assignee userId={task.assigneeId} />}
       {canEdit && <TaskMenu task={task} day={day} />}
     </div>
   );
@@ -177,4 +186,12 @@ export function TaskMenu({ task, day }: { task: Task; day: string }) {
       </DropdownMenuContent>
     </DropdownMenu>
   );
+}
+
+// Who the task is given to, as a small avatar beside the title (shared spaces).
+function Assignee({ userId }: { userId: string }) {
+  const members = useSpaceMembers();
+  const member = members.find((m) => m.userId === userId);
+  if (!member) return null;
+  return <PersonAvatar name={memberName(member)} size={20} className="relative z-10 mt-px" />;
 }

@@ -1,4 +1,5 @@
 import { SideMenuExtension, SuggestionMenu } from '@blocknote/core/extensions';
+import { loadMembers, memberName, useMembers } from '@/store/members';
 import {
   BlockColorsItem,
   DragHandleMenu,
@@ -21,6 +22,7 @@ import {
   SlidersHorizontal,
   Tag as TagIcon,
   ZoomIn,
+  AtSign,
 } from 'lucide-react';
 import { createContext, useContext, useEffect, useState } from 'react';
 import { toast } from 'sonner';
@@ -94,7 +96,26 @@ export async function mentionItems(
     .filter((folder) => !folder.deletedAt && (!q || folder.title.toLowerCase().includes(q)))
     .slice(0, 5);
   const blocks = await searchBlocks(query);
+  // People in a shared space come first (2.10): mentioning someone tells them.
+  const state = useStore.getState();
+  const space = state.spaces.find((s) => s.id === state.spaceId);
+  if (space?.kind === 'team' && state.spaceId) await loadMembers(state.spaceId);
+  const people = (space?.kind === 'team' && state.spaceId ? (useMembers.getState()[state.spaceId] ?? []) : [])
+    .filter((member) => member.userId !== state.user?.id)
+    .filter((member) => !q || memberName(member).toLowerCase().includes(q) || member.username.toLowerCase().includes(q))
+    .slice(0, 5);
   const out: DefaultReactSuggestionItem[] = [
+    ...people.map((member) => ({
+      title: memberName(member),
+      subtext: `@${member.username}, tells them`,
+      group: 'People',
+      icon: <AtSign size={18} />,
+      onItemClick: () =>
+        editor.insertInlineContent([
+          { type: 'mention', props: { userId: member.userId, label: memberName(member) } },
+          ' ',
+        ] as never),
+    })),
     ...docs.map((item) => {
       const Icon = KIND_ICON[item.kind];
       return {

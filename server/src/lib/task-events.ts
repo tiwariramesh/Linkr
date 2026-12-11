@@ -21,6 +21,9 @@ export function describeTaskChange(before: TaskRow, after: TaskRow): TaskEvent[]
     events.push({ kind: 'priority', detail: { from: before.priority, to: after.priority } });
   }
   if (before.listId !== after.listId) events.push({ kind: 'list', detail: { from: before.listId, to: after.listId } });
+  if (before.assigneeId !== after.assigneeId) {
+    events.push({ kind: 'assigned', detail: { from: before.assigneeId, to: after.assigneeId } });
+  }
   if (before.repeat !== after.repeat)
     events.push({ kind: 'repeat', detail: { from: before.repeat, to: after.repeat } });
   const wasDone = new Set(before.checklist.filter((step) => step.done).map((step) => step.id));

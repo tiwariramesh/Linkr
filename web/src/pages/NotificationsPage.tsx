@@ -18,6 +18,7 @@ import { loadNotifications, markAllRead, unreadCount, useNotifications } from '@
 
 const TABS = [
   { id: 'all', label: 'All' },
+  { id: 'mentions', label: 'Mentions' },
   { id: 'tasks', label: 'Tasks' },
   { id: 'notes', label: 'Notes' },
   { id: 'invites', label: 'Invites' },
@@ -37,7 +38,7 @@ export function NotificationsPage() {
   }, []);
 
   const counts = useMemo(() => {
-    const result: Record<Tab, number> = { all: entries.length, tasks: 0, notes: 0, invites: 0, sent: 0 };
+    const result: Record<Tab, number> = { all: entries.length, mentions: 0, tasks: 0, notes: 0, invites: 0, sent: 0 };
     for (const entry of entries) result[entryGroup(entry)] += 1;
     return result;
   }, [entries]);

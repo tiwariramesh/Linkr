@@ -53,7 +53,13 @@ function members(spaceId: string) {
     .where(eq(spaceMembers.spaceId, spaceId))
     .orderBy(asc(spaceMembers.createdAt))
     .all()
-    .map((row) => ({ userId: row.userId, username: usernameOf(row.account), role: row.role, joinedAt: row.joinedAt }));
+    .map((row) => ({
+      userId: row.userId,
+      username: usernameOf(row.account),
+      name: row.account.name,
+      role: row.role,
+      joinedAt: row.joinedAt,
+    }));
 }
 
 // A space must always keep an owner.

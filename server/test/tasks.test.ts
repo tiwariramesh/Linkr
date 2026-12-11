@@ -381,6 +381,76 @@ describe('To-do: tasks and lists', () => {
     assert.equal((await pia.call('PATCH', '/api/me/prefs', { notify: { loud: true } })).status, 422);
   });
 
+  test('tasks are given to people and reminded; people are told when given a task or mentioned', async () => {
+    const ana = await signUp('ana');
+    const ben = await signUp('ben');
+    const out = await signUp('outsider');
+    const team = (await ana.call('POST', '/api/spaces', { name: 'Desk', kind: 'shared' })).body;
+    const invite = (await ana.call('POST', `/api/spaces/${team.id}/invites`, { login: 'ben' })).body;
+    await ben.call('POST', `/api/invites/${invite.id}/accept`);
+    const told = async (who: typeof ana, kind: string) =>
+      ((await who.call('GET', '/api/notifications')).body as { kind: string; data: Record<string, unknown> }[]).filter(
+        (n) => n.kind === kind
+      );
+
+    const task = await ana.call('POST', '/api/tasks', {
+      spaceId: team.id,
+      title: 'Check the figures',
+      dueDate: '2026-12-14',
+      remindTime: '08:30',
+      assigneeId: ben.user.id,
+    });
+    assert.equal(task.status, 201, JSON.stringify(task.body));
+    assert.deepEqual([task.body.remindTime, task.body.assigneeId], ['08:30', ben.user.id]);
+    const given = await told(ben, 'assigned');
+    assert.deepEqual([given.length, given[0].data.title, given[0].data.from], [1, 'Check the figures', 'ana']);
+    // Giving it to yourself tells nobody; someone outside the space can't be given it.
+    await ana.call('PATCH', `/api/tasks/${task.body.id}`, { assigneeId: ana.user.id });
+    assert.equal((await told(ana, 'assigned')).length, 0);
+    assert.equal((await ana.call('PATCH', `/api/tasks/${task.body.id}`, { assigneeId: out.user.id })).status, 422);
+    // A reminder needs a day; clearing the day clears it.
+    assert.equal(
+      (await ana.call('POST', '/api/tasks', { spaceId: team.id, title: 'x', remindTime: '09:00' })).status,
+      422
+    );
+    const cleared = (await ana.call('PATCH', `/api/tasks/${task.body.id}`, { dueDate: null })).body;
+    assert.equal(cleared.remindTime, null);
+    const events = (await ana.call('GET', `/api/tasks/${task.body.id}/events`)).body as { kind: string }[];
+    assert.ok(events.some((e) => e.kind === 'assigned'));
+
+    // Mentions: Ben hears once when first mentioned; the outsider never.
+    const note = (await ana.call('POST', '/api/items', { spaceId: team.id, kind: 'note', title: 'Meeting' })).body;
+    const body = (people: { id: string; label: string }[]) =>
+      JSON.stringify({
+        type: 'blocks',
+        blocks: [
+          {
+            id: 'b1',
+            type: 'paragraph',
+            props: {},
+            content: [
+              { type: 'text', text: 'Can ', styles: {} },
+              ...people.map((p) => ({ type: 'mention', props: { userId: p.id, label: p.label } })),
+              { type: 'text', text: ' send the slides?', styles: {} },
+            ],
+            children: [],
+          },
+        ],
+      });
+    const saved = await ana.call('PATCH', `/api/items/${note.id}`, {
+      body: body([
+        { id: ben.user.id, label: 'ben' },
+        { id: out.user.id, label: 'outsider' },
+      ]),
+    });
+    assert.equal(saved.status, 200, JSON.stringify(saved.body));
+    await ana.call('PATCH', `/api/items/${note.id}`, { body: body([{ id: ben.user.id, label: 'ben' }]) });
+    const mentions = await told(ben, 'mention');
+    assert.equal(mentions.length, 1);
+    assert.equal(mentions[0].data.excerpt, 'Can @ben@outsider send the slides?');
+    assert.equal((await told(out, 'mention')).length, 0);
+  });
+
   test('deleting a list moves its tasks to the inbox', async () => {
     const uma = await signUp('uma');
     const list = (await uma.call('POST', '/api/task-lists', { spaceId: uma.spaceId, title: 'Errands' })).body;

@@ -44,6 +44,8 @@ export async function createTask(input: NewTask): Promise<Task | undefined> {
     links: input.links ?? [],
     source: input.source ?? null,
     spent: 0,
+    remindTime: null,
+    assigneeId: null,
     position: generateKeyBetween(lastPosition(Object.values(tasks).filter((row) => row.listId === listId)), null),
     createdBy: user?.id ?? null,
     createdAt: now,
@@ -90,6 +92,8 @@ export type TaskPatch = Partial<
     | 'repeat'
     | 'links'
     | 'source'
+    | 'remindTime'
+    | 'assigneeId'
   >
 > & { done?: boolean };
 

@@ -22,6 +22,8 @@ const task = (fields: Partial<Task>): Task => ({
   links: [],
   source: null,
   spent: 0,
+  remindTime: null,
+  assigneeId: null,
   createdBy: null,
   createdAt: '',
   updatedAt: '',
@@ -60,4 +62,14 @@ test('the weekly review reminds on the first two days of the week', () => {
   assert.ok(reviewReminder('2026-12-08', '2026-12-07', false));
   assert.equal(reviewReminder('2026-12-09', '2026-12-07', false), null);
   assert.equal(reviewReminder('2026-12-07', '2026-12-07', true), null);
+});
+
+test('a reminder time of its own wins, with or without a due time', () => {
+  const early = task({ dueTime: '17:00', remindTime: '08:30' });
+  const untimed = task({ remindTime: '13:00' });
+  assert.deepEqual(
+    dueReminders([early, untimed], DAY, at('09:00'), {}).map((r) => r.task!.id),
+    [early.id]
+  );
+  assert.equal(dueReminders([early, untimed], DAY, at('13:05'), {}).length, 2);
 });

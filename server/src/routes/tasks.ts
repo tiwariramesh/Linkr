@@ -3,7 +3,8 @@ import { generateKeyBetween } from 'fractional-indexing';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { db, nowIso } from '../db/client.ts';
-import { folders, items, TASK_REPEATS, taskEvents, taskLists, tasks, user } from '../db/schema.ts';
+import { folders, items, spaceMembers, TASK_REPEATS, taskEvents, taskLists, tasks, user } from '../db/schema.ts';
+import { notify } from '../lib/notify.ts';
 import { describeTaskChange, recordTaskEvents } from '../lib/task-events.ts';
 import { mutate, type Tx } from '../events.ts';
 import { HttpError, parseInput, type AppEnv } from '../http.ts';
@@ -54,6 +55,8 @@ const taskFields = z.object({
     )
     .max(200, 'That checklist is too long'),
   repeat: z.enum(TASK_REPEATS).nullable(),
+  remindTime: timeSchema.nullable(),
+  assigneeId: idSchema.nullable(),
   links: z
     .array(targetSchema)
     .max(30, 'That is too many links')
@@ -112,8 +115,40 @@ function assertTargetsInSpace(spaceId: string, targets: (string | null | undefin
 }
 
 // A time only means something on a day.
-function checkDue(dueDate: string | null | undefined, dueTime: string | null | undefined) {
+function checkDue(
+  dueDate: string | null | undefined,
+  dueTime: string | null | undefined,
+  remindTime?: string | null | undefined
+) {
   if (dueTime && !dueDate) throw new HttpError(422, 'Pick a day for that time');
+  if (remindTime && !dueDate) throw new HttpError(422, 'Pick a day to be reminded on');
+}
+
+// A task can only be given to someone in its space.
+function assertAssignee(spaceId: string, userId: string | null | undefined) {
+  if (!userId) return;
+  const member = db
+    .select({ userId: spaceMembers.userId })
+    .from(spaceMembers)
+    .where(and(eq(spaceMembers.spaceId, spaceId), eq(spaceMembers.userId, userId)))
+    .get();
+  if (!member) throw new HttpError(422, 'That person isn’t in this space');
+}
+
+// Tells someone a task was given to them (not when they gave it to themselves).
+function notifyAssigned(
+  task: { id: string; spaceId: string; title: string; dueDate: string | null },
+  to: string,
+  from: { id: string; name: string }
+) {
+  if (to === from.id) return;
+  notify(to, 'assigned', {
+    taskId: task.id,
+    spaceId: task.spaceId,
+    title: task.title,
+    due: task.dueDate,
+    from: from.name,
+  });
 }
 
 const getTask = (id: string) => taskWire(db.select().from(tasks).where(eq(tasks.id, id)).get()!);
@@ -129,8 +164,9 @@ export const taskRoutes = new Hono<AppEnv>()
     requireRole(userId, input.spaceId, 'editor');
     const listId = input.listId ?? null;
     assertListInSpace(listId, input.spaceId);
-    checkDue(input.dueDate, input.dueTime);
+    checkDue(input.dueDate, input.dueTime, input.remindTime);
     assertTargetsInSpace(input.spaceId, [...(input.links ?? []), input.source]);
+    assertAssignee(input.spaceId, input.assigneeId);
     const id = input.id ?? newId();
     if (db.select({ id: tasks.id }).from(tasks).where(eq(tasks.id, id)).get()) {
       throw new HttpError(409, 'A task with this ID already exists');
@@ -152,6 +188,8 @@ export const taskRoutes = new Hono<AppEnv>()
           repeat: input.repeat ?? null,
           links: input.links ?? [],
           source: input.source ?? null,
+          remindTime: input.dueDate ? (input.remindTime ?? null) : null,
+          assigneeId: input.assigneeId ?? null,
           doneAt: input.done ? now : null,
           position: input.position ?? taskPositionAtEnd(tx, input.spaceId, listId),
           createdBy: userId,
@@ -168,7 +206,9 @@ export const taskRoutes = new Hono<AppEnv>()
       );
       touch({ entity: 'task', id });
     });
-    return c.json(getTask(id), 201);
+    const made = getTask(id);
+    if (made.assigneeId) notifyAssigned(made, made.assigneeId, c.var.user);
+    return c.json(made, 201);
   })
   .patch('/tasks/:id', async (c) => {
     const task = loadTask(c.var.user.id, c.req.param('id'), 'editor');
@@ -179,9 +219,15 @@ export const taskRoutes = new Hono<AppEnv>()
     if (input.listId !== undefined) assertListInSpace(input.listId, task.spaceId);
     assertTargetsInSpace(task.spaceId, [...(input.links ?? []), input.source]);
     const dueDate = input.dueDate === undefined ? task.dueDate : input.dueDate;
-    // Clearing the day clears its time too.
+    // Clearing the day clears its time and reminder too.
     if (input.dueDate === null && input.dueTime === undefined) input.dueTime = null;
-    checkDue(dueDate, input.dueTime === undefined ? task.dueTime : input.dueTime);
+    if (input.dueDate === null && input.remindTime === undefined) input.remindTime = null;
+    checkDue(
+      dueDate,
+      input.dueTime === undefined ? task.dueTime : input.dueTime,
+      input.remindTime === undefined ? task.remindTime : input.remindTime
+    );
+    assertAssignee(task.spaceId, input.assigneeId);
     const now = nowIso();
     mutate(task.spaceId, c.var.user.id, (tx, touch) => {
       const movedList = input.listId !== undefined && input.listId !== task.listId;
@@ -200,7 +246,9 @@ export const taskRoutes = new Hono<AppEnv>()
       recordTaskEvents(tx, task, c.var.user.id, describeTaskChange(task, after), now);
       touch({ entity: 'task', id: task.id });
     });
-    return c.json(getTask(task.id));
+    const saved = getTask(task.id);
+    if (input.assigneeId && input.assigneeId !== task.assigneeId) notifyAssigned(saved, input.assigneeId, c.var.user);
+    return c.json(saved);
   })
   // A focus session finished on this task: its minutes count towards the time spent.
   .post('/tasks/:id/focus', async (c) => {

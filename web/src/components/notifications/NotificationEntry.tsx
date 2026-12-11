@@ -1,4 +1,4 @@
-import { Check, Clock, FileText, Link2, Play, Target, UserPlus, Users, X } from 'lucide-react';
+import { AtSign, Check, CircleCheckBig, Clock, FileText, Link2, Play, Target, UserPlus, Users, X } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -6,7 +6,7 @@ import { timeAgo } from '@/lib/format';
 import { navigateTo } from '@/lib/navigation';
 import type { Reminder } from '@/lib/reminders';
 import { openTarget } from '@/lib/targets';
-import { durationLabel, timeLabel } from '@/lib/task-dates';
+import { dayLabel, durationLabel, timeLabel } from '@/lib/task-dates';
 import type { AppNotification } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { startFocus } from '@/store/focus';
@@ -23,14 +23,16 @@ export type Entry = { type: 'notification'; n: AppNotification } | { type: 'remi
 export const entryTime = (entry: Entry) => (entry.type === 'notification' ? entry.n.createdAt : entry.r.at);
 // Reminders are live (they go when done or snoozed), so only notifications are read or unread.
 export const entryUnread = (entry: Entry) => entry.type === 'notification' && !entry.n.readAt;
-export const entryGroup = (entry: Entry): 'tasks' | 'invites' | 'sent' | 'notes' =>
-  entry.type === 'reminder'
+export const entryGroup = (entry: Entry): 'tasks' | 'mentions' | 'invites' | 'sent' | 'notes' =>
+  entry.type === 'reminder' || entry.n.kind === 'assigned'
     ? 'tasks'
-    : entry.n.kind === 'invite' || entry.n.kind === 'joined'
-      ? 'invites'
-      : entry.n.kind === 'noteChanged'
-        ? 'notes'
-        : 'sent';
+    : entry.n.kind === 'mention'
+      ? 'mentions'
+      : entry.n.kind === 'invite' || entry.n.kind === 'joined'
+        ? 'invites'
+        : entry.n.kind === 'noteChanged'
+          ? 'notes'
+          : 'sent';
 
 const TILE = {
   note: 'bg-note-soft text-note',
@@ -69,7 +71,7 @@ export function NotificationEntry({
       icon = <Clock className="size-4" />;
       text = (
         <>
-          <b>{task.title}</b> is due at {timeLabel(task.dueTime!)}
+          <b>{task.title}</b> {task.dueTime ? `is due at ${timeLabel(task.dueTime)}` : 'is due today'}
           {task.estimate ? `, estimated at ${durationLabel(task.estimate)}` : ''}.
         </>
       );
@@ -141,6 +143,41 @@ export function NotificationEntry({
           Open the space
         </Button>
       );
+    } else if (n.kind === 'assigned') {
+      tile = 'task';
+      icon = <CircleCheckBig className="size-4" />;
+      text = (
+        <>
+          <b>{d.from}</b> gave you <b>{d.title}</b>
+          {d.due ? `, due ${dayLabel(d.due).toLowerCase()}` : ''}.
+        </>
+      );
+      actions = (
+        <Button size="xs" variant="outline" onClick={() => go(`/s/${d.spaceId}/todo/t/${d.taskId}`)}>
+          Open the task
+        </Button>
+      );
+    } else if (n.kind === 'mention') {
+      tile = 'note';
+      icon = <AtSign className="size-4" />;
+      text = (
+        <>
+          <b>{d.from}</b> mentioned you in <b>{d.title}</b>
+          {d.excerpt && <span className="text-muted-foreground mt-0.5 block">“{d.excerpt}”</span>}
+        </>
+      );
+      actions = (
+        <Button
+          size="xs"
+          variant="outline"
+          onClick={(event) => {
+            close?.();
+            if (d.doc) openTarget(d.doc, event);
+          }}
+        >
+          Open the note
+        </Button>
+      );
     } else if (n.kind === 'noteChanged') {
       tile = 'note';
       icon = <FileText className="size-4" />;
@@ -203,8 +240,8 @@ export function NotificationEntry({
 
   const unread = entryUnread(entry);
   const when =
-    entry.type === 'reminder' && entry.r.task
-      ? dueIn(entry.r.task.dueDate!, entry.r.task.dueTime!)
+    entry.type === 'reminder' && entry.r.task?.dueTime
+      ? dueIn(entry.r.task.dueDate!, entry.r.task.dueTime)
       : timeAgo(entryTime(entry));
   return (
     <li

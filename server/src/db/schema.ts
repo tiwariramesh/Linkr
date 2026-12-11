@@ -342,7 +342,7 @@ export const notifications = sqliteTable(
     userId: text('user_id')
       .notNull()
       .references(() => user.id, { onDelete: 'cascade' }),
-    kind: text('kind', { enum: ['invite', 'sent', 'joined', 'noteChanged'] }).notNull(),
+    kind: text('kind', { enum: ['invite', 'sent', 'joined', 'noteChanged', 'assigned', 'mention'] }).notNull(),
     data: text('data', { mode: 'json' }).$type<Record<string, unknown>>().notNull(),
     readAt: text('read_at'),
     createdAt: text('created_at').notNull(),
@@ -554,6 +554,7 @@ export const TASK_EVENT_KINDS = [
   'repeat',
   'step',
   'focus',
+  'assigned',
 ] as const;
 export type TaskEventKind = (typeof TASK_EVENT_KINDS)[number];
 
@@ -643,6 +644,9 @@ export const tasks = sqliteTable(
     source: text('source'),
     // 2.7: minutes of focus logged against it.
     spent: integer('spent').notNull().default(0),
+    // 2.10: when to be reminded on the task's day (HH:MM), and who it's given to.
+    remindTime: text('remind_time'),
+    assigneeId: text('assignee_id').references(() => user.id, { onDelete: 'set null' }),
     createdBy: text('created_by').references(() => user.id, { onDelete: 'set null' }),
     createdAt: text('created_at').notNull(),
     updatedAt: text('updated_at').notNull(),

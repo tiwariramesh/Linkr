@@ -328,3 +328,22 @@ export function personLook(name: string): { initials: string; color: ColorName }
   for (const char of name) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
   return { initials, color: AVATAR_COLORS[hash % AVATAR_COLORS.length] };
 }
+
+// One person's round avatar: initials on a steady colour from their name.
+export function PersonAvatar({ name, size = 20, className }: { name: string; size?: number; className?: string }) {
+  const look = personLook(name);
+  return (
+    <span
+      title={name}
+      aria-label={name}
+      style={{ width: size, height: size, fontSize: Math.max(9, Math.round(size * 0.42)) }}
+      className={cn(
+        'inline-grid shrink-0 place-items-center rounded-full align-middle leading-none font-semibold text-white',
+        COLORS[look.color].dot,
+        className
+      )}
+    >
+      {look.initials}
+    </span>
+  );
+}

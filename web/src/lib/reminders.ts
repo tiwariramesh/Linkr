@@ -2,7 +2,7 @@ import { addDays, dateOfDay } from './task-dates.ts';
 import type { Task } from './types.ts';
 
 // Reminders (2.8): worked out on this device from the tasks, not stored. A task with a time today
-// becomes a reminder from an hour before it (and stays while it's open); the weekly review becomes
+// becomes a reminder from an hour before it, or from its own reminder time (and stays while it's open); the weekly review becomes
 // one on the first two days of the week until last week's review is saved.
 
 export type Reminder = {
@@ -21,11 +21,12 @@ const LEAD_MS = 60 * 60 * 1000;
 export function dueReminders(tasks: Task[], today: string, now: Date, snoozed: Record<string, string>): Reminder[] {
   const list: Reminder[] = [];
   for (const task of tasks) {
-    if (task.doneAt || task.dueDate !== today || !task.dueTime) continue;
-    const [h, m] = task.dueTime.split(':').map(Number);
-    const due = dateOfDay(today);
-    due.setHours(h, m, 0, 0);
-    const from = due.getTime() - LEAD_MS;
+    // A reminder time of its own wins; otherwise an hour before a timed task is due.
+    if (task.doneAt || task.dueDate !== today || !(task.remindTime || task.dueTime)) continue;
+    const [h, m] = (task.remindTime ?? task.dueTime!).split(':').map(Number);
+    const at = dateOfDay(today);
+    at.setHours(h, m, 0, 0);
+    const from = task.remindTime ? at.getTime() : at.getTime() - LEAD_MS;
     if (now.getTime() < from) continue;
     const until = snoozed[task.id];
     if (until && new Date(until).getTime() > now.getTime()) continue;

@@ -35,6 +35,8 @@ const task = (fields: Partial<Task>): Task => ({
   links: [],
   source: null,
   spent: 0,
+  remindTime: null,
+  assigneeId: null,
   createdBy: null,
   createdAt: '',
   updatedAt: '',

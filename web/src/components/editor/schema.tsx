@@ -164,6 +164,26 @@ const TagInline = createReactInlineContentSpec(
   }
 );
 
+// @Someone: a person in this shared space, mentioned in the note. Saving tells them once (2.10).
+function MentionChip({ label }: { label: string }) {
+  return (
+    <span
+      contentEditable={false}
+      className="bg-task-soft text-task mx-px inline-flex items-baseline rounded px-1 align-baseline text-[0.95em] font-medium"
+    >
+      @{label}
+    </span>
+  );
+}
+
+const MentionInline = createReactInlineContentSpec(
+  { type: 'mention', propSchema: { userId: { default: '' }, label: { default: '' } }, content: 'none' },
+  {
+    render: ({ inlineContent }) => <MentionChip label={inlineContent.props.label} />,
+    toExternalHTML: ({ inlineContent }) => <span>@{inlineContent.props.label}</span>,
+  }
+);
+
 // ---- A block from another note, shown live ----
 
 type JsonBlock = { id?: string; type?: string; props?: { level?: number }; children?: JsonBlock[] };
@@ -286,7 +306,13 @@ export const schema = BlockNoteSchema.create({
     taskRef: TaskRefBlock(),
     dueTasks: DueTasksBlock(),
   },
-  inlineContentSpecs: { ...defaultInlineContentSpecs, ref: RefInline, tag: TagInline, math: MathInline },
+  inlineContentSpecs: {
+    ...defaultInlineContentSpecs,
+    ref: RefInline,
+    tag: TagInline,
+    math: MathInline,
+    mention: MentionInline,
+  },
 });
 export type Editor = typeof schema.BlockNoteEditor;
 export type Block = typeof schema.Block;
@@ -315,7 +341,9 @@ export const inlineText = (content: unknown): string => {
           ? (part.props?.label ?? '')
           : part.type === 'tag'
             ? `#${part.props?.label ?? ''}`
-            : (part.text ?? inlineText(part.content))
+            : part.type === 'mention'
+              ? `@${part.props?.label ?? ''}`
+              : (part.text ?? inlineText(part.content))
       )
       .join('');
   }
