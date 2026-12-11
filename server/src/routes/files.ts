@@ -193,9 +193,21 @@ export const fileRoutes = new Hono<AppEnv>()
     const now = nowIso();
     const stale = mutate(item.spaceId, c.var.user.id, (tx, touch) => {
       tx.insert(files)
-        .values({ id: fileId, spaceId: item.spaceId, itemId: item.id, name, mime, size, createdBy: c.var.user.id, createdAt: now })
+        .values({
+          id: fileId,
+          spaceId: item.spaceId,
+          itemId: item.id,
+          name,
+          mime,
+          size,
+          createdBy: c.var.user.id,
+          createdAt: now,
+        })
         .run();
-      tx.update(items).set({ fileId, kind: kindForMime(mime), updatedAt: now }).where(eq(items.id, item.id)).run();
+      tx.update(items)
+        .set({ fileId, kind: kindForMime(mime), updatedAt: now })
+        .where(eq(items.id, item.id))
+        .run();
       // Beyond the last few, earlier versions go.
       const old = earlierVersions(item.id, fileId, tx).slice(KEPT_VERSIONS);
       for (const version of old) tx.delete(files).where(eq(files.id, version.id)).run();
@@ -210,7 +222,13 @@ export const fileRoutes = new Hono<AppEnv>()
     const item = loadItem(c.var.user.id, c.req.param('id'), 'viewer');
     const versions = item.fileId ? earlierVersions(item.id, item.fileId) : [];
     return c.json(
-      versions.map((file) => ({ id: file.id, name: file.name, mime: file.mime, size: file.size, createdAt: file.createdAt }))
+      versions.map((file) => ({
+        id: file.id,
+        name: file.name,
+        mime: file.mime,
+        size: file.size,
+        createdAt: file.createdAt,
+      }))
     );
   })
   // A small preview made by the browser (photos are resized, videos give a frame).

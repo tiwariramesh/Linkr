@@ -129,6 +129,17 @@ export function TodoSettings() {
           </select>
         </SettingsRow>
         <SettingsRow
+          label="Turn [ ] in notes into tasks"
+          help="A checklist line you write in a note becomes a real task when you move on from it. Its words are read like quick add."
+          htmlFor="todo-checklist-tasks"
+        >
+          <Switch
+            id="todo-checklist-tasks"
+            checked={prefs.checklistTasks}
+            onCheckedChange={(checked) => void save({ checklistTasks: checked })}
+          />
+        </SettingsRow>
+        <SettingsRow
           label="Show today’s tasks in today’s note"
           help="New daily notes start with the day’s tasks, kept up to date."
           htmlFor="todo-daily-tasks"

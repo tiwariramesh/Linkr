@@ -238,6 +238,111 @@ describe('To-do: tasks and lists', () => {
     assert.ok([403, 404].includes((await eve.call('POST', `/api/tasks/${task.id}/focus`, { minutes: 5 })).status));
   });
 
+  test('editing a note tells the people whose tasks link to it, once in a while', async () => {
+    const owen = await signUp('owen');
+    const nia = await signUp('nia');
+    const team = (await owen.call('POST', '/api/spaces', { name: 'Team', kind: 'shared' })).body;
+    const invite = (await owen.call('POST', `/api/spaces/${team.id}/invites`, { login: 'nia' })).body;
+    await nia.call('POST', `/api/invites/${invite.id}/accept`);
+    const note = (await owen.call('POST', '/api/items', { spaceId: team.id, kind: 'note', title: 'Plan' })).body;
+    await owen.call('POST', '/api/tasks', { spaceId: team.id, title: 'Read the plan', links: [`item:${note.id}`] });
+    await owen.call('POST', '/api/tasks', { spaceId: team.id, title: 'Act on it', source: `item:${note.id}` });
+    const changed = async () =>
+      ((await owen.call('GET', '/api/notifications')).body as { kind: string; data: Record<string, unknown> }[]).filter(
+        (n) => n.kind === 'noteChanged'
+      );
+
+    // Owen's own edits don't notify him.
+    await owen.call('PATCH', `/api/items/${note.id}`, { notes: 'v1' });
+    assert.equal((await changed()).length, 0);
+    // Nia's edit does, once, with how many of his tasks link to it.
+    await nia.call('PATCH', `/api/items/${note.id}`, { notes: 'v2' });
+    await nia.call('PATCH', `/api/items/${note.id}`, { notes: 'v3' });
+    const list = await changed();
+    assert.equal(list.length, 1);
+    assert.deepEqual([list[0].data.doc, list[0].data.count, list[0].data.who], [`item:${note.id}`, 2, 'nia']);
+    // Nia has no linked tasks, so she hears nothing.
+    assert.equal(
+      ((await nia.call('GET', '/api/notifications')).body as { kind: string }[]).filter((n) => n.kind === 'noteChanged')
+        .length,
+      0
+    );
+  });
+
+  test('running a session again copies its tasks, open, with new dates and links', async () => {
+    const ron = await signUp('ron');
+    const folder = (
+      await ron.call('POST', '/api/folders', {
+        spaceId: ron.spaceId,
+        title: 'Week 3',
+        parentId: null,
+        sessionDate: '2026-12-09',
+      })
+    ).body;
+    const note = (
+      await ron.call('POST', '/api/items', { spaceId: ron.spaceId, kind: 'note', title: 'Plan', folderId: folder.id })
+    ).body;
+    const written = (
+      await ron.call('POST', '/api/tasks', {
+        spaceId: ron.spaceId,
+        title: 'Send the slides',
+        dueDate: '2026-12-08',
+        dueTime: '09:30',
+        source: `item:${note.id}`,
+        checklist: [{ id: 's1', text: 'Export', done: true }],
+      })
+    ).body;
+    await ron.call('PATCH', `/api/tasks/${written.id}`, { done: true });
+    const linked = (
+      await ron.call('POST', '/api/tasks', {
+        spaceId: ron.spaceId,
+        title: 'Share the recording',
+        links: [`folder:${folder.id}`],
+      })
+    ).body;
+    await ron.call('POST', '/api/tasks', { spaceId: ron.spaceId, title: 'Unrelated' });
+    const body = JSON.stringify({
+      type: 'blocks',
+      blocks: [{ id: 'b1', type: 'task', props: { taskId: written.id }, children: [] }],
+    });
+    await ron.call('PATCH', `/api/items/${note.id}`, { body });
+
+    const before = (await ron.call('GET', `/api/spaces/${ron.spaceId}/snapshot`)).body.seq;
+    const copy = await ron.call('POST', `/api/folders/${folder.id}/run-again`, {
+      title: 'Week 3 (again)',
+      sessionDate: '2026-12-16',
+    });
+    assert.equal(copy.status, 201, JSON.stringify(copy.body));
+    const changes = (await ron.call('GET', `/api/spaces/${ron.spaceId}/changes?since=${before}`)).body;
+    const copies = changes.tasks as {
+      id: string;
+      title: string;
+      dueDate: string | null;
+      dueTime: string | null;
+      doneAt: string | null;
+      checklist: { done: boolean }[];
+      source: string | null;
+      links: string[];
+    }[];
+    assert.deepEqual(copies.map((t) => t.title).sort(), ['Send the slides', 'Share the recording']);
+    const newNote = changes.items.find((i: { title: string }) => i.title === 'Plan');
+    const slides = copies.find((t) => t.title === 'Send the slides')!;
+    // A week later, open again, steps unticked, written in the copied note.
+    assert.deepEqual([slides.dueDate, slides.dueTime, slides.doneAt], ['2026-12-15', '09:30', null]);
+    assert.equal(slides.checklist[0].done, false);
+    assert.equal(slides.source, `item:${newNote.id}`);
+    assert.deepEqual(copies.find((t) => t.title === 'Share the recording')!.links, [`folder:${copy.body.id}`]);
+    // The copied note's task block shows the copy, not the original.
+    assert.ok(newNote.body.includes(slides.id) && !newNote.body.includes(written.id));
+    assert.ok(linked.id);
+
+    // And without tasks, none are copied.
+    const bare = await ron.call('POST', `/api/folders/${folder.id}/run-again`, { title: 'Bare', tasks: false });
+    const after = (await ron.call('GET', `/api/spaces/${ron.spaceId}/changes?since=${changes.seq}`)).body;
+    assert.equal(bare.status, 201);
+    assert.equal((after.tasks ?? []).length, 0);
+  });
+
   test('deleting a list moves its tasks to the inbox', async () => {
     const uma = await signUp('uma');
     const list = (await uma.call('POST', '/api/task-lists', { spaceId: uma.spaceId, title: 'Errands' })).body;

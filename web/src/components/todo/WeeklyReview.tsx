@@ -1,5 +1,5 @@
 import { Check } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { useSearchParams } from 'react-router';
 import { toast } from 'sonner';
 import { useShallow } from 'zustand/react/shallow';
@@ -17,6 +17,7 @@ import { addDays, dateOfDay, durationLabel } from '@/lib/task-dates';
 import { isOpen, loadTone, plannedMinutes, tasksOfDoc, weekStartOf } from '@/lib/tasks';
 import type { Task } from '@/lib/types';
 import { cn } from '@/lib/utils';
+import { markReviewSaved, reviewKey, useReminderState } from '@/store/reminders';
 import { useCanEdit, useStore } from '@/store/store';
 import { deleteTask, toggleTask, updateTask } from '@/store/tasks';
 
@@ -45,15 +46,6 @@ function useReviewWeek(day: string, weekStart: 'mon' | 'sun'): [string, (start: 
   return [start, set];
 }
 
-const SAVED_KEY = 'linkr-reviews-saved';
-const savedReviews = (): Record<string, string> => {
-  try {
-    return JSON.parse(localStorage.getItem(SAVED_KEY) ?? '{}');
-  } catch {
-    return {};
-  }
-};
-
 export function WeeklyReview() {
   const day = useToday();
   const canEdit = useCanEdit();
@@ -63,8 +55,7 @@ export function WeeklyReview() {
   const tasks = useStore(useShallow((state) => Object.values(state.tasks)));
   const items = useStore(useShallow((state) => Object.values(state.items)));
   const spaceId = useStore((state) => state.spaceId);
-  const [saved, setSaved] = useState(() => savedReviews());
-  const savedId = saved[`${spaceId}:${start}`];
+  const savedId = useReminderState((state) => state.reviews[reviewKey(spaceId, start)]);
 
   const review = useMemo(() => {
     const stats = periodStats(tasks, start, end, day);
@@ -117,9 +108,7 @@ export function WeeklyReview() {
     const { saveMarkdownNote, REVIEWS_FOLDER } = await import('@/lib/templates');
     const note = await saveMarkdownNote(REVIEWS_FOLDER, '🎯', `Week ${weekNumber(start)} review`, markdown);
     if (!note) return;
-    const next = { ...savedReviews(), [`${spaceId}:${start}`]: note.id };
-    localStorage.setItem(SAVED_KEY, JSON.stringify(next));
-    setSaved(next);
+    markReviewSaved(spaceId, start, note.id);
     toast.success(`Saved to ${REVIEWS_FOLDER}`, {
       action: { label: 'Open', onClick: () => navigateTo(itemPath(note)) },
     });

@@ -8,6 +8,7 @@ import { TaskBoard } from '@/components/todo/TaskBoard';
 import { monthTitle, MonthButtons, TaskCalendar, useCalendarMonth } from '@/components/todo/TaskCalendar';
 import { IHaveTime } from '@/components/todo/IHaveTime';
 import { Insights } from '@/components/todo/Insights';
+import { Itinerary, itineraryOf, itineraryRange } from '@/components/todo/Itinerary';
 import { TaskMatrix } from '@/components/todo/TaskMatrix';
 import { WeeklyReview } from '@/components/todo/WeeklyReview';
 import { ListSwatch, LoadMeter } from '@/components/todo/TaskParts';
@@ -102,6 +103,7 @@ function MatrixView() {
 
 const UPCOMING_AS = ['list', 'board'] as const;
 const ALL_AS = ['list', 'table'] as const;
+const LIST_AS = ['list', 'itinerary'] as const;
 
 function TasksView({ view }: { view: Exclude<TodoView, 'calendar' | 'matrix'> | 'list' }) {
   const { spaceId, listId } = useParams();
@@ -118,6 +120,8 @@ function TasksView({ view }: { view: Exclude<TodoView, 'calendar' | 'matrix'> | 
   const ordered = (view === 'list' || view === 'inbox') && order === 'mine';
   const board = view === 'upcoming' && upcomingAs === 'board';
   const table = view === 'all' && allAs === 'table';
+  const [listAs, setListAs] = useShownAs(LIST_AS, 'list');
+  const itinerary = view === 'list' && listAs === 'itinerary';
   const add = useRef<AddTaskHandle>(null);
 
   // "q" (or "n") anywhere on the page goes to the add box, like the mockups' quick add.
@@ -186,7 +190,13 @@ function TasksView({ view }: { view: Exclude<TodoView, 'calendar' | 'matrix'> | 
     inbox: { title: 'Inbox', sub: 'Tasks not in a list yet.', icon: icon('inbox') },
     list: {
       title: list?.title ?? '',
-      sub: `${openCount === 1 ? '1 open task' : `${openCount} open tasks`}`,
+      sub: itinerary
+        ? (() => {
+            const plan = itineraryOf(tasks.filter((task) => task.listId === listId));
+            const range = itineraryRange(plan.days);
+            return range ? `${range}. ${plan.stops === 1 ? '1 stop' : `${plan.stops} stops`}.` : 'No stops yet.';
+          })()
+        : `${openCount === 1 ? '1 open task' : `${openCount} open tasks`}`,
       icon: <ListSwatch color={list?.color ?? null} className="size-3.5 rounded" />,
     },
   };
@@ -199,7 +209,7 @@ function TasksView({ view }: { view: Exclude<TodoView, 'calendar' | 'matrix'> | 
         : 'No open tasks here. Add one above.';
 
   return (
-    <TodoShell wide={board || table}>
+    <TodoShell wide={board || table || itinerary}>
       <TodoHeader
         icon={head.icon}
         title={
@@ -226,7 +236,17 @@ function TasksView({ view }: { view: Exclude<TodoView, 'calendar' | 'matrix'> | 
             ]}
           />
         )}
-        {(view === 'list' || view === 'inbox') && (
+        {view === 'list' && (
+          <ViewSwitch
+            value={listAs}
+            onChange={setListAs}
+            options={[
+              { id: 'list', label: 'List', icon: <ICONS.allTasks strokeWidth={ICON_STROKE} /> },
+              { id: 'itinerary', label: 'Itinerary', icon: <ICONS.itinerary strokeWidth={ICON_STROKE} /> },
+            ]}
+          />
+        )}
+        {(view === 'list' || view === 'inbox') && !itinerary && (
           <ViewSwitch
             label="Order"
             value={order}
@@ -257,12 +277,20 @@ function TasksView({ view }: { view: Exclude<TodoView, 'calendar' | 'matrix'> | 
             listId: view === 'list' ? listId : null,
           }}
           placeholder={
-            view === 'today' ? 'Add a task for today' : view === 'list' ? `Add to ${list?.title}` : 'Add a task'
+            view === 'today'
+              ? 'Add a task for today'
+              : itinerary
+                ? 'Add a stop: “14 Apr 9:30 Fushimi Inari”'
+                : view === 'list'
+                  ? `Add to ${list?.title}`
+                  : 'Add a task'
           }
         />
       )}
 
-      {board ? (
+      {itinerary ? (
+        <Itinerary tasks={tasks.filter((task) => task.listId === listId)} day={day} />
+      ) : board ? (
         <TaskBoard groups={page.groups} day={day} />
       ) : table ? (
         <TaskTable day={day} />

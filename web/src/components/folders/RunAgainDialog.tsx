@@ -1,3 +1,4 @@
+import { useFeature } from '@/lib/features';
 import { Repeat } from 'lucide-react';
 import { useMemo, useState, type FormEvent } from 'react';
 import { navigateTo } from '@/lib/navigation';
@@ -31,6 +32,8 @@ function RunAgainForm({ folder }: { folder: Folder }) {
   const [subfolders, setSubfolders] = useState(true);
   const [notes, setNotes] = useState(true);
   const [highlights, setHighlights] = useState(true);
+  const todoOn = useFeature('todo');
+  const [tasks, setTasks] = useState(true);
   const [busy, setBusy] = useState(false);
   const hasSubfolders = childFolders(folders, folder.id).length > 0;
 
@@ -66,6 +69,7 @@ function RunAgainForm({ folder }: { folder: Folder }) {
       subfolders,
       notes,
       highlights,
+      tasks: todoOn && tasks,
     });
     setBusy(false);
     if (!copy) return;
@@ -138,6 +142,12 @@ function RunAgainForm({ folder }: { folder: Folder }) {
           <Checkbox checked={highlights} onCheckedChange={(value) => setHighlights(value === true)} />
           Highlights and their comments
         </label>
+        {todoOn && (
+          <label className="flex items-center gap-2 text-sm">
+            <Checkbox checked={tasks} onCheckedChange={(value) => setTasks(value === true)} />
+            Its tasks, open again and moved to the new date
+          </label>
+        )}
       </div>
       <DialogFooter>
         <Button type="button" variant="ghost" onClick={() => askRunAgain(null)}>

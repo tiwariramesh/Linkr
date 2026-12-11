@@ -1,4 +1,5 @@
 import {
+  Map as MapIcon,
   ChartColumn,
   Target,
   ArrowUp,
@@ -97,6 +98,7 @@ export type IconName =
   | 'repeat'
   | 'checklist'
   | 'home'
+  | 'itinerary'
   | 'insights'
   | 'review'
   | 'task'
@@ -147,6 +149,7 @@ export const ICONS: Record<IconName, LucideIcon> = {
   alert: TriangleAlert,
   settings: Settings,
   home: House,
+  itinerary: MapIcon,
   insights: ChartColumn,
   review: Target,
   task: CircleCheckBig,

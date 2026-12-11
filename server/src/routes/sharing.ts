@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { and, asc, desc, eq, inArray, isNull } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNotNull, isNull, lt } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { publicUser } from '../auth.ts';
@@ -8,6 +8,7 @@ import { drafts, folders, items, notifications, spaceInvites, spaceMembers, spac
 import { mutate, notifyUser } from '../events.ts';
 import { HttpError, parseInput, rateLimiter, type AppEnv } from '../http.ts';
 import { loadFolder, loadItem, requireRole, type Role } from '../lib/access.ts';
+import { notify } from '../lib/notify.ts';
 import { folderWire, getItemWire } from '../lib/data.ts';
 import { documentSchema, idSchema, newId } from '../lib/ids.ts';
 import { enqueueFetch, placeholderTitle } from '../lib/link-queue.ts';
@@ -34,11 +35,6 @@ function findAccount(login: string) {
     .get();
   if (!found) throw new HttpError(404, 'No account has that username or email');
   return found;
-}
-
-function notify(userId: string, kind: 'invite' | 'sent' | 'joined', data: Record<string, unknown>) {
-  db.insert(notifications).values({ id: newId(), userId, kind, data, createdAt: nowIso() }).run();
-  notifyUser(userId, { type: 'notifications' });
 }
 
 const owners = (spaceId: string) =>
@@ -221,6 +217,17 @@ export const sharingRoutes = new Hono<AppEnv>()
 
   // ---- Notifications ----
   .get('/notifications', (c) => {
+    // Kept for 30 days once read.
+    const cutoff = new Date(Date.now() - 30 * 86_400_000).toISOString();
+    db.delete(notifications)
+      .where(
+        and(
+          eq(notifications.userId, c.var.user.id),
+          isNotNull(notifications.readAt),
+          lt(notifications.createdAt, cutoff)
+        )
+      )
+      .run();
     const rows = db
       .select()
       .from(notifications)

@@ -90,12 +90,10 @@ Ordered by what the user asked for most recently. Confirm the order with the use
    - Every badge and chip uses one box: `inline-flex`, `items-center`, `line-height: 1`, a fixed height and `vertical-align: middle`, so no label sits high or low. Session A verified this in mockup v5 (Badges screen). Session B's `badges.tsx` may not have been checked against it, so take screenshots of the To-do pages, Home and the task page.
    - Small icons next to text must share the text's centre line.
    - Free sources the user approved (all MIT): next-shadcn-admin-dashboard, shadcn-table, keyline-ui, prequelui, minidev-ui. Check the licences of Origin UI, Kibo UI, Magic UI and satnaing/shadcn-admin before copying from them.
-2. **Finish 2.0:**
-   - Itinerary view
-   - Notifications page and bell popover
-   - ~~Focus timer~~, ~~task activity log~~ and ~~"I have time"~~: done in Phase 2.7 (migration 0018: `tasks.spent` and the `task_events` table)
-   - Typing `[ ]` in a note converts it to a task
-   - "Run again" copies a session's tasks
+2. **Finish 2.0: done** (11 Dec, Phases 2.7 and 2.8)
+   - 2.7: focus timer, task activity log, "I have time" (migration 0018: `tasks.spent`, `task_events`).
+   - 2.8: itinerary view on list pages, Notifications page and new bell popover (server `noteChanged` notifications, device reminders), `[ ]` in notes becomes a task (pref `todo.checklistTasks`), Run again copies session tasks.
+   - Open question for the user: any more 2.0 polish before the release.
 3. **Release 2.0.0:**
    - Back up `data/linkr.db` first.
    - Update the CHANGELOG (drop "in progress") and README screenshots or text. The user edits the README on GitHub, so fetch and merge first.

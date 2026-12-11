@@ -132,7 +132,7 @@ function upPath(info: PageInfo): string | null {
   if (place.kind === 'item') return inFolder(item?.folderId);
   if (place.kind === 'notes') return inFolder(place.folderId);
   if (place.kind === 'folder') return inFolder(folder?.parentId);
-  if (place.kind === 'inbox' || place.kind === 'home') return null;
+  if (place.kind === 'inbox' || place.kind === 'home' || place.kind === 'notifications') return null;
   if (place.kind === 'task') return taskUp(place.spaceId, info.taskListId);
   if (place.kind === 'taskList' || (place.kind === 'todo' && place.view !== 'today')) return todoPath(place.spaceId);
   if (place.kind === 'todo') return null;

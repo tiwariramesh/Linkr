@@ -1,4 +1,4 @@
-import { Archive, Columns2, NotebookPen, Trash2 } from 'lucide-react';
+import { Archive, Columns2, NotebookPen, Trash2, Bell } from 'lucide-react';
 import { useEffect, useRef, useState, type DragEvent, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import { FolderGlyph } from '@/components/folders/FolderGlyph';
@@ -85,6 +85,8 @@ export function useTabInfo(path: string): { title: string; icon: ReactNode; deta
       return { title: 'Graph', icon: <ICONS.graph className={icon} strokeWidth={ICON_STROKE} /> };
     case 'home':
       return { title: 'Home', icon: <ICONS.home className={icon} strokeWidth={ICON_STROKE} /> };
+    case 'notifications':
+      return { title: 'Notifications', icon: <Bell className={icon} /> };
     case 'folder':
       return folder
         ? { title: folder.title, icon: <FolderGlyph folder={folder} className={icon} /> }

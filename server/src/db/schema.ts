@@ -338,7 +338,7 @@ export const notifications = sqliteTable(
     userId: text('user_id')
       .notNull()
       .references(() => user.id, { onDelete: 'cascade' }),
-    kind: text('kind', { enum: ['invite', 'sent', 'joined'] }).notNull(),
+    kind: text('kind', { enum: ['invite', 'sent', 'joined', 'noteChanged'] }).notNull(),
     data: text('data', { mode: 'json' }).$type<Record<string, unknown>>().notNull(),
     readAt: text('read_at'),
     createdAt: text('created_at').notNull(),
@@ -672,5 +672,6 @@ export type UserPrefs = {
     urgentDays: number;
     noteList: string;
     dailyTasks: boolean;
+    checklistTasks: boolean;
   }>;
 };

@@ -217,7 +217,7 @@ export type PendingInvite = { id: string; username: string; role: 'editor' | 'vi
 // sent: from, message, kind ('link' | 'note'), title, url, description, siteName, notes, body, savedItemId?
 export type AppNotification = {
   id: string;
-  kind: 'invite' | 'sent' | 'joined';
+  kind: 'invite' | 'sent' | 'joined' | 'noteChanged';
   data: Record<string, string | null | undefined>;
   readAt: string | null;
   createdAt: string;

@@ -136,7 +136,13 @@ export function readNote(body: string | null): { blocks: Row[]; links: Link[]; a
 
 // Run again copies a folder's notes for a new term. Links and embeds that pointed inside the copied
 // folders now point at the copies (block ids are kept, so "#<blockId>" still finds its block).
-export function remapTargets(body: string | null, folderIds: Map<string, string>, itemIds: Map<string, string>) {
+// taskIds: task blocks in the note point at copied tasks too (Run again, 2.8).
+export function remapTargets(
+  body: string | null,
+  folderIds: Map<string, string>,
+  itemIds: Map<string, string>,
+  taskIds: Map<string, string> = new Map()
+) {
   if (!body || !body.includes(':')) return body;
   let parsed: unknown;
   try {
@@ -161,6 +167,13 @@ export function remapTargets(body: string | null, folderIds: Map<string, string>
     if (!isObject(value)) return;
     if ((value.type === 'ref' || value.type === 'blockEmbed') && isObject(value.props)) {
       value.props.target = remap(value.props.target);
+    }
+    if ((value.type === 'task' || value.type === 'taskRef') && isObject(value.props)) {
+      const next = taskIds.get(String(value.props.taskId));
+      if (next) {
+        value.props.taskId = next;
+        changed = true;
+      }
     }
     for (const inner of Object.values(value)) visit(inner, depth + 1);
   };

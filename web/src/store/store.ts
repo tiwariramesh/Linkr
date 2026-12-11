@@ -794,6 +794,8 @@ export async function runAgain(
     subfolders: boolean;
     notes: boolean;
     highlights: boolean;
+    // Copy the session's tasks too (2.8).
+    tasks?: boolean;
   }
 ): Promise<Folder | undefined> {
   const copy = await save([], () => api.post<Folder>(`/folders/${folderId}/run-again`, options));

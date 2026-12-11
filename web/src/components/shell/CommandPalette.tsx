@@ -295,6 +295,13 @@ export function CommandPalette() {
       run: () => navigateTo(`${base}/todo/matrix`),
     },
     {
+      id: 'notifications',
+      label: 'Notifications',
+      keywords: 'bell inbox invites reminders alerts',
+      icon: <ICONS.alert strokeWidth={ICON_STROKE} />,
+      run: () => navigateTo(`${base}/notifications`),
+    },
+    {
       id: 'todo-insights',
       label: 'To-do: Insights',
       keywords: 'tasks stats statistics done charts report',

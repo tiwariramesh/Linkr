@@ -1,4 +1,5 @@
 import { eq, inArray } from 'drizzle-orm';
+import { notifyNoteChanged } from '../lib/notify.ts';
 import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod';
@@ -134,6 +135,7 @@ export const folderRoutes = new Hono<AppEnv>()
       touch({ entity: 'folder', id: folder.id });
     });
     if (dropUpload) clearCovers(folder.spaceId, [folder.id]);
+    if (fields.body !== undefined) notifyNoteChanged(folder.spaceId, `folder:${folder.id}`, folder.title, userId);
     return c.json(folderWire(db.select().from(folders).where(eq(folders.id, folder.id)).get()!));
   })
   // A cover photo: the raw image as the request body.
@@ -177,6 +179,7 @@ export const folderRoutes = new Hono<AppEnv>()
         subfolders: z.boolean().default(true),
         notes: z.boolean().default(true),
         highlights: z.boolean().default(true),
+        tasks: z.boolean().default(true),
       }),
       await c.req.json()
     );

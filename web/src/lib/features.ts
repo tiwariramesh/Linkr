@@ -59,6 +59,8 @@ export type TodoPrefs = {
   noteList: string;
   // Today's note shows the day's tasks.
   dailyTasks: boolean;
+  // A [ ] line written in a note becomes a real task.
+  checklistTasks: boolean;
 };
 export const TODO_DEFAULTS: TodoPrefs = {
   capacity: 6 * 60,
@@ -67,6 +69,7 @@ export const TODO_DEFAULTS: TodoPrefs = {
   urgentDays: 2,
   noteList: 'inbox',
   dailyTasks: true,
+  checklistTasks: true,
 };
 
 export type Prefs = {

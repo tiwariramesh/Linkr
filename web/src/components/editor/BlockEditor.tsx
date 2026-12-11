@@ -31,6 +31,7 @@ import {
 import { attrsStyle, cleanAttrs, noteJson } from '@/components/editor/blockAttrs';
 import { BlockPropertiesDialog } from '@/components/editor/BlockProperties';
 import { blocksToMarkdown } from '@/components/editor/blocks/markdown';
+import { useChecklistToTasks } from '@/components/editor/blocks/checklistTasks';
 import { extraSlashItems } from '@/components/editor/blocks/slash';
 import {
   EmbedPicker,
@@ -373,6 +374,7 @@ export function BlockEditor({
     onSaveRef.current = onSave;
   });
   useLegacyConversion(editor, stored, applying);
+  useChecklistToTasks(editor, docKey, editable);
   const aiOn = useAiOn() && editable && !!ai;
   const [writer, setWriter] = useState<WriterState | null>(null);
 

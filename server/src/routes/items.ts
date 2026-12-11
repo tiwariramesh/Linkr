@@ -1,4 +1,5 @@
 import { and, eq, inArray, isNotNull } from 'drizzle-orm';
+import { notifyNoteChanged } from '../lib/notify.ts';
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 import { db, nowIso } from '../db/client.ts';
@@ -182,6 +183,10 @@ export const itemRoutes = new Hono<AppEnv>()
       touch({ entity: 'item', id: item.id });
     });
     if (urlChanged || (fields.image !== undefined && fields.image !== item.image)) clearItemImages([item.id]);
+    // A note's words changed: people whose tasks link to it hear about it (lib/notify.ts).
+    if (item.kind === 'note' && (fields.body !== undefined || fields.notes !== undefined)) {
+      notifyNoteChanged(item.spaceId, `item:${item.id}`, fields.title ?? item.title, userId);
+    }
     if (urlChanged && fields.url) enqueueFetch(item.id);
     return c.json(getItemWire(item.id));
   })

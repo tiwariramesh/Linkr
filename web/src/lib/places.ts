@@ -11,6 +11,7 @@ export type Place =
   | { kind: 'present'; spaceId: string }
   // Home: the space's overview, shared by both modes.
   | { kind: 'home'; spaceId: string }
+  | { kind: 'notifications'; spaceId: string }
   // To-do (2.3): a view of tasks, one list (or the inbox), or one task.
   | { kind: 'todo'; spaceId: string; view: TodoView }
   | { kind: 'taskList'; spaceId: string; listId: string }
@@ -36,6 +37,7 @@ export function parsePlace(path: string): Place | null {
   if (section === 'graph') return { kind: 'graph', spaceId };
   if (section === 'present') return { kind: 'present', spaceId };
   if (section === 'home') return { kind: 'home', spaceId };
+  if (section === 'notifications') return { kind: 'notifications', spaceId };
   if (section === 'todo') {
     if (!id) return { kind: 'todo', spaceId, view: 'today' };
     if ((TODO_VIEWS as string[]).includes(id)) return { kind: 'todo', spaceId, view: id as TodoView };

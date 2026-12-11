@@ -10,6 +10,9 @@ const ItemPage = lazy(() => import('@/pages/ItemPage').then((m) => ({ default: m
 const SessionNotesPage = lazy(() => import('@/pages/SessionNotesPage').then((m) => ({ default: m.SessionNotesPage })));
 const TrashPage = lazy(() => import('@/pages/TrashPage').then((m) => ({ default: m.TrashPage })));
 const GraphPage = lazy(() => import('@/pages/GraphPage').then((m) => ({ default: m.GraphPage })));
+const NotificationsPage = lazy(() =>
+  import('@/pages/NotificationsPage').then((m) => ({ default: m.NotificationsPage }))
+);
 const HomePage = lazy(() => import('@/pages/HomePage').then((m) => ({ default: m.HomePage })));
 const TodoPage = lazy(() => import('@/pages/TodoPage').then((m) => ({ default: m.TodoPage })));
 const TaskPage = lazy(() => import('@/pages/TaskPage').then((m) => ({ default: m.TaskPage })));
@@ -26,6 +29,7 @@ export const spacePages: RouteObject[] = [
   { path: 'trash', element: later(<TrashPage />) },
   { path: 'graph', element: later(<GraphPage />) },
   { path: 'home', element: later(<HomePage />) },
+  { path: 'notifications', element: later(<NotificationsPage />) },
   { path: 'todo', element: later(<TodoPage />) },
   { path: 'todo/:view', element: later(<TodoPage />) },
   { path: 'todo/l/:listId', element: later(<TodoPage />) },

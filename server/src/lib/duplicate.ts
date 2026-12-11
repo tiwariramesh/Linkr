@@ -4,7 +4,8 @@ import { and, asc, eq, gt, inArray, isNull } from 'drizzle-orm';
 import { generateKeyBetween } from 'fractional-indexing';
 import { config } from '../config.ts';
 import { db, nowIso } from '../db/client.ts';
-import { files, folders, highlights, itemContent, items, itemTags, itemTexts } from '../db/schema.ts';
+import { files, folders, highlights, itemContent, items, itemTags, itemTexts, tasks } from '../db/schema.ts';
+import { recordTaskEvents } from './task-events.ts';
 import { mutate, type Tx } from '../events.ts';
 import { HttpError } from '../http.ts';
 import { copyCover } from './covers.ts';
@@ -25,6 +26,9 @@ export type RunAgainOptions = {
   // Copy linked notes and item notes; otherwise the copy starts with blank notes.
   notes: boolean;
   highlights: boolean;
+  // Copy the session's tasks (written in it or its notes, or linked to them), open again and moved
+  // by as many days as the session date moved.
+  tasks?: boolean;
 };
 
 // A position key between `folder` and the sibling after it.
@@ -89,6 +93,29 @@ export function runAgain(sourceId: string, actorId: string, options: RunAgainOpt
   );
   const fileIds = new Map(sourceFiles.map((file) => [file.id, newId()]));
 
+  // The session's tasks: anything written in, or linking to, a folder or item being copied.
+  const docIds = new Map<string, string>([
+    ...[...folderIds].map(([oldId, newFolderId]) => [`folder:${oldId}`, `folder:${newFolderId}`] as [string, string]),
+    ...[...itemIds].map(([oldId, newItemId]) => [`item:${oldId}`, `item:${newItemId}`] as [string, string]),
+  ]);
+  const remapTarget = (target: string) => {
+    const [doc, block] = target.split('#');
+    const next = docIds.get(doc);
+    return next ? (block ? `${next}#${block}` : next) : target;
+  };
+  const inSession = (target: string | null) => !!target && docIds.has(target.split('#')[0]);
+  const sourceTasks =
+    options.tasks === false
+      ? []
+      : db
+          .select()
+          .from(tasks)
+          .where(eq(tasks.spaceId, spaceId))
+          .all()
+          .filter((task) => inSession(task.source) || task.links.some(inSession));
+  const taskIds = new Map(sourceTasks.map((task) => [task.id, newId()]));
+  const shift = source.sessionDate && options.sessionDate ? daysBetween(source.sessionDate, options.sessionDate) : null;
+
   // Bytes first: if the database write then fails, the copies are removed again.
   const newItemIds = [...itemIds.values()];
   try {
@@ -132,7 +159,7 @@ export function runAgain(sourceId: string, actorId: string, options: RunAgainOpt
             sessionDate: isRoot ? options.sessionDate : null,
             term: isRoot ? options.term : folder.term ? options.term : null,
             view: folder.view,
-            body: options.notes ? remapTargets(folder.body, folderIds, itemIds) : null,
+            body: options.notes ? remapTargets(folder.body, folderIds, itemIds, taskIds) : null,
             notes: options.notes ? folder.notes : '',
             copiedFrom: folder.id,
             createdBy: actorId,
@@ -152,7 +179,7 @@ export function runAgain(sourceId: string, actorId: string, options: RunAgainOpt
             folderId: folderIds.get(item.folderId!)!,
             // A note's text is its content, not notes about it, so it always comes along.
             notes: options.notes || item.kind === 'note' ? item.notes : '',
-            body: options.notes || item.kind === 'note' ? remapTargets(item.body, folderIds, itemIds) : null,
+            body: options.notes || item.kind === 'note' ? remapTargets(item.body, folderIds, itemIds, taskIds) : null,
             fileId: item.fileId ? fileIds.get(item.fileId)! : null,
             createdBy: actorId,
             createdAt: now,
@@ -160,6 +187,42 @@ export function runAgain(sourceId: string, actorId: string, options: RunAgainOpt
           })
           .run();
         touch({ entity: 'item', id });
+      }
+      // Tasks go to the end of their lists, in the order they were in.
+      const lastPositions = new Map<string | null, string | null>();
+      for (const task of sourceTasks.sort((a, b) => (a.position < b.position ? -1 : 1))) {
+        if (!lastPositions.has(task.listId)) {
+          const last = tx
+            .select({ position: tasks.position })
+            .from(tasks)
+            .where(and(eq(tasks.spaceId, spaceId), task.listId ? eq(tasks.listId, task.listId) : isNull(tasks.listId)))
+            .all()
+            .reduce<string | null>((max, row) => (max === null || row.position > max ? row.position : max), null);
+          lastPositions.set(task.listId, last);
+        }
+        const position = generateKeyBetween(lastPositions.get(task.listId) ?? null, null);
+        lastPositions.set(task.listId, position);
+        const id = taskIds.get(task.id)!;
+        const dueDate = task.dueDate && shift !== null ? shiftDay(task.dueDate, shift) : null;
+        tx.insert(tasks)
+          .values({
+            ...task,
+            id,
+            dueDate,
+            dueTime: dueDate ? task.dueTime : null,
+            doneAt: null,
+            spent: 0,
+            position,
+            checklist: task.checklist.map((step) => ({ ...step, done: false })),
+            links: task.links.map(remapTarget),
+            source: task.source ? remapTarget(task.source) : null,
+            createdBy: actorId,
+            createdAt: now,
+            updatedAt: now,
+          })
+          .run();
+        recordTaskEvents(tx, { id, spaceId }, actorId, [{ kind: 'created', detail: { copiedFrom: task.id } }], now);
+        touch({ entity: 'task', id });
       }
       for (const file of sourceFiles) {
         tx.insert(files)
@@ -219,4 +282,12 @@ export function runAgain(sourceId: string, actorId: string, options: RunAgainOpt
   // Links whose preview was still loading in the original get their own fetch.
   for (const item of sourceItems) if (item.fetchStatus === 'pending') enqueueFetch(itemIds.get(item.id)!);
   return folderIds.get(source.id)!;
+}
+
+// Calendar days, as the person sees them (no time zone in YYYY-MM-DD).
+function daysBetween(from: string, to: string) {
+  return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
+}
+function shiftDay(day: string, count: number) {
+  return new Date(Date.parse(`${day}T00:00:00Z`) + count * 86_400_000).toISOString().slice(0, 10);
 }

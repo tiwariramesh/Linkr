@@ -27,6 +27,8 @@ export const todoPrefsSchema = z.strictObject({
   // today's note shows the day's tasks.
   noteList: z.string().regex(/^(inbox|[A-Za-z0-9_-]{1,40})$/),
   dailyTasks: z.boolean(),
+  // 2.8: a [ ] line written in a note becomes a real task.
+  checklistTasks: z.boolean(),
 });
 export type TodoPrefs = z.infer<typeof todoPrefsSchema>;
 
