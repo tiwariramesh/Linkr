@@ -1,9 +1,10 @@
-import { and, desc, eq, inArray, isNull } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { generateKeyBetween } from 'fractional-indexing';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { db, nowIso } from '../db/client.ts';
-import { folders, items, TASK_REPEATS, taskLists, tasks } from '../db/schema.ts';
+import { folders, items, TASK_REPEATS, taskEvents, taskLists, tasks, user } from '../db/schema.ts';
+import { describeTaskChange, recordTaskEvents } from '../lib/task-events.ts';
 import { mutate, type Tx } from '../events.ts';
 import { HttpError, parseInput, type AppEnv } from '../http.ts';
 import { assertListInSpace, loadTask, loadTaskList, requireRole } from '../lib/access.ts';
@@ -158,6 +159,13 @@ export const taskRoutes = new Hono<AppEnv>()
           updatedAt: now,
         })
         .run();
+      recordTaskEvents(
+        tx,
+        { id, spaceId: input.spaceId },
+        userId,
+        [{ kind: 'created', detail: input.source ? { source: input.source } : {} }],
+        now
+      );
       touch({ entity: 'task', id });
     });
     return c.json(getTask(id), 201);
@@ -188,9 +196,47 @@ export const taskRoutes = new Hono<AppEnv>()
         })
         .where(eq(tasks.id, task.id))
         .run();
+      const after = tx.select().from(tasks).where(eq(tasks.id, task.id)).get()!;
+      recordTaskEvents(tx, task, c.var.user.id, describeTaskChange(task, after), now);
       touch({ entity: 'task', id: task.id });
     });
     return c.json(getTask(task.id));
+  })
+  // A focus session finished on this task: its minutes count towards the time spent.
+  .post('/tasks/:id/focus', async (c) => {
+    const task = loadTask(c.var.user.id, c.req.param('id'), 'editor');
+    const { minutes } = parseInput(z.object({ minutes: z.number().int().min(1).max(240) }), await c.req.json());
+    const now = nowIso();
+    mutate(task.spaceId, c.var.user.id, (tx, touch) => {
+      tx.update(tasks)
+        .set({ spent: sql`${tasks.spent} + ${minutes}`, updatedAt: now })
+        .where(eq(tasks.id, task.id))
+        .run();
+      recordTaskEvents(tx, task, c.var.user.id, [{ kind: 'focus', detail: { minutes } }], now);
+      touch({ entity: 'task', id: task.id });
+    });
+    return c.json(getTask(task.id));
+  })
+  // The activity log, newest first; anyone who can see the task can read it.
+  .get('/tasks/:id/events', (c) => {
+    const task = loadTask(c.var.user.id, c.req.param('id'), 'viewer');
+    const rows = db
+      .select({
+        id: taskEvents.id,
+        kind: taskEvents.kind,
+        detail: taskEvents.detail,
+        at: taskEvents.at,
+        actorId: taskEvents.actorId,
+        actorName: user.name,
+      })
+      .from(taskEvents)
+      .leftJoin(user, eq(user.id, taskEvents.actorId))
+      .where(eq(taskEvents.taskId, task.id))
+      // Events from one change share a time; rowid keeps the order they were written in.
+      .orderBy(desc(taskEvents.at), desc(sql`${taskEvents}.rowid`))
+      .limit(100)
+      .all();
+    return c.json(rows);
   })
   .delete('/tasks/:id', (c) => {
     const task = loadTask(c.var.user.id, c.req.param('id'), 'editor');

@@ -222,3 +222,31 @@ export function manualOrder(all: Task[], listId: string | null): { open: Task[];
     done: mine.filter((task) => !isOpen(task)).sort(byDone),
   };
 }
+
+// ---- I have time (2.7) ----
+
+// What fits in the minutes you have: open tasks with an estimate that are overdue, due today or
+// have no day, most pressing first (overdue, then today, then by priority, then the shorter one),
+// taken while they still fit.
+export function pickForTime(all: Task[], minutes: number, day: string): { tasks: Task[]; total: number } {
+  const urgency = (task: Task) => (task.dueDate && task.dueDate < day ? 0 : task.dueDate === day ? 1 : 2);
+  const candidates = all
+    .filter(
+      (task) => isOpen(task) && task.estimate && task.estimate <= minutes && (!task.dueDate || task.dueDate <= day)
+    )
+    .sort(
+      (a, b) =>
+        urgency(a) - urgency(b) ||
+        a.priority - b.priority ||
+        (a.estimate ?? 0) - (b.estimate ?? 0) ||
+        (a.position < b.position ? -1 : 1)
+    );
+  const picked: Task[] = [];
+  let total = 0;
+  for (const task of candidates) {
+    if (total + task.estimate! > minutes) continue;
+    picked.push(task);
+    total += task.estimate!;
+  }
+  return { tasks: picked, total };
+}

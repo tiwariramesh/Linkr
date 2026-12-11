@@ -150,9 +150,21 @@ export type Task = {
   links: string[];
   // The note it was written in, as a target.
   source: string | null;
+  // 2.7: minutes of focus logged against it (older servers leave it out).
+  spent: number;
   createdBy: string | null;
   createdAt: string;
   updatedAt: string;
+};
+
+// One line of a task's activity log (GET /tasks/:id/events).
+export type TaskEvent = {
+  id: string;
+  kind: 'created' | 'done' | 'reopened' | 'due' | 'priority' | 'list' | 'renamed' | 'repeat' | 'step' | 'focus';
+  detail: Record<string, unknown>;
+  at: string;
+  actorId: string | null;
+  actorName: string | null;
 };
 
 export type ChecklistEntry = { id: string; text: string; done: boolean };

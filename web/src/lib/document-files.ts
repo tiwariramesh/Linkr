@@ -116,7 +116,8 @@ export async function saveBack(item: Item, format: DocumentFormat) {
   if (
     !(await confirmAction({
       title: `Save your changes to “${item.file.name}”?`,
-      description: 'The file is replaced by what you see here. The current version is kept, and can be downloaded from Details.',
+      description:
+        'The file is replaced by what you see here. The current version is kept, and can be downloaded from Details.',
       confirmLabel: 'Save to file',
     }))
   )
@@ -136,7 +137,12 @@ export async function saveBack(item: Item, format: DocumentFormat) {
       file = await noteDocx(blocks, null);
     }
     const typed = new File([file], name, { type: MIME[format] });
-    const saved = await api.upload<Item>(`/items/${item.id}/file?name=${encodeURIComponent(name)}`, typed, () => {}, 'PUT');
+    const saved = await api.upload<Item>(
+      `/items/${item.id}/file?name=${encodeURIComponent(name)}`,
+      typed,
+      () => {},
+      'PUT'
+    );
     useStore.setState((state) => ({ items: { ...state.items, [saved.id]: saved } }));
     toast.success(`Saved to ${name}`);
   } catch (error) {
@@ -197,7 +203,12 @@ export async function startWriting(item: Item) {
   } else if (choice === 'copy') {
     try {
       const blocks = await documentBlocks(item);
-      const note = await newNoteWith(item, item.title.replace(/\.(md|markdown|txt|docx)$/i, ''), 'From', blocks as PartialBlock[]);
+      const note = await newNoteWith(
+        item,
+        item.title.replace(/\.(md|markdown|txt|docx)$/i, ''),
+        'From',
+        blocks as PartialBlock[]
+      );
       if (note) {
         toast.success('A new note from the file. The file stays as it is.');
         navigateTo(itemPath(note));

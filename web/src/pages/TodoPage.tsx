@@ -6,6 +6,7 @@ import { confirmAction } from '@/components/ConfirmHost';
 import { AddTask, type AddTaskHandle } from '@/components/todo/AddTask';
 import { TaskBoard } from '@/components/todo/TaskBoard';
 import { monthTitle, MonthButtons, TaskCalendar, useCalendarMonth } from '@/components/todo/TaskCalendar';
+import { IHaveTime } from '@/components/todo/IHaveTime';
 import { Insights } from '@/components/todo/Insights';
 import { TaskMatrix } from '@/components/todo/TaskMatrix';
 import { WeeklyReview } from '@/components/todo/WeeklyReview';
@@ -214,6 +215,7 @@ function TasksView({ view }: { view: Exclude<TodoView, 'calendar' | 'matrix'> | 
         sub={head.sub}
       >
         {view === 'today' && 'planned' in page && <LoadMeter planned={page.planned ?? 0} capacity={capacity} />}
+        {view === 'today' && <IHaveTime day={day} />}
         {view === 'upcoming' && (
           <ViewSwitch
             value={upcomingAs}

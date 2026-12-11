@@ -9,6 +9,7 @@ import {
   tasksOfDoc,
   tasksOfFolder,
   checklistProgress,
+  pickForTime,
   todayGroups,
   weekStartOf,
 } from '../src/lib/tasks.ts';
@@ -33,6 +34,7 @@ const task = (fields: Partial<Task>): Task => ({
   repeat: null,
   links: [],
   source: null,
+  spent: 0,
   createdBy: null,
   createdAt: '',
   updatedAt: '',
@@ -124,5 +126,27 @@ test('a note and a folder find their tasks', () => {
       ],
     }),
     { done: 1, total: 2 }
+  );
+});
+
+test('I have time picks what fits, most pressing first', () => {
+  const late = task({ dueDate: '2026-12-07', estimate: 20, priority: 3 });
+  const todayP1 = task({ dueDate: DAY, estimate: 30, priority: 1 });
+  const undated = task({ estimate: 10, priority: 2 });
+  const tooLong = task({ dueDate: DAY, estimate: 90, priority: 1 });
+  const future = task({ dueDate: '2026-12-20', estimate: 5 });
+  const noEstimate = task({ dueDate: DAY });
+  const done = task({ dueDate: DAY, estimate: 5, doneAt: 'x' });
+  const all = [undated, tooLong, future, noEstimate, done, todayP1, late];
+  const half = pickForTime(all, 60, DAY);
+  assert.deepEqual(
+    half.tasks.map((t) => t.id),
+    [late.id, todayP1.id, undated.id]
+  );
+  assert.equal(half.total, 60);
+  // With 45 minutes the 30-minute task still fits after the overdue one; the next 10 does not.
+  assert.deepEqual(
+    pickForTime(all, 45, DAY).tasks.map((t) => t.id),
+    [late.id, undated.id]
   );
 });

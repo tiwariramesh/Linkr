@@ -70,9 +70,7 @@ function runs(content: unknown): ParagraphChild[] {
       const label = String(part.props?.label ?? '') || 'Linked note';
       const path = options.targetPath(String(part.props?.target ?? ''));
       return [
-        path
-          ? new ExternalHyperlink({ link: absolute(path), children: styled(label, {}, true) })
-          : new TextRun(label),
+        path ? new ExternalHyperlink({ link: absolute(path), children: styled(label, {}, true) }) : new TextRun(label),
       ];
     }
     if (part.type === 'tag') return [new TextRun(`#${String(part.props?.label ?? '')}`)];
@@ -81,16 +79,20 @@ function runs(content: unknown): ParagraphChild[] {
 }
 
 function styled(text: string, styles: Json, link = false): TextRun[] {
-  return lines(text, (line, first) => new TextRun({
-    text: line,
-    break: first ? 0 : 1,
-    bold: !!styles.bold,
-    italics: !!styles.italic,
-    underline: styles.underline || link ? {} : undefined,
-    strike: !!styles.strike,
-    ...(styles.code ? { font: MONO, shading: { type: ShadingType.CLEAR, fill: CODE_FILL, color: 'auto' } } : {}),
-    ...(link ? { color: '0563C1' } : {}),
-  }));
+  return lines(
+    text,
+    (line, first) =>
+      new TextRun({
+        text: line,
+        break: first ? 0 : 1,
+        bold: !!styles.bold,
+        italics: !!styles.italic,
+        underline: styles.underline || link ? {} : undefined,
+        strike: !!styles.strike,
+        ...(styles.code ? { font: MONO, shading: { type: ShadingType.CLEAR, fill: CODE_FILL, color: 'auto' } } : {}),
+        ...(link ? { color: '0563C1' } : {}),
+      })
+  );
 }
 
 // Images go in as PNG (Word can't read WebP or SVG), no wider than the page.
@@ -214,10 +216,16 @@ export async function blocksDocx(blocks: unknown[], given: DocxOptions): Promise
               indent,
               children: image
                 ? [image]
-                : [new ExternalHyperlink({ link: absolute(String(props.url || '#')), children: styled(String(props.name || 'Image'), {}, true) })],
+                : [
+                    new ExternalHyperlink({
+                      link: absolute(String(props.url || '#')),
+                      children: styled(String(props.name || 'Image'), {}, true),
+                    }),
+                  ],
             })
           );
-          if (props.caption) into.push(new Paragraph({ children: [new TextRun({ text: String(props.caption), italics: true })] }));
+          if (props.caption)
+            into.push(new Paragraph({ children: [new TextRun({ text: String(props.caption), italics: true })] }));
           break;
         }
         case 'file':
@@ -243,13 +251,17 @@ export async function blocksDocx(blocks: unknown[], given: DocxOptions): Promise
             into.push(
               new Paragraph({
                 indent,
-                children: [new ExternalHyperlink({ link: absolute(path), children: styled('Embedded from Linkr', {}, true) })],
+                children: [
+                  new ExternalHyperlink({ link: absolute(path), children: styled('Embedded from Linkr', {}, true) }),
+                ],
               })
             );
           break;
         }
         case 'divider':
-          into.push(new Paragraph({ border: { bottom: { style: BorderStyle.SINGLE, size: 6, color: 'D0D7DE', space: 1 } } }));
+          into.push(
+            new Paragraph({ border: { bottom: { style: BorderStyle.SINGLE, size: 6, color: 'D0D7DE', space: 1 } } })
+          );
           break;
         default:
           into.push(new Paragraph({ indent, children: runs(block.content) }));

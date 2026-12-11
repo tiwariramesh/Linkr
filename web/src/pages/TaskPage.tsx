@@ -2,6 +2,8 @@ import { Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useParams } from 'react-router';
 import { useShallow } from 'zustand/react/shallow';
+import { FocusCard } from '@/components/todo/FocusTimer';
+import { TaskActivity } from '@/components/todo/TaskActivity';
 import { TaskChecklist } from '@/components/todo/TaskChecklist';
 import { AddLinkButton, LinkedCard, TaskLinkChip, taskTargets } from '@/components/todo/TaskLinks';
 import { dueTone, PRIORITY_TEXT, TaskCheck } from '@/components/todo/TaskParts';
@@ -79,9 +81,11 @@ export function TaskPage() {
             <h2 className="text-muted-foreground text-xs font-semibold tracking-wide uppercase">Notes</h2>
             <NotesField key={`notes-${task.id}`} task={task} canEdit={canEdit} />
           </section>
+          <TaskActivity task={task} />
         </div>
         <aside className="flex flex-col gap-4">
           <Details task={task} canEdit={canEdit} />
+          <FocusCard task={task} canEdit={canEdit} />
           <Backlinks task={task} />
           {canEdit && (
             <Button
@@ -370,6 +374,20 @@ function Details({ task, canEdit }: { task: Task; canEdit: boolean }) {
         />
         <span className="text-muted-foreground shrink-0 text-xs">min</span>
       </Row>
+      {task.spent > 0 && (
+        <Row label="Spent">
+          <span className="font-mono text-sm tabular-nums">{durationLabel(task.spent)}</span>
+          {task.estimate !== null && (
+            <Pill tone={task.spent > task.estimate ? 'warn' : 'ok'} size="sm">
+              {task.spent > task.estimate
+                ? `${durationLabel(task.spent - task.estimate)} over`
+                : task.spent === task.estimate
+                  ? 'On estimate'
+                  : `${durationLabel(task.estimate - task.spent)} left`}
+            </Pill>
+          )}
+        </Row>
+      )}
       <Row label="Repeat" htmlFor="task-repeat">
         <ICONS.repeat className="text-muted-foreground size-4 shrink-0" strokeWidth={ICON_STROKE} />
         <select

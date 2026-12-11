@@ -538,6 +538,39 @@ export const noteBlockAttrs = sqliteTable(
 
 // Append-only change log. Devices sync by asking for everything after the last `seq` they saw;
 // later phases read it for activity history.
+// What happened to a task, for its activity log (2.7). Kept with the task and deleted with it.
+export const TASK_EVENT_KINDS = [
+  'created',
+  'done',
+  'reopened',
+  'due',
+  'priority',
+  'list',
+  'renamed',
+  'repeat',
+  'step',
+  'focus',
+] as const;
+export type TaskEventKind = (typeof TASK_EVENT_KINDS)[number];
+
+export const taskEvents = sqliteTable(
+  'task_events',
+  {
+    id: text('id').primaryKey(),
+    spaceId: text('space_id')
+      .notNull()
+      .references(() => spaces.id, { onDelete: 'cascade' }),
+    taskId: text('task_id')
+      .notNull()
+      .references(() => tasks.id, { onDelete: 'cascade' }),
+    actorId: text('actor_id').references(() => user.id, { onDelete: 'set null' }),
+    kind: text('kind', { enum: TASK_EVENT_KINDS }).notNull(),
+    detail: text('detail', { mode: 'json' }).$type<Record<string, unknown>>().notNull().default({}),
+    at: text('at').notNull(),
+  },
+  (t) => [index('task_events_task_idx').on(t.taskId, t.at)]
+);
+
 export const changes = sqliteTable(
   'changes',
   {
@@ -604,6 +637,8 @@ export const tasks = sqliteTable(
     links: text('links', { mode: 'json' }).$type<string[]>().notNull().default([]),
     // The note (or a folder's session notes) the task was written in, as a target.
     source: text('source'),
+    // 2.7: minutes of focus logged against it.
+    spent: integer('spent').notNull().default(0),
     createdBy: text('created_by').references(() => user.id, { onDelete: 'set null' }),
     createdAt: text('created_at').notNull(),
     updatedAt: text('updated_at').notNull(),

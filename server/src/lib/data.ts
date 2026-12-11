@@ -140,6 +140,7 @@ export const taskWire = (task: TaskRow) => ({
   repeat: task.repeat,
   links: task.links,
   source: task.source,
+  spent: task.spent,
   createdBy: task.createdBy,
   createdAt: task.createdAt,
   updatedAt: task.updatedAt,

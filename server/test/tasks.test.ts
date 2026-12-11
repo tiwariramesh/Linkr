@@ -196,6 +196,48 @@ describe('To-do: tasks and lists', () => {
     );
   });
 
+  test('a task keeps an activity log and counts focus time', async () => {
+    const ada = await signUp('ada');
+    const list = (await ada.call('POST', '/api/task-lists', { spaceId: ada.spaceId, title: 'Errands' })).body;
+    const task = (
+      await ada.call('POST', '/api/tasks', {
+        spaceId: ada.spaceId,
+        title: 'Plan the trip',
+        dueDate: '2026-12-14',
+        checklist: [{ id: 's1', text: 'Book trains', done: false }],
+      })
+    ).body;
+    assert.equal(task.spent, 0);
+    await ada.call('PATCH', `/api/tasks/${task.id}`, {
+      title: 'Plan the Kyoto trip',
+      dueDate: '2026-12-15',
+      priority: 2,
+      listId: list.id,
+      checklist: [{ id: 's1', text: 'Book trains', done: true }],
+      notes: 'Notes are not news',
+    });
+    await ada.call('PATCH', `/api/tasks/${task.id}`, { done: true });
+    const focused = await ada.call('POST', `/api/tasks/${task.id}/focus`, { minutes: 25 });
+    assert.equal(focused.status, 200, JSON.stringify(focused.body));
+    assert.equal((await ada.call('POST', `/api/tasks/${task.id}/focus`, { minutes: 5 })).body.spent, 30);
+    assert.equal((await ada.call('POST', `/api/tasks/${task.id}/focus`, { minutes: 0 })).status, 422);
+
+    const events = (await ada.call('GET', `/api/tasks/${task.id}/events`)).body as {
+      kind: string;
+      detail: Record<string, unknown>;
+      actorName: string;
+    }[];
+    const kinds = events.map((event) => event.kind).reverse();
+    assert.deepEqual(kinds, ['created', 'renamed', 'due', 'priority', 'list', 'step', 'done', 'focus', 'focus']);
+    assert.deepEqual(events.find((e) => e.kind === 'due')!.detail, { from: '2026-12-14', to: '2026-12-15' });
+    assert.equal(events[0].actorName, 'ada');
+
+    // Someone outside the space can't read the log or log time.
+    const eve = await signUp('eve');
+    assert.ok([403, 404].includes((await eve.call('GET', `/api/tasks/${task.id}/events`)).status));
+    assert.ok([403, 404].includes((await eve.call('POST', `/api/tasks/${task.id}/focus`, { minutes: 5 })).status));
+  });
+
   test('deleting a list moves its tasks to the inbox', async () => {
     const uma = await signUp('uma');
     const list = (await uma.call('POST', '/api/task-lists', { spaceId: uma.spaceId, title: 'Errands' })).body;

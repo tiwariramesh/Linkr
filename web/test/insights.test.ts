@@ -22,6 +22,7 @@ const task = (fields: Partial<Task>): Task => ({
   repeat: null,
   links: [],
   source: null,
+  spent: 0,
   createdBy: null,
   createdAt: '',
   updatedAt: '',

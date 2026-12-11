@@ -24,6 +24,7 @@ import { Sidebar } from '@/components/shell/Sidebar';
 import { useAddTask } from '@/store/addTask';
 import { SidebarRail } from '@/components/shell/SidebarRail';
 import { StatusBar } from '@/components/shell/StatusBar';
+import { FocusChip } from '@/components/todo/FocusTimer';
 import { FullScreen } from '@/components/workspace/FullScreen';
 import { Workspace } from '@/components/workspace/Workspace';
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
@@ -304,11 +305,12 @@ export function AppShell() {
         {/* Slides away in full screen; phones leave it out. */}
         <div
           className={cn(
-            'hidden shrink-0 flex-col transition-[opacity,translate,display] transition-discrete ease-(--ease-out-soft) starting:translate-y-2 starting:opacity-0 md:flex',
+            'relative hidden shrink-0 flex-col transition-[opacity,translate,display] transition-discrete ease-(--ease-out-soft) starting:translate-y-2 starting:opacity-0 md:flex',
             focusMode ? 'translate-y-2 opacity-0 duration-180 md:hidden' : 'duration-160'
           )}
         >
           <StatusBar />
+          <FocusChip />
         </div>
       </div>
       <FullScreen />

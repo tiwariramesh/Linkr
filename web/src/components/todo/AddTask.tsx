@@ -65,6 +65,7 @@ export const AddTask = forwardRef<
     repeat: parsed.repeat,
     links: [],
     source: defaults.source ?? null,
+    spent: 0,
     createdBy: null,
     createdAt: '',
     updatedAt: '',

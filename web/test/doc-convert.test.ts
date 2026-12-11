@@ -30,13 +30,13 @@ Object.defineProperty(window.HTMLInputElement.prototype, 'checked', {
 });
 const g = globalThis as Record<string, unknown>;
 for (const key of ['window', 'document', 'DOMParser', 'Node', 'HTMLElement', 'Element', 'DocumentFragment', 'Text']) {
-  if (key === 'window' || key === 'document' || !(key in g)) g[key] = key === 'window' ? window : (window as never)[key];
+  if (key === 'window' || key === 'document' || !(key in g))
+    g[key] = key === 'window' ? window : (window as never)[key];
 }
 
 const { BlockNoteEditor } = await import('@blocknote/core');
-const { docxToHtml, finishBlocks, markdownToHtml, prepareForBlocks, textToHtml } = await import(
-  '../src/lib/doc-convert.ts'
-);
+const { docxToHtml, finishBlocks, markdownToHtml, prepareForBlocks, textToHtml } =
+  await import('../src/lib/doc-convert.ts');
 const { blocksDocx } = await import('../src/lib/docx-write.ts');
 
 type B = { type: string; props: Record<string, unknown>; content: unknown; children: B[] };
@@ -93,7 +93,9 @@ async function fixtureDocx() {
                   new TableCell({ children: [new Paragraph('50 ml')] }),
                 ],
               }),
-              new TableRow({ children: [new TableCell({ columnSpan: 2, children: [new Paragraph('Keep at 28 °C')] })] }),
+              new TableRow({
+                children: [new TableCell({ columnSpan: 2, children: [new Paragraph('Keep at 28 °C')] })],
+              }),
             ],
           }),
           new Paragraph('After the table.'),
@@ -121,7 +123,12 @@ test('a Word file keeps its headings, paragraphs, line breaks, styles, lists and
   assert.equal(textOf(blocks[index + 1]), '');
   assert.ok(textOf(blocks[index + 2]).startsWith('Bold and underlined'));
 
-  const styled = blocks[index + 2].content as { type: string; text?: string; styles?: Record<string, boolean>; href?: string }[];
+  const styled = blocks[index + 2].content as {
+    type: string;
+    text?: string;
+    styles?: Record<string, boolean>;
+    href?: string;
+  }[];
   assert.ok(styled.some((part) => part.text === 'Bold' && part.styles?.bold));
   assert.ok(styled.some((part) => part.text === 'underlined' && part.styles?.underline));
   assert.ok(styled.some((part) => part.text === 'italic' && part.styles?.italic));
@@ -131,13 +138,19 @@ test('a Word file keeps its headings, paragraphs, line breaks, styles, lists and
   assert.deepEqual(bullets.map(textOf), ['Petri dishes', 'E3 medium']);
   assert.equal(bullets[0].children[0]?.type, 'bulletListItem', 'the nested item is a child');
   assert.equal(textOf(bullets[0].children[0]), 'Six of them');
-  assert.deepEqual(blocks.filter((b) => b.type === 'numberedListItem').map(textOf), ['Fill the dishes', 'Add the embryos']);
+  assert.deepEqual(blocks.filter((b) => b.type === 'numberedListItem').map(textOf), [
+    'Fill the dishes',
+    'Add the embryos',
+  ]);
 
   const table = flat(blocks).find((b) => b.type === 'table');
   assert.ok(table, 'the table is a table block');
   const rows = rowsOf(table);
   assert.equal(rows.length, 3);
-  assert.deepEqual(rows[1].cells.map((cell) => cell.content.map((p) => p.text).join('')), ['E3 medium', '50 ml']);
+  assert.deepEqual(
+    rows[1].cells.map((cell) => cell.content.map((p) => p.text).join('')),
+    ['E3 medium', '50 ml']
+  );
   assert.equal(rows[2].cells[0].props.colspan, 2, 'the merged cell keeps its span');
   assert.equal(textOf(blocks.at(-1)!), 'After the table.');
 });

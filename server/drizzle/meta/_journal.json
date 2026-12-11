@@ -120,6 +120,13 @@
       "when": 1795600000017,
       "tag": "0017_task_details",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "6",
+      "when": 1795600000018,
+      "tag": "0018_task_activity",
+      "breakpoints": true
     }
   ]
 }

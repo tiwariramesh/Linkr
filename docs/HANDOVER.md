@@ -21,13 +21,14 @@ This file is for the next Claude session working on Linkr. It joins two plans th
 
 Two sessions worked on 2.0 in parallel:
 
-| | Session A (Documents copy) | Session B (OneDrive copy) |
-|---|---|---|
-| Built | "2.0 first build" `87c2b2f`, merged as `6062db3` on 8 Dec | Phases 2.3, 2.4 and 2.5 on branch `2.3`, then 2.6 |
-| Data model | Migration 0016 tasks/task_lists: `duration_min`, links as objects, hex list colours, prefs `dayMinutes`/`quickMinutes` | Its own 0016, plus 0017 |
-| Mockup work | Badges screen, plain cards with no cursor glow, one badge/chip box (artifact version 5) | Built screens from the same mockup |
+|             | Session A (Documents copy)                                                                                             | Session B (OneDrive copy)                         |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| Built       | "2.0 first build" `87c2b2f`, merged as `6062db3` on 8 Dec                                                              | Phases 2.3, 2.4 and 2.5 on branch `2.3`, then 2.6 |
+| Data model  | Migration 0016 tasks/task_lists: `duration_min`, links as objects, hex list colours, prefs `dayMinutes`/`quickMinutes` | Its own 0016, plus 0017                           |
+| Mockup work | Badges screen, plain cards with no cursor glow, one badge/chip box (artifact version 5)                                | Built screens from the same mockup                |
 
 On 11 Dec the user chose to merge the two (`d30c6f9`):
+
 - Session B's newer To-do code was kept.
 - **Migration 0017** upgrades databases from the 2.0 first build:
   - `duration_min` becomes `estimate`
@@ -37,12 +38,14 @@ On 11 Dec the user chose to merge the two (`d30c6f9`):
 - Most of Session A's 2.0 UI (TodoPage, TodoNav, `parts.tsx`, AddTaskDialog, Session A's HomePage) was replaced by Session B's components. If you find leftovers, check whether they are still imported before you edit them.
 
 **Stale material:**
+
 - The browser test `c24-todo.mjs` in Session A's scratchpad expects the old fields (`durationMin`, the "I have time" button, hex colours). Don't trust it; write new checks against main.
 - Session A's memory (`linkr-project.md`) listed Board, Matrix, Calendar and the other screens as "still to build". That is out of date, because 2.4–2.6 built them.
 
 ## What is on main now (2.0.0, unreleased)
 
 **To-do mode** (built in 2.3–2.5)
+
 - A To-do / Notes switch. To-do can be switched off in Settings.
 - Tasks and task lists per space, synced live. Deleting a list moves its tasks to the Inbox.
 - Views: Today (overdue, quick tasks, planned load), Next 7 days (list, or a board of day columns with drag to reschedule), Inbox, All tasks (a table with filter, sort, bulk actions and pages), and coloured lists with manual drag order.
@@ -58,12 +61,14 @@ On 11 Dec the user chose to merge the two (`d30c6f9`):
 - Settings → To-do: working day, week start, quick-task length, urgent window, and "Notes and tasks".
 
 **Shared areas** (built in 2.6)
+
 - Home is shared by both modes: today's tasks by priority, load against the working day, stat cards, recent notes, upcoming sessions and tasks, a focus chart, and open tasks whose linked note changed.
 - Insights (week, month, quarter) and Weekly review. Saved reviews go to Notes → Reviews.
 - The sidebar has Search and Home at the top, with To-do and Notes tabs.
 - Split screen is switched off with the `SPLIT_PANES` flag; "open beside" now opens a new tab.
 
 **Design system**
+
 - Geist and Geist Mono with zinc neutrals (see `design/tokens.md`).
 - `web/src/components/ui/badges.tsx` has status, priority, date, progress, trend, counter, tag, type, link chip, avatars and kbd. `stat-card.tsx` and `charts/ColumnChart.tsx` are also there.
 - Status colour tokens appear on the style guide.
@@ -71,6 +76,7 @@ On 11 Dec the user chose to merge the two (`d30c6f9`):
 **Settings:** Profile (display name, `PATCH /me/name`) and Spaces and members now live inside Settings.
 
 **Carried over from 1.0.0**
+
 - Sign-in look A, `/terms` and `/privacy`.
 - Optional Google sign-in (`GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`).
 - Per-account lockout.
@@ -87,9 +93,7 @@ Ordered by what the user asked for most recently. Confirm the order with the use
 2. **Finish 2.0:**
    - Itinerary view
    - Notifications page and bell popover
-   - Focus timer
-   - Task activity log
-   - "I have time": in the first build, but not carried over
+   - ~~Focus timer~~, ~~task activity log~~ and ~~"I have time"~~: done in Phase 2.7 (migration 0018: `tasks.spent` and the `task_events` table)
    - Typing `[ ]` in a note converts it to a task
    - "Run again" copies a session's tasks
 3. **Release 2.0.0:**

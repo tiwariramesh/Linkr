@@ -126,7 +126,9 @@ export function finishBlocks<T extends AnyBlock>(blocks: T[]): T[] {
   const strip = (content: unknown) =>
     Array.isArray(content)
       ? (content as { type: string; text?: string }[])
-          .map((part) => (part.type === 'text' && part.text ? { ...part, text: part.text.replaceAll(EMPTY_PARAGRAPH, '') } : part))
+          .map((part) =>
+            part.type === 'text' && part.text ? { ...part, text: part.text.replaceAll(EMPTY_PARAGRAPH, '') } : part
+          )
           .filter((part) => part.type !== 'text' || part.text)
       : content;
   return blocks.map((block) => ({

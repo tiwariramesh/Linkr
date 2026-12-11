@@ -43,6 +43,7 @@ export async function createTask(input: NewTask): Promise<Task | undefined> {
     repeat: input.repeat ?? null,
     links: input.links ?? [],
     source: input.source ?? null,
+    spent: 0,
     position: generateKeyBetween(lastPosition(Object.values(tasks).filter((row) => row.listId === listId)), null),
     createdBy: user?.id ?? null,
     createdAt: now,
