@@ -123,29 +123,62 @@ export function SettingsDialogShell<Id extends string>({
   );
 }
 
-// A titled group of rows (or free content) inside a section: a heading, then rows divided by
-// hairlines, as in the mockups' settings pages.
+// A group of settings as a card (the mockup's Spaces screen): a header with the title, a line on
+// what it's for and an optional action on the right, then rows divided by hairlines (or free
+// content, given a className), and an optional footer.
 export function SettingsGroup({
   title,
   description,
+  action,
+  footer,
+  tone,
   children,
   className,
 }: {
   title?: string;
   description?: ReactNode;
-  children: ReactNode;
+  action?: ReactNode;
+  footer?: ReactNode;
+  tone?: 'destructive';
+  children?: ReactNode;
   className?: string;
 }) {
   return (
-    <section className="mt-9 first:mt-0">
-      {(title || description) && (
-        <div className="mb-1">
-          {title && <h2 className="text-[15px] font-semibold tracking-tight">{title}</h2>}
-          {description && <p className="text-muted-foreground mt-0.5 text-[13px]">{description}</p>}
+    <section className="bg-card mt-4 overflow-hidden rounded-xl border shadow-xs first:mt-0">
+      {(title || description || action) && (
+        <header className="flex items-start gap-3 px-5 pt-4">
+          <div className="min-w-0 flex-1">
+            {title && (
+              <h2
+                className={cn(
+                  'text-[14.5px] font-semibold tracking-tight',
+                  tone === 'destructive' && 'text-destructive'
+                )}
+              >
+                {title}
+              </h2>
+            )}
+            {description && <p className="text-muted-foreground mt-0.5 text-[13px]">{description}</p>}
+          </div>
+          {action}
+        </header>
+      )}
+      {children && (
+        <div
+          className={cn(
+            'px-5',
+            className ?? 'divide-y [&>*:last-child]:border-b-0',
+            !title && !description && !action && !className && 'pt-0'
+          )}
+        >
+          {children}
         </div>
       )}
-      {/* Rows are divided by hairlines; a className (free content) replaces that. */}
-      <div className={cn(className ?? 'divide-y [&>*:last-child]:border-b-0')}>{children}</div>
+      {footer && (
+        <footer className="text-muted-foreground flex items-center gap-2 border-t px-5 py-2.5 text-[12.5px]">
+          {footer}
+        </footer>
+      )}
     </section>
   );
 }
@@ -168,7 +201,7 @@ export function SettingsRow({
   return (
     <div
       className={cn(
-        'grid gap-x-6 gap-y-3 py-4',
+        'grid gap-x-6 gap-y-3 py-3.5',
         stacked ? 'grid-cols-1' : 'items-center md:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]'
       )}
     >

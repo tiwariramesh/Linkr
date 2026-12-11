@@ -54,8 +54,7 @@ export function NotesImport({ onDone }: { onDone: () => void }) {
       setReport(null);
       try {
         const m = await import('@/lib/vault-import');
-        const vault =
-          mode === 'zip' ? await m.filesFromZip(files[0]) : m.filesFromPicker(files);
+        const vault = mode === 'zip' ? await m.filesFromZip(files[0]) : m.filesFromPicker(files);
         const described = m.describeVault(vault, mode === 'zip' ? files[0].name : 'Imported notes');
         if (!described.noteCount) {
           toast.error('No Markdown notes (.md files) found there');
@@ -108,7 +107,9 @@ export function NotesImport({ onDone }: { onDone: () => void }) {
         <>
           <p className="text-sm">
             <strong>{picked.name}</strong>: {picked.noteCount} {picked.noteCount === 1 ? 'note' : 'notes'}
-            {picked.otherCount ? `, ${picked.otherCount} other files (images and attachments the notes use come too)` : ''}
+            {picked.otherCount
+              ? `, ${picked.otherCount} other files (images and attachments the notes use come too)`
+              : ''}
           </p>
           <div className="grid gap-1.5">
             <Label>Into</Label>
@@ -151,8 +152,8 @@ export function NotesImport({ onDone }: { onDone: () => void }) {
       {report && (
         <div className="grid gap-2 rounded-lg border p-3 text-sm" data-import-report>
           <p>
-            Imported {report.notes} notes, {report.folders} folders, {report.attachments} attachments and{' '}
-            {report.tags} new tags, with {report.links} links between them.
+            Imported {report.notes} notes, {report.folders} folders, {report.attachments} attachments and {report.tags}{' '}
+            new tags, with {report.links} links between them.
           </p>
           {report.unresolved.length > 0 && (
             <details>

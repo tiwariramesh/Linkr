@@ -85,7 +85,10 @@ export const editItem = (id: string | null) => useUi.setState({ editingItemId: i
 export function openSettings(section: SettingsSection = 'profile') {
   void Promise.all([import('@/lib/navigation'), import('@/store/store')]).then(([navigation, store]) => {
     const spaceId = store.useStore.getState().spaceId;
-    if (spaceId) navigation.navigateTo(`/s/${spaceId}/settings/${section}`);
+    if (!spaceId) return;
+    // Already in Settings: that tab moves to the section instead of a new one opening.
+    const onSettings = /\/settings(\/|$)/.test(window.location.pathname);
+    navigation.navigateTo(`/s/${spaceId}/settings/${section}`, onSettings ? { replace: true } : {});
   });
 }
 export const askMoveItems = (ids: string[] | null) => useUi.setState({ movingItemIds: ids });

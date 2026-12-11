@@ -1,9 +1,9 @@
-import { toast } from 'sonner';
 import { useShallow } from 'zustand/react/shallow';
 import { Switch } from '@/components/ui/switch';
 import { useStore } from '@/store/store';
 import { SettingsGroup, SettingsRow } from '@/components/settings/SettingsLayout';
-import { setNotifyPrefs, setTodoPrefs, useNotifyPrefs, useTodoPrefs, type TodoPrefs } from '@/lib/features';
+import type { TodoPrefs } from '@/lib/features';
+import { draftNotify, draftTodo, useDraftNotify, useDraftTodo } from '@/store/settingsDraft';
 import { FeatureRow } from '@/components/settings/SettingsSections';
 import { durationLabel } from '@/lib/task-dates';
 import { cn } from '@/lib/utils';
@@ -15,16 +15,17 @@ const CAPACITIES = [120, 180, 240, 300, 360, 420, 480, 540, 600];
 const QUICK = [2, 5, 10, 15, 30];
 const URGENT = [0, 1, 2, 3, 5, 7];
 
-async function save(patch: Partial<TodoPrefs>) {
-  if (!(await setTodoPrefs(patch))) toast.error('Couldn’t save that. Try again.');
+// Changes wait for Save changes (store/settingsDraft.ts).
+function save(patch: Partial<TodoPrefs>) {
+  draftTodo(patch);
 }
 
 const field =
   'border-input bg-background h-8 min-w-36 rounded-md border px-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30';
 
 export function TodoSettings() {
-  const prefs = useTodoPrefs();
-  const notify = useNotifyPrefs();
+  const prefs = useDraftTodo();
+  const notify = useDraftNotify();
   const lists = useStore(
     useShallow((state) => Object.values(state.taskLists).sort((a, b) => (a.position < b.position ? -1 : 1)))
   );
@@ -165,7 +166,7 @@ export function TodoSettings() {
           <Switch
             id="todo-review-reminder"
             checked={notify.review}
-            onCheckedChange={(checked) => void setNotifyPrefs({ review: checked })}
+            onCheckedChange={(checked) => draftNotify({ review: checked })}
           />
         </SettingsRow>
         <SettingsRow

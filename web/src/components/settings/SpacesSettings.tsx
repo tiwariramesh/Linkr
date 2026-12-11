@@ -8,12 +8,12 @@ import { AvatarStack, Pill, personLook } from '@/components/ui/badges';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { Panel } from '@/components/ui/stat-card';
 import { COLORS } from '@/lib/colors';
 import { useFeature } from '@/lib/features';
 import type { Space } from '@/lib/types';
 import { cn } from '@/lib/utils';
-import { createSpace, openSpace, updateSpace, useStore } from '@/store/store';
+import { draftSpace, useDraftSpace } from '@/store/settingsDraft';
+import { createSpace, openSpace, useStore } from '@/store/store';
 
 // Settings > Spaces and members (2.9), as in the mockup: a tab for each space; its card (name, type,
 // what it shows, public links), its members and pending invitations, and leaving or deleting it.
@@ -34,8 +34,8 @@ export function SpacesSettings() {
   const isOpen = space.id === openId;
 
   return (
-    <div className="flex flex-col gap-5">
-      <div className="flex flex-wrap items-center gap-3">
+    <div>
+      <div className="mb-4 flex flex-wrap items-center gap-3">
         <div
           role="tablist"
           aria-label="Spaces"
@@ -64,7 +64,7 @@ export function SpacesSettings() {
 
       <SpaceCard key={space.id} space={space} isOpen={isOpen} />
 
-      <Panel
+      <SettingsGroup
         title="Members"
         description={
           space.kind === 'personal'
@@ -80,12 +80,12 @@ export function SpacesSettings() {
           ) : undefined
         }
       >
-        {space.kind === 'personal' ? (
-          <p className="text-muted-foreground text-sm">Only you.</p>
-        ) : (
-          <MembersSection key={space.id} space={space} />
+        {space.kind !== 'personal' && (
+          <div className="py-4">
+            <MembersSection key={space.id} space={space} />
+          </div>
         )}
-      </Panel>
+      </SettingsGroup>
 
       {isOpen ? (
         <LinksSection />
@@ -105,22 +105,16 @@ export function SpacesSettings() {
 }
 
 // The space itself: its name, Personal or Shared, which modes it shows, and how many public links.
-function SpaceCard({ space, isOpen }: { space: Space; isOpen: boolean }) {
-  const isOwner = space.role === 'owner';
+function SpaceCard({ space: saved, isOpen }: { space: Space; isOpen: boolean }) {
+  // What's shown includes changes waiting for Save changes.
+  const space = useDraftSpace(saved);
+  const isOwner = saved.role === 'owner';
   const todoOn = useFeature('todo');
-  const [name, setName] = useState(space.name);
   const shared = useStore((state) =>
     isOpen ? Object.values(state.folders).filter((folder) => folder.shareToken && !folder.deletedAt).length : null
   );
   const shows = space.shows ?? 'both';
-  const setShows = async (next: 'both' | 'todo' | 'notes') => {
-    if (next === shows) return;
-    await updateSpace(space.id, { shows: next });
-  };
-  const saveName = (event: FormEvent) => {
-    event.preventDefault();
-    if (name.trim() && name.trim() !== space.name) void updateSpace(space.id, { name: name.trim() });
-  };
+  const setShows = (next: 'both' | 'todo' | 'notes') => draftSpace(saved, { shows: next });
   const choices = useMemo(
     () =>
       [
@@ -131,8 +125,8 @@ function SpaceCard({ space, isOpen }: { space: Space; isOpen: boolean }) {
     []
   );
   return (
-    <Panel
-      title={space.name}
+    <SettingsGroup
+      title={saved.name}
       description={
         space.kind === 'personal'
           ? `Personal space${space.primary ? ', made when you joined' : ''}. Only you.`
@@ -144,26 +138,23 @@ function SpaceCard({ space, isOpen }: { space: Space; isOpen: boolean }) {
         </Pill>
       }
     >
-      <div className="divide-y [&>*:last-child]:border-b-0">
+      <>
         <SettingsRow
           label="Name"
           help={isOwner ? 'Shown in the space switcher for everyone in it.' : 'Only an owner can rename it.'}
         >
           {isOwner ? (
-            <form onSubmit={saveName} className="w-full">
-              <Input
-                value={name}
-                aria-label="Space name"
-                maxLength={80}
-                onChange={(event) => setName(event.target.value)}
-                onBlur={(event) => event.currentTarget.form?.requestSubmit()}
-              />
-            </form>
+            <Input
+              value={space.name}
+              aria-label="Space name"
+              maxLength={80}
+              onChange={(event) => draftSpace(saved, { name: event.target.value })}
+            />
           ) : (
             <span className="text-sm">{space.name}</span>
           )}
         </SettingsRow>
-        <div className="py-4">
+        <div className="py-3.5">
           <SpaceTypeSetting
             space={space}
             onShared={() => setTimeout(() => document.getElementById('invite-login')?.focus(), 150)}
@@ -185,7 +176,7 @@ function SpaceCard({ space, isOpen }: { space: Space; isOpen: boolean }) {
                   type="button"
                   role="radio"
                   aria-checked={shows === choice.id}
-                  onClick={() => void setShows(choice.id)}
+                  onClick={() => setShows(choice.id)}
                   className={cn(
                     'text-muted-foreground hover:text-foreground h-7 rounded-md px-2.5 text-[13px] font-medium whitespace-nowrap',
                     shows === choice.id && 'bg-background text-foreground ring-border shadow-xs ring-1'
@@ -219,8 +210,8 @@ function SpaceCard({ space, isOpen }: { space: Space; isOpen: boolean }) {
                 : `${shared} ${shared === 1 ? 'folder' : 'folders'} shared, listed below`}
           </span>
         </SettingsRow>
-      </div>
-    </Panel>
+      </>
+    </SettingsGroup>
   );
 }
 

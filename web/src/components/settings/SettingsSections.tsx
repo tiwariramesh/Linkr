@@ -1,4 +1,16 @@
 import { confirmAction } from '@/components/ConfirmHost';
+import {
+  draftFeature,
+  draftMotion,
+  draftNotify,
+  draftProfile,
+  draftTheme,
+  useDraftFeature,
+  useDraftMotion,
+  useDraftNotify,
+  useDraftProfile,
+  useDraftTheme,
+} from '@/store/settingsDraft';
 import { Check, LogOut, Monitor, Moon, Puzzle, Sun, Upload } from 'lucide-react';
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { navigateTo } from '@/lib/navigation';
@@ -15,19 +27,16 @@ import { COLORS } from '@/lib/colors';
 import {
   FEATURES,
   rememberDocChoice,
-  setFeature,
-  setNotifyPrefs,
-  useNotifyPrefs,
   usePrefs,
   type DocChoice,
   type DocFormat,
   type FeatureName,
   type NotifyPrefs,
 } from '@/lib/features';
-import { setMotion, setTheme, useMotion, useTheme, type Theme } from '@/lib/theme';
+import { useMotion, type Theme } from '@/lib/theme';
 import { timeAgo } from '@/lib/format';
 import { cn } from '@/lib/utils';
-import { loadSession, logout, openSpace, useStore } from '@/store/store';
+import { logout, openSpace, useStore } from '@/store/store';
 
 // Runs a request and reports the outcome as a toast; returns whether it worked.
 async function attempt(action: () => Promise<unknown>, success: string) {
@@ -57,27 +66,9 @@ const field =
 // Profile: how you appear to people in shared spaces.
 export function ProfileSection() {
   const user = useStore((state) => state.user);
-  const [name, setName] = useState(user?.name ?? '');
-  const [username, setUsername] = useState(user?.username ?? '');
+  const { name, username } = useDraftProfile();
   const [deletePassword, setDeletePassword] = useState('');
-  const look = personLook(user?.name || user?.username || '?');
-  const changed =
-    (name.trim() && name.trim() !== (user?.name ?? '')) || (username.trim() && username.trim() !== user?.username);
-  const reset = () => {
-    setName(user?.name ?? '');
-    setUsername(user?.username ?? '');
-  };
-  const saveProfile = async (event: FormEvent) => {
-    event.preventDefault();
-    let ok = true;
-    if (name.trim() && name.trim() !== user?.name) {
-      ok = await attempt(() => api.patch('/me/name', { name: name.trim() }), 'Name saved');
-    }
-    if (ok && username.trim() && username.trim() !== user?.username) {
-      ok = await attempt(() => api.patch('/me/username', { username: username.trim() }), 'Username saved');
-    }
-    await loadSession();
-  };
+  const look = personLook(name || user?.username || '?');
   const deleteAccount = async (event: FormEvent) => {
     event.preventDefault();
     if (
@@ -95,75 +86,66 @@ export function ProfileSection() {
 
   return (
     <>
-      <form onSubmit={saveProfile}>
-        <SettingsGroup>
-          <SettingsRow label="Photo" help="Shown in shared spaces and beside what you change. Made from your name.">
-            <span
-              aria-hidden
-              className={cn(
-                'grid size-12 shrink-0 place-items-center rounded-full text-base font-semibold text-white',
-                COLORS[look.color].dot
-              )}
-            >
-              {look.initials}
-            </span>
-          </SettingsRow>
-          <SettingsRow label="Name" htmlFor="settings-name">
-            <Input
-              id="settings-name"
-              value={name}
-              maxLength={80}
-              onChange={(event) => setName(event.target.value)}
-              placeholder={user?.username}
+      <SettingsGroup title="Your details" description="Changes wait for Save changes, at the bottom.">
+        <SettingsRow label="Photo" help="Shown in shared spaces and beside what you change. Made from your name.">
+          <span
+            aria-hidden
+            className={cn(
+              'grid size-12 shrink-0 place-items-center rounded-full text-base font-semibold text-white',
+              COLORS[look.color].dot
+            )}
+          >
+            {look.initials}
+          </span>
+        </SettingsRow>
+        <SettingsRow label="Name" htmlFor="settings-name">
+          <Input
+            id="settings-name"
+            value={name}
+            maxLength={80}
+            onChange={(event) => draftProfile({ name: event.target.value })}
+            placeholder={user?.username}
+          />
+        </SettingsRow>
+        <SettingsRow label="Username" help="Others can find and invite you by it." htmlFor="settings-username">
+          <div className={cn(field, 'focus-within:border-ring focus-within:ring-ring/30 focus-within:ring-3')}>
+            <span className="text-muted-foreground">@</span>
+            <input
+              id="settings-username"
+              value={username}
+              onChange={(event) => draftProfile({ username: event.target.value })}
+              className="min-w-0 flex-1 bg-transparent outline-none"
             />
-          </SettingsRow>
-          <SettingsRow label="Username" help="Others can find and invite you by it." htmlFor="settings-username">
-            <div className={cn(field, 'focus-within:border-ring focus-within:ring-ring/30 focus-within:ring-3')}>
-              <span className="text-muted-foreground">@</span>
-              <input
-                id="settings-username"
-                value={username}
-                onChange={(event) => setUsername(event.target.value)}
-                className="min-w-0 flex-1 bg-transparent outline-none"
-              />
-            </div>
-          </SettingsRow>
-          <SettingsRow label="Email" help="Used to sign in and to be invited to spaces.">
-            <div className={cn(field, 'bg-muted/40')}>
-              <span className="min-w-0 flex-1 truncate">{user?.email}</span>
-              {user?.emailVerified ? (
-                <Pill tone="ok" size="sm" icon={Check}>
-                  Verified
-                </Pill>
-              ) : (
-                <Pill tone="muted" size="sm">
-                  Not verified
-                </Pill>
-              )}
-            </div>
-          </SettingsRow>
-          <SettingsRow label="Time zone" help="Due times and reminders follow this device’s time zone.">
-            <div className={cn(field, 'bg-muted/40')}>
-              <span className="min-w-0 flex-1 truncate">{timeZoneLabel()}</span>
-            </div>
-          </SettingsRow>
-        </SettingsGroup>
-        <div className="mt-4 flex justify-end gap-2">
-          <Button type="button" variant="ghost" disabled={!changed} onClick={reset}>
-            Cancel
-          </Button>
-          <Button type="submit" disabled={!changed}>
-            Save changes
-          </Button>
-        </div>
-      </form>
+          </div>
+        </SettingsRow>
+        <SettingsRow label="Email" help="Used to sign in and to be invited to spaces.">
+          <div className={cn(field, 'bg-muted/40')}>
+            <span className="min-w-0 flex-1 truncate">{user?.email}</span>
+            {user?.emailVerified ? (
+              <Pill tone="ok" size="sm" icon={Check}>
+                Verified
+              </Pill>
+            ) : (
+              <Pill tone="muted" size="sm">
+                Not verified
+              </Pill>
+            )}
+          </div>
+        </SettingsRow>
+        <SettingsRow label="Time zone" help="Due times and reminders follow this device’s time zone.">
+          <div className={cn(field, 'bg-muted/40')}>
+            <span className="min-w-0 flex-1 truncate">{timeZoneLabel()}</span>
+          </div>
+        </SettingsRow>
+      </SettingsGroup>
 
-      <section className="mt-10">
-        <h2 className="text-destructive text-[15px] font-semibold">Delete account</h2>
-        <p className="text-muted-foreground mt-0.5 text-[13px]">
-          Deletes your account and every space only you belong to. This can’t be undone.
-        </p>
-        <form onSubmit={deleteAccount} className="mt-3 flex max-w-md gap-2">
+      <SettingsGroup
+        title="Delete account"
+        tone="destructive"
+        description="Deletes your account and every space only you belong to. This can’t be undone."
+        className="py-4"
+      >
+        <form onSubmit={deleteAccount} className="flex max-w-md gap-2">
           <Input
             type="password"
             autoComplete="current-password"
@@ -176,7 +158,7 @@ export function ProfileSection() {
             Delete account
           </Button>
         </form>
-      </section>
+      </SettingsGroup>
     </>
   );
 }
@@ -232,8 +214,8 @@ export function SecuritySection() {
 }
 
 export function AppearanceSection() {
-  const theme = useTheme((state) => state.theme);
-  const motion = useMotion((state) => state.motion);
+  const theme = useDraftTheme();
+  const motion = useDraftMotion();
   const deviceReduces = useMotion((state) => state.deviceReduces);
   const options: [Theme, string, ReactNode][] = [
     ['light', 'Light', <Sun key="l" />],
@@ -252,7 +234,7 @@ export function AppearanceSection() {
                 role="radio"
                 aria-checked={theme === value}
                 aria-label={label}
-                onClick={() => setTheme(value)}
+                onClick={() => draftTheme(value)}
                 className={cn(
                   'text-muted-foreground flex h-7 items-center gap-1.5 rounded-md px-2.5 text-sm transition-colors duration-(--duration-fast) max-sm:h-10 max-sm:px-3 [&_svg]:size-4',
                   theme === value && 'bg-background text-foreground shadow-xs'
@@ -272,7 +254,7 @@ export function AppearanceSection() {
               : 'Short, subtle transitions. Saved on this device.'
           }
         >
-          <Select value={motion} onValueChange={(value) => setMotion(value as 'system' | 'full')}>
+          <Select value={motion} onValueChange={(value) => draftMotion(value as 'system' | 'full')}>
             <SelectTrigger size="sm" className="w-36" aria-label="Animations">
               <SelectValue />
             </SelectTrigger>
@@ -507,27 +489,19 @@ export function AboutSection() {
 // A feature switch as a settings row (features follow the account to every device).
 export function FeatureRow({ name }: { name: FeatureName }) {
   const feature = FEATURES.find((f) => f.name === name)!;
-  const on = usePrefs((state) => state.features[name] ?? feature.default);
+  const on = useDraftFeature(name);
   const id = `feature-${name}`;
   return (
     <SettingsRow label={feature.label} help={feature.description} htmlFor={id}>
-      <Switch
-        id={id}
-        checked={on}
-        onCheckedChange={async (value) => {
-          if (!(await setFeature(name, value))) toast.error('Couldn’t save that. Try again.');
-        }}
-      />
+      <Switch id={id} checked={on} onCheckedChange={(value) => draftFeature(name, value)} />
     </SettingsRow>
   );
 }
 
 // Notifications: what you're told about, beyond invitations and things sent to you.
 export function NotificationsSection() {
-  const prefs = useNotifyPrefs();
-  const save = async (patch: Partial<NotifyPrefs>) => {
-    if (!(await setNotifyPrefs(patch))) toast.error('Couldn’t save that. Try again.');
-  };
+  const prefs = useDraftNotify();
+  const save = (patch: Partial<NotifyPrefs>) => draftNotify(patch);
   const rows: { key: keyof NotifyPrefs; label: string; help: string }[] = [
     {
       key: 'noteChanged',
@@ -556,7 +530,7 @@ export function NotificationsSection() {
             <Switch
               id={`notify-${row.key}`}
               checked={prefs[row.key]}
-              onCheckedChange={(on) => void save({ [row.key]: on })}
+              onCheckedChange={(on) => save({ [row.key]: on })}
             />
           </SettingsRow>
         ))}
