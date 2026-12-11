@@ -1,0 +1,171 @@
+// End-to-end API tests: starts a real server on a throwaway database and talks to it over HTTP.
+import assert from 'node:assert/strict';
+import { spawn, type ChildProcess } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { after, before, describe, test } from 'node:test';
+
+const PORT = 18000 + Math.floor(Math.random() * 1000);
+const BASE = `http://127.0.0.1:${PORT}`;
+const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'linkr-test-'));
+let server: ChildProcess;
+
+before(async () => {
+  server = spawn(process.execPath, ['src/index.ts'], {
+    cwd: path.resolve(import.meta.dirname, '..'),
+    env: {
+      ...process.env,
+      PORT: String(PORT),
+      DATA_DIR: dataDir,
+      REGISTRATION: 'open',
+      MAX_UPLOAD_MB: '1',
+      AI_LOCAL_MODELS: 'everyone',
+      // Note history folds saves into one version per window; short here so tests can see it end.
+      NOTE_HISTORY_WINDOW_MS: '1500',
+    },
+    stdio: 'ignore',
+  });
+  // Generous: first start on Windows can be slow while antivirus scans freshly loaded files.
+  for (let i = 0; i < 600; i++) {
+    try {
+      if ((await fetch(`${BASE}/api/app-info`)).ok) return;
+    } catch {
+      // not up yet
+    }
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  throw new Error('Server did not start');
+});
+
+after(async () => {
+  // Windows keeps the database file locked until the process has actually exited.
+  const exited = new Promise((resolve) => server.once('exit', resolve));
+  server.kill();
+  await exited;
+  fs.rmSync(dataDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+});
+
+// A signed-in client that keeps its session cookie. Each one appears to come from its own address,
+// so the sign-in rate limit (per address) doesn't trip as the suite grows.
+let clients = 0;
+async function signUp(name: string) {
+  let cookie = '';
+  const address = `203.0.113.${++clients}`;
+  const call = async (method: string, url: string, body?: unknown) => {
+    const response = await fetch(BASE + url, {
+      method,
+      headers: { 'content-type': 'application/json', cookie, 'x-forwarded-for': address },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    const setCookies = response.headers.getSetCookie();
+    if (setCookies.length) cookie = setCookies.map((c) => c.split(';')[0]).join('; ');
+    const text = await response.text();
+    return { status: response.status, body: text ? JSON.parse(text) : null };
+  };
+  // Raw bodies (uploads) and raw responses (downloads).
+  const send = async (method: string, url: string, body?: Buffer, type?: string, headers?: Record<string, string>) => {
+    const response = await fetch(BASE + url, {
+      method,
+      headers: { cookie, ...(type ? { 'content-type': type } : {}), ...headers },
+      body: body ? new Uint8Array(body) : undefined,
+    });
+    const bytes = Buffer.from(await response.arrayBuffer());
+    const json = response.headers.get('content-type')?.includes('json') ? JSON.parse(bytes.toString()) : null;
+    return { status: response.status, headers: response.headers, bytes, body: json };
+  };
+  const registered = await call('POST', '/api/auth/register', {
+    username: name,
+    email: `${name}@example.com`,
+    password: 'password123',
+  });
+  assert.equal(registered.status, 201, JSON.stringify(registered.body));
+  const me = await call('GET', '/api/me');
+  return { call, send, user: me.body.user, spaceId: me.body.spaces[0].id as string, spaces: me.body.spaces };
+}
+
+type TaskRow = { id: string; title: string; listId: string | null; doneAt: string | null; dueTime: string | null };
+
+describe('To-do: tasks and lists', () => {
+  test('a task is made, edited, ticked and deleted, and syncs to other devices', async () => {
+    const tia = await signUp('tia');
+    const before = (await tia.call('GET', `/api/spaces/${tia.spaceId}/snapshot`)).body;
+    assert.deepEqual([before.tasks, before.taskLists], [[], []]);
+
+    const list = (
+      await tia.call('POST', '/api/task-lists', { spaceId: tia.spaceId, title: 'Kyoto trip', color: 'orange' })
+    ).body;
+    const made = await tia.call('POST', '/api/tasks', {
+      spaceId: tia.spaceId,
+      title: '  Book the ryokan ',
+      listId: list.id,
+      priority: 2,
+      dueDate: '2026-12-14',
+      dueTime: '09:30',
+      estimate: 20,
+    });
+    assert.equal(made.status, 201, JSON.stringify(made.body));
+    assert.equal(made.body.title, 'Book the ryokan');
+    assert.equal(made.body.doneAt, null);
+
+    const done = (await tia.call('PATCH', `/api/tasks/${made.body.id}`, { done: true })).body;
+    assert.ok(done.doneAt);
+    // Ticking again keeps the first time; unticking clears it.
+    assert.equal((await tia.call('PATCH', `/api/tasks/${made.body.id}`, { done: true })).body.doneAt, done.doneAt);
+    assert.equal((await tia.call('PATCH', `/api/tasks/${made.body.id}`, { done: false })).body.doneAt, null);
+    // Clearing the day clears its time.
+    const undated = (await tia.call('PATCH', `/api/tasks/${made.body.id}`, { dueDate: null })).body;
+    assert.deepEqual([undated.dueDate, undated.dueTime], [null, null]);
+
+    const changes = (await tia.call('GET', `/api/spaces/${tia.spaceId}/changes?since=${before.seq}`)).body;
+    assert.deepEqual(
+      changes.tasks.map((t: TaskRow) => t.id),
+      [made.body.id]
+    );
+    assert.equal(changes.taskLists[0].title, 'Kyoto trip');
+
+    assert.equal((await tia.call('DELETE', `/api/tasks/${made.body.id}`)).status, 204);
+    const after = (await tia.call('GET', `/api/spaces/${tia.spaceId}/changes?since=${changes.seq}`)).body;
+    assert.deepEqual(after.deleted.tasks, [made.body.id]);
+  });
+
+  test('deleting a list moves its tasks to the inbox', async () => {
+    const uma = await signUp('uma');
+    const list = (await uma.call('POST', '/api/task-lists', { spaceId: uma.spaceId, title: 'Errands' })).body;
+    const task = (
+      await uma.call('POST', '/api/tasks', { spaceId: uma.spaceId, title: 'Post the parcel', listId: list.id })
+    ).body;
+    const seq = (await uma.call('GET', `/api/spaces/${uma.spaceId}/snapshot`)).body.seq;
+    assert.equal((await uma.call('DELETE', `/api/task-lists/${list.id}`)).status, 204);
+    const changes = (await uma.call('GET', `/api/spaces/${uma.spaceId}/changes?since=${seq}`)).body;
+    assert.deepEqual(changes.deleted.taskLists, [list.id]);
+    assert.deepEqual(
+      changes.tasks.map((t: TaskRow) => [t.id, t.listId]),
+      [[task.id, null]]
+    );
+  });
+
+  test('bad input and other people are refused', async () => {
+    const vic = await signUp('vic');
+    const wes = await signUp('wes');
+    const other = (await wes.call('POST', '/api/task-lists', { spaceId: wes.spaceId, title: 'Mine' })).body;
+    const bad = (body: object) => vic.call('POST', '/api/tasks', { spaceId: vic.spaceId, title: 'x', ...body });
+    assert.equal((await bad({ title: '   ' })).status, 422);
+    assert.equal((await bad({ dueDate: '2026-02-30x' })).status, 422);
+    assert.equal((await bad({ dueTime: '25:00', dueDate: '2026-12-01' })).status, 422);
+    assert.equal((await bad({ dueTime: '09:00' })).status, 422);
+    assert.equal((await bad({ priority: 5 })).status, 422);
+    // Another space's list can't be used, and another person's space can't be written to.
+    assert.equal((await bad({ listId: other.id })).status, 422);
+    assert.equal((await vic.call('POST', '/api/tasks', { spaceId: wes.spaceId, title: 'Sneaky' })).status, 404);
+    const mine = (await wes.call('POST', '/api/tasks', { spaceId: wes.spaceId, title: 'Private' })).body;
+    assert.equal((await vic.call('PATCH', `/api/tasks/${mine.id}`, { title: 'Changed' })).status, 404);
+    assert.equal((await vic.call('DELETE', `/api/task-lists/${other.id}`)).status, 404);
+  });
+
+  test('the To-do feature can be switched off', async () => {
+    const xia = await signUp('xia');
+    const prefs = (await xia.call('PATCH', '/api/me/prefs', { features: { todo: false } })).body;
+    assert.equal(prefs.features.todo, false);
+  });
+});

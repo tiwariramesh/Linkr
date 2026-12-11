@@ -38,6 +38,7 @@ import {
 } from '@/components/ui/command';
 import { api } from '@/lib/api';
 import { useFeature } from '@/lib/features';
+import { ICONS, ICON_STROKE } from '@/lib/icons';
 import { extractUrls, formatSessionDate } from '@/lib/format';
 import { itemSubtitle, openItem } from '@/lib/items';
 import { navigateMain, navigateTo } from '@/lib/navigation';
@@ -101,6 +102,7 @@ export function CommandPalette() {
   const folders = useStore((state) => state.folders);
   const spaces = useStore((state) => state.spaces);
   const graphOn = useFeature('graph');
+  const todoOn = useFeature('todo');
   const dailyNotesOn = useFeature('dailyNotes');
   const [query, setQuery] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
@@ -227,6 +229,27 @@ export function CommandPalette() {
       : []),
     { id: 'inbox', label: 'Go to Inbox', icon: <Inbox />, run: () => navigateTo(base) },
     {
+      id: 'todo-today',
+      label: 'To-do: Today',
+      keywords: 'tasks due agenda',
+      icon: <ICONS.sun strokeWidth={ICON_STROKE} />,
+      run: () => navigateTo(`${base}/todo`),
+    },
+    {
+      id: 'todo-upcoming',
+      label: 'To-do: Next 7 days',
+      keywords: 'tasks week upcoming',
+      icon: <ICONS.upcoming strokeWidth={ICON_STROKE} />,
+      run: () => navigateTo(`${base}/todo/upcoming`),
+    },
+    {
+      id: 'todo-all',
+      label: 'To-do: All tasks',
+      keywords: 'tasks list',
+      icon: <ICONS.allTasks strokeWidth={ICON_STROKE} />,
+      run: () => navigateTo(`${base}/todo/all`),
+    },
+    {
       id: 'graph',
       label: 'Open the graph',
       keywords: 'links map network notes',
@@ -332,7 +355,11 @@ export function CommandPalette() {
   ];
   // Viewers get the actions that only look and move around.
   // Features switched off in Settings › Appearance leave the palette too.
-  const off = [...(graphOn ? [] : ['graph']), ...(dailyNotesOn ? [] : ['today'])];
+  const off = [
+    ...(graphOn ? [] : ['graph']),
+    ...(dailyNotesOn ? [] : ['today']),
+    ...(todoOn ? [] : ['todo-today', 'todo-upcoming', 'todo-all']),
+  ];
   const shown = actions.filter((action) => !off.includes(action.id));
   const allowed = canEdit
     ? shown

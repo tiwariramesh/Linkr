@@ -118,7 +118,10 @@ export function StyleguidePage() {
           </div>
         </Section>
 
-        <Section title="Type" note="IBM Plex Sans throughout. Tight tracking on large sizes; one weight step per level.">
+        <Section
+          title="Type"
+          note="Geist throughout, Geist Mono for numbers and code. Tight tracking on large sizes; one weight step per level."
+        >
           <div className="grid gap-3">
             {TYPE.map(([name, classes, use]) => (
               <div key={name} className="grid items-baseline gap-1 sm:grid-cols-[8rem_1fr_14rem]">

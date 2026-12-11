@@ -5,7 +5,7 @@ import { api } from '@/lib/api';
 // on the server so they follow the account to every device, and cached here for an instant start.
 // A new feature is one entry below (and its name in server/src/lib/prefs.ts).
 
-export type FeatureName = 'dashboard' | 'graph' | 'dailyNotes';
+export type FeatureName = 'dashboard' | 'graph' | 'dailyNotes' | 'todo';
 
 type FeatureDef = {
   name: FeatureName;
@@ -23,6 +23,12 @@ export const FEATURES: FeatureDef[] = [
     description: 'An overview page for each space.',
     default: true,
     hidden: true,
+  },
+  {
+    name: 'todo',
+    label: 'To-do',
+    description: 'Tasks and lists beside your notes, with a To-do and Notes switch in the sidebar.',
+    default: true,
   },
   {
     name: 'graph',

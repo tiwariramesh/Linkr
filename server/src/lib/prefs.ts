@@ -5,7 +5,7 @@ import { userPrefs, type UserPrefs } from '../db/schema.ts';
 
 // The optional features a person can switch off (web/src/lib/features.ts has their labels and
 // defaults). Adding one here and there is all a new feature needs.
-export const FEATURE_NAMES = ['dashboard', 'graph', 'dailyNotes'] as const;
+export const FEATURE_NAMES = ['dashboard', 'graph', 'dailyNotes', 'todo'] as const;
 
 // What writing with a text file (.md, .txt, .docx) means once someone ticks “Remember for …”: edit
 // the file itself, make a new note from it, or write notes beside it.

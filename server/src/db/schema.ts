@@ -543,13 +543,61 @@ export const changes = sqliteTable(
   {
     seq: integer('seq').primaryKey({ autoIncrement: true }),
     spaceId: text('space_id').notNull(),
-    entity: text('entity', { enum: ['space', 'folder', 'item', 'tag', 'highlight'] }).notNull(),
+    entity: text('entity', { enum: ['space', 'folder', 'item', 'tag', 'highlight', 'task', 'taskList'] }).notNull(),
     entityId: text('entity_id').notNull(),
     op: text('op', { enum: ['upsert', 'delete'] }).notNull(),
     actorId: text('actor_id'),
     at: text('at').notNull(),
   },
   (t) => [index('changes_space_seq_idx').on(t.spaceId, t.seq)]
+);
+
+// ---- To-do (2.3) ----
+
+// A list of tasks in a space ("Office priorities", "Kyoto trip"). Tasks without a list are in the
+// space's To-do inbox.
+export const taskLists = sqliteTable(
+  'task_lists',
+  {
+    id: text('id').primaryKey(),
+    spaceId: text('space_id')
+      .notNull()
+      .references(() => spaces.id, { onDelete: 'cascade' }),
+    title: text('title').notNull(),
+    color: text('color'),
+    position: text('position').notNull(),
+    createdBy: text('created_by').references(() => user.id, { onDelete: 'set null' }),
+    createdAt: text('created_at').notNull(),
+    updatedAt: text('updated_at').notNull(),
+  },
+  (t) => [index('task_lists_space_idx').on(t.spaceId)]
+);
+
+export const tasks = sqliteTable(
+  'tasks',
+  {
+    id: text('id').primaryKey(),
+    spaceId: text('space_id')
+      .notNull()
+      .references(() => spaces.id, { onDelete: 'cascade' }),
+    // null = the To-do inbox. Deleting a list moves its tasks there.
+    listId: text('list_id').references(() => taskLists.id, { onDelete: 'set null' }),
+    title: text('title').notNull(),
+    notes: text('notes').notNull().default(''),
+    // 1 urgent, 2 high, 3 medium, 4 none.
+    priority: integer('priority').notNull().default(4),
+    // A calendar day (YYYY-MM-DD) in the person's own time zone, and optionally a time on it (HH:MM).
+    dueDate: text('due_date'),
+    dueTime: text('due_time'),
+    // How long it should take, in minutes.
+    estimate: integer('estimate'),
+    doneAt: text('done_at'),
+    position: text('position').notNull(),
+    createdBy: text('created_by').references(() => user.id, { onDelete: 'set null' }),
+    createdAt: text('created_at').notNull(),
+    updatedAt: text('updated_at').notNull(),
+  },
+  (t) => [index('tasks_space_idx').on(t.spaceId), index('tasks_list_idx').on(t.listId)]
 );
 
 // Each account's own preferences, which follow it across devices: for now, which optional features

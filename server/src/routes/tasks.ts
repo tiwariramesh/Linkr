@@ -1,0 +1,211 @@
+import { and, desc, eq, isNull } from 'drizzle-orm';
+import { generateKeyBetween } from 'fractional-indexing';
+import { Hono } from 'hono';
+import { z } from 'zod';
+import { db, nowIso } from '../db/client.ts';
+import { taskLists, tasks } from '../db/schema.ts';
+import { mutate, type Tx } from '../events.ts';
+import { HttpError, parseInput, type AppEnv } from '../http.ts';
+import { assertListInSpace, loadTask, loadTaskList, requireRole } from '../lib/access.ts';
+import { taskListWire, taskWire } from '../lib/data.ts';
+import { idSchema, newId } from '../lib/ids.ts';
+import { isValidPosition } from '../lib/positions.ts';
+import { colorSchema } from './spaces.ts';
+
+// To-do (2.3): tasks and the lists they sit in. Both live in a space, so its editors can change
+// them and its viewers can read them, and every change syncs like folders and items do.
+
+const title = z.string().trim().min(1, 'A task needs a title').max(500, 'That title is too long');
+const listTitle = z.string().trim().min(1, 'A list needs a name').max(120, 'That name is too long');
+// A calendar day and a time on it, as the person sees them (no time zone: "Friday" stays Friday).
+const dateSchema = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, 'Use a date like 2026-12-31')
+  .refine((value) => !Number.isNaN(Date.parse(`${value}T00:00:00Z`)), 'Not a real date');
+const timeSchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Use a time like 09:30');
+const positionSchema = z.string().max(200).refine(isValidPosition, 'Invalid position');
+
+const taskFields = z.object({
+  title,
+  notes: z.string().max(100_000, 'Those notes are too long'),
+  listId: idSchema.nullable(),
+  priority: z.number().int().min(1).max(4),
+  dueDate: dateSchema.nullable(),
+  dueTime: timeSchema.nullable(),
+  estimate: z
+    .number()
+    .int()
+    .min(1)
+    .max(24 * 60 * 7)
+    .nullable(),
+  position: positionSchema,
+});
+
+// New tasks and lists go to the end of theirs.
+function taskPositionAtEnd(tx: Tx, spaceId: string, listId: string | null) {
+  const last = tx
+    .select({ position: tasks.position })
+    .from(tasks)
+    .where(and(eq(tasks.spaceId, spaceId), listId ? eq(tasks.listId, listId) : isNull(tasks.listId)))
+    .orderBy(desc(tasks.position))
+    .limit(1)
+    .get();
+  return generateKeyBetween(last?.position || null, null);
+}
+
+function listPositionAtEnd(tx: Tx, spaceId: string) {
+  const last = tx
+    .select({ position: taskLists.position })
+    .from(taskLists)
+    .where(eq(taskLists.spaceId, spaceId))
+    .orderBy(desc(taskLists.position))
+    .limit(1)
+    .get();
+  return generateKeyBetween(last?.position || null, null);
+}
+
+// A time only means something on a day.
+function checkDue(dueDate: string | null | undefined, dueTime: string | null | undefined) {
+  if (dueTime && !dueDate) throw new HttpError(422, 'Pick a day for that time');
+}
+
+const getTask = (id: string) => taskWire(db.select().from(tasks).where(eq(tasks.id, id)).get()!);
+const getList = (id: string) => taskListWire(db.select().from(taskLists).where(eq(taskLists.id, id)).get()!);
+
+export const taskRoutes = new Hono<AppEnv>()
+  .post('/tasks', async (c) => {
+    const userId = c.var.user.id;
+    const input = parseInput(
+      taskFields.partial().extend({ id: idSchema.optional(), spaceId: idSchema, title, done: z.boolean().optional() }),
+      await c.req.json()
+    );
+    requireRole(userId, input.spaceId, 'editor');
+    const listId = input.listId ?? null;
+    assertListInSpace(listId, input.spaceId);
+    checkDue(input.dueDate, input.dueTime);
+    const id = input.id ?? newId();
+    if (db.select({ id: tasks.id }).from(tasks).where(eq(tasks.id, id)).get()) {
+      throw new HttpError(409, 'A task with this ID already exists');
+    }
+    const now = nowIso();
+    mutate(input.spaceId, userId, (tx, touch) => {
+      tx.insert(tasks)
+        .values({
+          id,
+          spaceId: input.spaceId,
+          listId,
+          title: input.title,
+          notes: input.notes ?? '',
+          priority: input.priority ?? 4,
+          dueDate: input.dueDate ?? null,
+          dueTime: input.dueTime ?? null,
+          estimate: input.estimate ?? null,
+          doneAt: input.done ? now : null,
+          position: input.position ?? taskPositionAtEnd(tx, input.spaceId, listId),
+          createdBy: userId,
+          createdAt: now,
+          updatedAt: now,
+        })
+        .run();
+      touch({ entity: 'task', id });
+    });
+    return c.json(getTask(id), 201);
+  })
+  .patch('/tasks/:id', async (c) => {
+    const task = loadTask(c.var.user.id, c.req.param('id'), 'editor');
+    const { done, ...input } = parseInput(
+      taskFields.partial().extend({ done: z.boolean().optional() }),
+      await c.req.json()
+    );
+    if (input.listId !== undefined) assertListInSpace(input.listId, task.spaceId);
+    const dueDate = input.dueDate === undefined ? task.dueDate : input.dueDate;
+    // Clearing the day clears its time too.
+    if (input.dueDate === null && input.dueTime === undefined) input.dueTime = null;
+    checkDue(dueDate, input.dueTime === undefined ? task.dueTime : input.dueTime);
+    const now = nowIso();
+    mutate(task.spaceId, c.var.user.id, (tx, touch) => {
+      const movedList = input.listId !== undefined && input.listId !== task.listId;
+      tx.update(tasks)
+        .set({
+          ...input,
+          // Moved to another list without a place in it: the end of that list.
+          ...(movedList && !input.position ? { position: taskPositionAtEnd(tx, task.spaceId, input.listId!) } : {}),
+          // Ticking keeps the first time it was done; unticking clears it.
+          ...(done === undefined ? {} : { doneAt: done ? (task.doneAt ?? now) : null }),
+          updatedAt: now,
+        })
+        .where(eq(tasks.id, task.id))
+        .run();
+      touch({ entity: 'task', id: task.id });
+    });
+    return c.json(getTask(task.id));
+  })
+  .delete('/tasks/:id', (c) => {
+    const task = loadTask(c.var.user.id, c.req.param('id'), 'editor');
+    mutate(task.spaceId, c.var.user.id, (tx, touch) => {
+      tx.delete(tasks).where(eq(tasks.id, task.id)).run();
+      touch({ entity: 'task', id: task.id, op: 'delete' });
+    });
+    return c.body(null, 204);
+  })
+  .post('/task-lists', async (c) => {
+    const userId = c.var.user.id;
+    const input = parseInput(
+      z.object({
+        id: idSchema.optional(),
+        spaceId: idSchema,
+        title: listTitle,
+        color: colorSchema.nullable().optional(),
+        position: positionSchema.optional(),
+      }),
+      await c.req.json()
+    );
+    requireRole(userId, input.spaceId, 'editor');
+    const id = input.id ?? newId();
+    if (db.select({ id: taskLists.id }).from(taskLists).where(eq(taskLists.id, id)).get()) {
+      throw new HttpError(409, 'A list with this ID already exists');
+    }
+    const now = nowIso();
+    mutate(input.spaceId, userId, (tx, touch) => {
+      tx.insert(taskLists)
+        .values({
+          id,
+          spaceId: input.spaceId,
+          title: input.title,
+          color: input.color ?? null,
+          position: input.position ?? listPositionAtEnd(tx, input.spaceId),
+          createdBy: userId,
+          createdAt: now,
+          updatedAt: now,
+        })
+        .run();
+      touch({ entity: 'taskList', id });
+    });
+    return c.json(getList(id), 201);
+  })
+  .patch('/task-lists/:id', async (c) => {
+    const list = loadTaskList(c.var.user.id, c.req.param('id'), 'editor');
+    const input = parseInput(
+      z.object({ title: listTitle, color: colorSchema.nullable(), position: positionSchema }).partial(),
+      await c.req.json()
+    );
+    mutate(list.spaceId, c.var.user.id, (tx, touch) => {
+      tx.update(taskLists)
+        .set({ ...input, updatedAt: nowIso() })
+        .where(eq(taskLists.id, list.id))
+        .run();
+      touch({ entity: 'taskList', id: list.id });
+    });
+    return c.json(getList(list.id));
+  })
+  // The list goes; its tasks stay, in the To-do inbox (reported as changed so devices move them).
+  .delete('/task-lists/:id', (c) => {
+    const list = loadTaskList(c.var.user.id, c.req.param('id'), 'editor');
+    const inList = db.select({ id: tasks.id }).from(tasks).where(eq(tasks.listId, list.id)).all();
+    mutate(list.spaceId, c.var.user.id, (tx, touch) => {
+      tx.delete(taskLists).where(eq(taskLists.id, list.id)).run();
+      touch({ entity: 'taskList', id: list.id, op: 'delete' });
+      inList.forEach((row) => touch({ entity: 'task', id: row.id }));
+    });
+    return c.body(null, 204);
+  });

@@ -1,0 +1,258 @@
+import { Trash2 } from 'lucide-react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useParams } from 'react-router';
+import { useShallow } from 'zustand/react/shallow';
+import { DueMeta, PRIORITY_TEXT, TaskCheck } from '@/components/todo/TaskParts';
+import { Button } from '@/components/ui/button';
+import { ICONS, ICON_STROKE } from '@/lib/icons';
+import { navigateTo } from '@/lib/navigation';
+import { todoPath } from '@/lib/places';
+import { today } from '@/lib/task-dates';
+import { isLate, PRIORITY_LABEL } from '@/lib/tasks';
+import type { Priority, Task } from '@/lib/types';
+import { cn } from '@/lib/utils';
+import { useCanEdit, useStore } from '@/store/store';
+import { deleteTask, toggleTask, updateTask } from '@/store/tasks';
+
+// One task, opened like a note: title and notes on the left, its details in a card on the right.
+
+export function TaskPage() {
+  const { taskId, spaceId } = useParams();
+  const task = useStore((state) => (taskId ? state.tasks[taskId] : undefined));
+  const loading = useStore((state) => state.loading);
+  const canEdit = useCanEdit();
+
+  if (!task) {
+    return (
+      <div className="text-muted-foreground flex flex-1 items-center justify-center p-8 text-sm">
+        {loading ? 'Loading…' : 'This task was deleted, or is in another space.'}
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-0 flex-1 overflow-y-auto">
+      <div className="mx-auto grid w-full max-w-5xl gap-8 p-4 pb-16 sm:p-8 lg:grid-cols-[minmax(0,1fr)_18rem]">
+        <div className="flex min-w-0 flex-col gap-4">
+          <div className="flex items-start gap-3">
+            <TaskCheck task={task} onToggle={() => void toggleTask(task)} disabled={!canEdit} className="mt-2 size-5" />
+            <TitleField key={task.id} task={task} canEdit={canEdit} />
+          </div>
+          {task.doneAt && (
+            <p className="text-muted-foreground -mt-2 pl-8 text-sm">
+              Done {new Date(task.doneAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}
+            </p>
+          )}
+          <NotesField key={`notes-${task.id}`} task={task} canEdit={canEdit} />
+        </div>
+        <aside className="flex flex-col gap-4">
+          <Details task={task} canEdit={canEdit} />
+          {canEdit && (
+            <Button
+              variant="ghost"
+              className="text-muted-foreground hover:text-destructive justify-start"
+              onClick={() => {
+                void deleteTask(task.id);
+                navigateTo(todoPath(spaceId!), { replace: true });
+              }}
+            >
+              <Trash2 /> Delete task
+            </Button>
+          )}
+        </aside>
+      </div>
+    </div>
+  );
+}
+
+// Saves when you leave the field or press Enter; typing alone never sends half a title.
+function TitleField({ task, canEdit }: { task: Task; canEdit: boolean }) {
+  const [draft, setDraft] = useState(task.title);
+  const area = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => setDraft(task.title), [task.title]);
+  useEffect(() => {
+    const el = area.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${el.scrollHeight}px`;
+  }, [draft]);
+  const commit = () => {
+    const next = draft.replace(/\s+/g, ' ').trim();
+    if (next && next !== task.title) void updateTask(task.id, { title: next });
+    else setDraft(task.title);
+  };
+  return (
+    <h1 className="min-w-0 flex-1">
+      <textarea
+        ref={area}
+        rows={1}
+        value={draft}
+        readOnly={!canEdit}
+        maxLength={500}
+        onChange={(event) => setDraft(event.target.value)}
+        onBlur={commit}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter') {
+            event.preventDefault();
+            event.currentTarget.blur();
+          }
+          if (event.key === 'Escape') setDraft(task.title);
+        }}
+        aria-label="Task title"
+        className={cn(
+          'w-full resize-none overflow-hidden bg-transparent text-2xl leading-tight font-semibold tracking-tight outline-none',
+          task.doneAt && 'text-muted-foreground line-through decoration-muted-foreground/50'
+        )}
+      />
+    </h1>
+  );
+}
+
+// Notes save a moment after you stop typing, and when you leave the field.
+function NotesField({ task, canEdit }: { task: Task; canEdit: boolean }) {
+  const [draft, setDraft] = useState(task.notes);
+  const timer = useRef(0);
+  const focused = useRef(false);
+  useEffect(() => {
+    if (!focused.current) setDraft(task.notes);
+  }, [task.notes]);
+  const flush = (value: string) => {
+    window.clearTimeout(timer.current);
+    if (value !== useStore.getState().tasks[task.id]?.notes) void updateTask(task.id, { notes: value });
+  };
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+  if (!canEdit && !task.notes) return null;
+  return (
+    <textarea
+      value={draft}
+      readOnly={!canEdit}
+      onFocus={() => (focused.current = true)}
+      onBlur={() => {
+        focused.current = false;
+        flush(draft);
+      }}
+      onChange={(event) => {
+        const value = event.target.value;
+        setDraft(value);
+        window.clearTimeout(timer.current);
+        timer.current = window.setTimeout(() => flush(value), 800);
+      }}
+      placeholder="Notes"
+      aria-label="Notes"
+      className="placeholder:text-muted-foreground min-h-48 w-full resize-y rounded-lg bg-transparent py-1 pl-8 text-[15px] leading-relaxed outline-none"
+    />
+  );
+}
+
+function Row({ label, children, htmlFor }: { label: string; children: ReactNode; htmlFor?: string }) {
+  return (
+    <div className="grid grid-cols-[5.5rem_minmax(0,1fr)] items-center gap-2 text-sm">
+      <label htmlFor={htmlFor} className="text-muted-foreground">
+        {label}
+      </label>
+      <div className="flex min-w-0 items-center gap-2">{children}</div>
+    </div>
+  );
+}
+
+const field =
+  'border-input bg-background h-8 w-full min-w-0 rounded-md border px-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30 disabled:opacity-70';
+
+function Details({ task, canEdit }: { task: Task; canEdit: boolean }) {
+  const lists = useStore(
+    useShallow((state) => Object.values(state.taskLists).sort((a, b) => (a.position < b.position ? -1 : 1)))
+  );
+  const day = today();
+  const [estimate, setEstimate] = useState(task.estimate ? String(task.estimate) : '');
+  useEffect(() => setEstimate(task.estimate ? String(task.estimate) : ''), [task.estimate]);
+  const saveEstimate = () => {
+    const minutes = Math.round(Number(estimate));
+    const next = estimate.trim() && Number.isFinite(minutes) && minutes > 0 ? Math.min(minutes, 10_080) : null;
+    if (next !== task.estimate) void updateTask(task.id, { estimate: next });
+    else setEstimate(task.estimate ? String(task.estimate) : '');
+  };
+
+  return (
+    <section aria-label="Details" className="bg-card flex flex-col gap-3 rounded-xl border p-4 shadow-xs">
+      <h2 className="text-sm font-semibold">Details</h2>
+      {task.dueDate && (
+        <div className="text-muted-foreground -mt-1 text-xs">
+          <DueMeta task={task} day={day} late={isLate(task, day)} />
+        </div>
+      )}
+      <Row label="List" htmlFor="task-list">
+        <select
+          id="task-list"
+          className={field}
+          disabled={!canEdit}
+          value={task.listId ?? ''}
+          onChange={(event) => void updateTask(task.id, { listId: event.target.value || null })}
+        >
+          <option value="">Inbox</option>
+          {lists.map((list) => (
+            <option key={list.id} value={list.id}>
+              {list.title}
+            </option>
+          ))}
+        </select>
+      </Row>
+      <Row label="Due" htmlFor="task-date">
+        <input
+          id="task-date"
+          type="date"
+          className={field}
+          disabled={!canEdit}
+          value={task.dueDate ?? ''}
+          onChange={(event) => void updateTask(task.id, { dueDate: event.target.value || null })}
+        />
+      </Row>
+      <Row label="Time" htmlFor="task-time">
+        <input
+          id="task-time"
+          type="time"
+          className={field}
+          disabled={!canEdit || !task.dueDate}
+          title={task.dueDate ? undefined : 'Pick a day first'}
+          value={task.dueTime ?? ''}
+          onChange={(event) => void updateTask(task.id, { dueTime: event.target.value || null })}
+        />
+      </Row>
+      <Row label="Priority" htmlFor="task-priority">
+        <ICONS.flag className={cn('size-4 shrink-0', PRIORITY_TEXT[task.priority])} strokeWidth={ICON_STROKE} />
+        <select
+          id="task-priority"
+          className={field}
+          disabled={!canEdit}
+          value={task.priority}
+          onChange={(event) => void updateTask(task.id, { priority: Number(event.target.value) as Priority })}
+        >
+          {[1, 2, 3, 4].map((p) => (
+            <option key={p} value={p}>
+              P{p} {PRIORITY_LABEL[p]}
+            </option>
+          ))}
+        </select>
+      </Row>
+      <Row label="Estimate" htmlFor="task-estimate">
+        <input
+          id="task-estimate"
+          type="number"
+          inputMode="numeric"
+          min={1}
+          max={10080}
+          className={cn(field, 'font-mono tabular-nums')}
+          disabled={!canEdit}
+          value={estimate}
+          placeholder="—"
+          onChange={(event) => setEstimate(event.target.value)}
+          onBlur={saveEstimate}
+          onKeyDown={(event) => event.key === 'Enter' && event.currentTarget.blur()}
+        />
+        <span className="text-muted-foreground shrink-0 text-xs">min</span>
+      </Row>
+      <p className="text-muted-foreground border-t pt-3 text-xs">
+        Added {new Date(task.createdAt).toLocaleDateString(undefined, { dateStyle: 'medium' })}
+      </p>
+    </section>
+  );
+}

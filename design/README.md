@@ -1,16 +1,16 @@
 # Linkr design system
 
-Linkr should feel like a calm, well-made notebook: warm paper-like surfaces, crisp depth, quick and
+Linkr should feel like a calm, well-made notebook: quiet zinc surfaces set in Geist, crisp depth, quick and
 quiet motion, and one brand colour (the orange of the Linkr mark) used with intent.
 
-| Where                          | What                                                                  |
-| ------------------------------ | --------------------------------------------------------------------- |
+| Where                          | What                                                                                              |
+| ------------------------------ | ------------------------------------------------------------------------------------------------- |
 | `web/src/theme.css`            | The tokens: every colour, shadow, radius and timing (shared by the app and the browser extension) |
-| `web/src/components/ui/`       | The components (shadcn/ui on Radix), styled from the tokens           |
-| `/styleguide`                  | The system, live in the running app, in light and dark                |
-| [tokens.md](tokens.md)         | Every token: value, purpose, when to use it                           |
-| [components.md](components.md) | How to use each component, and the rules that keep screens consistent |
-| [brand/](brand/README.md)      | The logo, its sizes and how to use it                                 |
+| `web/src/components/ui/`       | The components (shadcn/ui on Radix), styled from the tokens                                       |
+| `/styleguide`                  | The system, live in the running app, in light and dark                                            |
+| [tokens.md](tokens.md)         | Every token: value, purpose, when to use it                                                       |
+| [components.md](components.md) | How to use each component, and the rules that keep screens consistent                             |
+| [brand/](brand/README.md)      | The logo, its sizes and how to use it                                                             |
 
 ## Where it comes from
 
@@ -18,12 +18,12 @@ We reviewed the 31 systems in [better-design](https://github.com/marvkr/better-d
 took the best idea from four of them, rather than copying any one wholesale. Each fits a part of what
 Linkr is: a reading and writing tool first, an app second.
 
-| Source              | What Linkr takes from it                                                                                                       | Why                                                                                                                         |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
-| **Notion**          | Warm, slightly yellow neutrals (text `#24221e`, sidebar `#f9f8f6`); calm content typography                                    | Linkr is mostly reading and writing notes. Warm greys are easier on the eye than cold ones, and they suit the orange brand. |
-| **Precision Light** | Layered shadows (a hairline plus contact and ambient shadows); the primary button lit from above; fields that rest on the page | Turns flat boxes into clear layers, which makes the app read as professional without adding colour.                         |
-| **Lumen Dark**      | Dark mode where higher surfaces are lighter, with a faint top-edge highlight; an amber primary with dark text                  | Dark mode with real hierarchy, not one flat grey. Its amber is close to the Linkr mark.                                     |
-| **Linear**          | Motion: 120–240 ms, eased out, a 0.98 press on buttons; dense, keyboard-first chrome                                           | Linkr is used all day, so interactions should feel instant and stay out of the way.                                         |
+| Source              | What Linkr takes from it                                                                                                                        | Why                                                                                                 |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| **Notion**          | Calm content typography and a reading measure for notes. (Its warm neutrals were used until 2.3, when Linkr moved to zinc and Geist for To-do.) | Linkr is mostly reading and writing notes.                                                          |
+| **Precision Light** | Layered shadows (a hairline plus contact and ambient shadows); the primary button lit from above; fields that rest on the page                  | Turns flat boxes into clear layers, which makes the app read as professional without adding colour. |
+| **Lumen Dark**      | Dark mode where higher surfaces are lighter, with a faint top-edge highlight; an amber primary with dark text                                   | Dark mode with real hierarchy, not one flat grey. Its amber is close to the Linkr mark.             |
+| **Linear**          | Motion: 120–240 ms, eased out, a 0.98 press on buttons; dense, keyboard-first chrome                                                            | Linkr is used all day, so interactions should feel instant and stay out of the way.                 |
 
 Systems we looked at and left out:
 

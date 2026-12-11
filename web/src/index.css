@@ -1,7 +1,8 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
 @import 'shadcn/tailwind.css';
-@import '@fontsource-variable/ibm-plex-sans';
+@import '@fontsource-variable/geist';
+@import '@fontsource-variable/geist-mono';
 @plugin '@tailwindcss/typography';
 /* BlockNote's shadcn UI ships Tailwind classes; generate them too. */
 @source '../../node_modules/@blocknote/shadcn';
@@ -318,19 +319,19 @@ mark.flash {
 
 /* The app frame (2.2): the collapsed sidebar's dark rail and the status bar's own ground. */
 :root {
-  --rail: #24221e;
-  --rail-foreground: #d6d3cd;
-  --rail-accent: #3f3c37;
-  --statusbar: #ecebe7;
-  --statusbar-foreground: #4a4743;
-  --statusbar-border: #dedbd5;
+  --rail: #18181b;
+  --rail-foreground: #d4d4d8;
+  --rail-accent: #3f3f46;
+  --statusbar: #f4f4f5;
+  --statusbar-foreground: #52525b;
+  --statusbar-border: #d9d9de;
 }
 .dark {
-  --rail: #121110;
-  --rail-foreground: #c9c5bd;
-  --rail-accent: #2c2a26;
-  --statusbar: #141311;
-  --statusbar-foreground: #b4b0a8;
+  --rail: #050506;
+  --rail-foreground: #d4d4d8;
+  --rail-accent: #27272a;
+  --statusbar: #0c0c0e;
+  --statusbar-foreground: #a1a1aa;
   --statusbar-border: rgb(255 255 255 / 0.07);
 }
 @theme inline {

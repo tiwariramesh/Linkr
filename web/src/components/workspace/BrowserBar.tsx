@@ -26,7 +26,7 @@ import { ICONS, ICON_STROKE, type IconName } from '@/lib/icons';
 import { externalUrl, itemPath } from '@/lib/items';
 import { useIsDesktop } from '@/lib/media';
 import { navigateTo } from '@/lib/navigation';
-import { notesPath, parsePlace, type Place } from '@/lib/places';
+import { notesPath, parsePlace, taskListPath, todoPath, type Place } from '@/lib/places';
 import { startPresenting } from '@/lib/present';
 import { useSiblings } from '@/lib/siblings';
 import { folderPath, folderStatus } from '@/lib/tree';
@@ -76,6 +76,9 @@ const ALT = isMac ? '⌥' : 'Alt+';
 export type PageInfo = {
   path: string;
   place: Place | null;
+  // A task's list, for its crumbs and Up.
+  taskListId?: string | null;
+  taskListTitle?: string;
   item?: Item;
   // The folder page, the session notes' folder, or the folder an item is in.
   folder?: Folder;
@@ -96,6 +99,8 @@ export function usePageInfo(path: string): PageInfo {
     folderId && state.folders[folderId] ? folderStatus(state.folders, folderId) === 'trashed' : false
   );
   const spaceName = useStore((state) => state.spaces.find((space) => space.id === place?.spaceId)?.name ?? '');
+  const taskListId = useStore((state) => (place?.kind === 'task' ? state.tasks[place.taskId]?.listId : undefined));
+  const taskListTitle = useStore((state) => (taskListId ? state.taskLists[taskListId]?.title : undefined));
   const canEdit = useCanEdit() && !trashed && !item?.deletedAt;
   const modeKey =
     place?.kind === 'item' && item ? item.id : place?.kind === 'notes' && folder ? `folder:${folder.id}` : undefined;
@@ -113,8 +118,11 @@ export function usePageInfo(path: string): PageInfo {
         : place?.kind === 'folder' && folder && !trashed
           ? 'folder'
           : undefined;
-  return { path, place, item, folder, spaceName, canEdit, modeKey, mode, panelKind };
+  return { path, place, item, folder, spaceName, canEdit, modeKey, mode, panelKind, taskListId, taskListTitle };
 }
+
+const taskUp = (spaceId: string, listId: string | null | undefined) =>
+  listId ? taskListPath(spaceId, listId) : todoPath(spaceId, 'inbox');
 
 // Where the page leads "up" to: an item's folder, a folder's parent, the notes' folder.
 function upPath(info: PageInfo): string | null {
@@ -125,6 +133,9 @@ function upPath(info: PageInfo): string | null {
   if (place.kind === 'notes') return inFolder(place.folderId);
   if (place.kind === 'folder') return inFolder(folder?.parentId);
   if (place.kind === 'inbox') return null;
+  if (place.kind === 'task') return taskUp(place.spaceId, info.taskListId);
+  if (place.kind === 'taskList' || (place.kind === 'todo' && place.view !== 'today')) return todoPath(place.spaceId);
+  if (place.kind === 'todo') return null;
   return `/s/${place.spaceId}`;
 }
 
@@ -201,6 +212,18 @@ function crumbsFor(info: PageInfo, folders: Record<string, Folder>, title: strin
       return [space, ...trail(folder?.parentId), { label: title }];
     case 'notes':
       return [space, ...trail(place.folderId), { label: 'Session notes' }];
+    case 'todo':
+    case 'taskList':
+      return [space, { label: 'To-do', to: todoPath(place.spaceId) }, { label: title }];
+    case 'task':
+      return [
+        space,
+        { label: 'To-do', to: todoPath(place.spaceId) },
+        info.taskListId
+          ? { label: info.taskListTitle ?? 'List', to: taskListPath(place.spaceId, info.taskListId) }
+          : { label: 'Inbox', to: todoPath(place.spaceId, 'inbox') },
+        { label: title },
+      ];
     default:
       return [space, { label: title }];
   }

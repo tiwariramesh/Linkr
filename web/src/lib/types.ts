@@ -113,7 +113,49 @@ export type Highlight = {
 
 export type HighlightRect = { page: number; x: number; y: number; w: number; h: number };
 
-export type Snapshot = { seq: number; folders: Folder[]; items: Item[]; tags: Tag[]; highlights: Highlight[] };
+// To-do (2.3). 1 urgent, 2 high, 3 medium, 4 none.
+export type Priority = 1 | 2 | 3 | 4;
+
+export type TaskList = {
+  id: string;
+  spaceId: string;
+  title: string;
+  color: ColorName | null;
+  position: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type Task = {
+  id: string;
+  spaceId: string;
+  // null = the To-do inbox.
+  listId: string | null;
+  title: string;
+  notes: string;
+  priority: Priority;
+  // A calendar day (YYYY-MM-DD) and optionally a time on it (HH:MM), as the person sees them.
+  dueDate: string | null;
+  dueTime: string | null;
+  // Minutes it should take.
+  estimate: number | null;
+  doneAt: string | null;
+  position: string;
+  createdBy: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type Snapshot = {
+  seq: number;
+  folders: Folder[];
+  items: Item[];
+  tags: Tag[];
+  highlights: Highlight[];
+  // Missing from servers older than 2.3.
+  tasks?: Task[];
+  taskLists?: TaskList[];
+};
 
 export type ChangeSet = {
   seq: number;
@@ -122,7 +164,16 @@ export type ChangeSet = {
   items: Item[];
   tags: Tag[];
   highlights: Highlight[];
-  deleted: { folders: string[]; items: string[]; tags: string[]; highlights: string[] };
+  tasks?: Task[];
+  taskLists?: TaskList[];
+  deleted: {
+    folders: string[];
+    items: string[];
+    tags: string[];
+    highlights: string[];
+    tasks?: string[];
+    taskLists?: string[];
+  };
 };
 
 // A full-text match. The snippet marks matched words with \u0002 … \u0003.

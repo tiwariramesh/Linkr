@@ -33,6 +33,7 @@ import { publicRoutes } from './routes/public.ts';
 import { sharingRoutes } from './routes/sharing.ts';
 import { spaceRoutes } from './routes/spaces.ts';
 import { tagRoutes } from './routes/tags.ts';
+import { taskRoutes } from './routes/tasks.ts';
 
 migrateDatabase();
 refreshNoteIndex();
@@ -90,6 +91,7 @@ api.route('/', folderRoutes);
 api.route('/', itemRoutes);
 api.route('/', fileRoutes);
 api.route('/', tagRoutes);
+api.route('/', taskRoutes);
 api.route('/', highlightRoutes);
 api.route('/', sharingRoutes);
 api.route('/', importRoutes);

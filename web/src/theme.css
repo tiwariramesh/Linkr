@@ -2,8 +2,8 @@
 
 @theme inline {
   --font-heading: var(--font-sans);
-  --font-sans: 'IBM Plex Sans Variable', ui-sans-serif, system-ui, sans-serif;
-  --font-mono: ui-monospace, 'Cascadia Code', 'SF Mono', Menlo, Consolas, monospace;
+  --font-sans: 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'Geist Mono Variable', ui-monospace, 'Cascadia Code', 'SF Mono', Menlo, Consolas, monospace;
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -52,7 +52,7 @@
 
 /* Linkr design system: the tokens every component draws on. Documented in design/README.md and
    design/tokens.md; shown live at /styleguide.
-   Light: warm "paper" neutrals (after Notion) with crisp, layered depth (after Precision Light).
+   Light: cool zinc neutrals (2.3, with Geist) and crisp, layered depth (after Precision Light).
    Dark: elevation by lighter surfaces plus a top-edge highlight (after Lumen Dark).
    Brand: the oranges of the Linkr mark. */
 @theme static {
@@ -82,70 +82,70 @@
 
 :root {
   --background: #ffffff;
-  --foreground: #24221e;
+  --foreground: #18181b;
   --card: #ffffff;
-  --card-foreground: #24221e;
+  --card-foreground: #18181b;
   --popover: #ffffff;
-  --popover-foreground: #24221e;
+  --popover-foreground: #18181b;
   --primary: var(--color-brand-600);
   --primary-foreground: #ffffff;
-  --secondary: #f5f4f1;
-  --secondary-foreground: #24221e;
-  --muted: #f5f4f1;
-  --muted-foreground: #6b6863;
-  --accent: #efeeea;
-  --accent-foreground: #24221e;
+  --secondary: #f4f4f5;
+  --secondary-foreground: #18181b;
+  --muted: #f4f4f5;
+  --muted-foreground: #71717a;
+  --accent: #efeff1;
+  --accent-foreground: #18181b;
   --destructive: oklch(0.577 0.245 27.325);
-  --border: #e8e6e1;
-  --input: #dedbd5;
+  --border: #e4e4e7;
+  --input: #d9d9de;
   --ring: var(--color-brand-500);
   --chart-1: var(--color-brand-400);
   --chart-2: var(--color-brand-500);
   --chart-3: var(--color-brand-700);
   --chart-4: var(--color-brand-yellow);
-  --chart-5: #6b6863;
+  --chart-5: #71717a;
   --radius: 0.625rem;
-  --sidebar: #f9f8f6;
-  --sidebar-foreground: #24221e;
+  --sidebar: #fafafa;
+  --sidebar-foreground: #18181b;
   --sidebar-primary: var(--color-brand-600);
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #efedea;
-  --sidebar-accent-foreground: #24221e;
-  --sidebar-border: #eceae5;
+  --sidebar-accent: #efeff1;
+  --sidebar-accent-foreground: #18181b;
+  --sidebar-border: #e8e8eb;
   --sidebar-ring: var(--color-brand-500);
 
-  /* Elevation, five steps. Light: a hairline plus a contact and an ambient shadow, warm-tinted. */
-  --elevation-xs: 0 1px 2px rgb(36 34 30 / 0.05);
-  --elevation-sm: 0 1px 2px rgb(36 34 30 / 0.06), 0 1px 3px rgb(36 34 30 / 0.08);
+  /* Elevation, five steps. Light: a hairline plus a contact and an ambient shadow. */
+  --elevation-xs: 0 1px 2px rgb(24 24 27 / 0.05);
+  --elevation-sm: 0 1px 2px rgb(24 24 27 / 0.06), 0 1px 3px rgb(24 24 27 / 0.08);
   --elevation-md:
-    0 0 0 1px rgb(36 34 30 / 0.03), 0 2px 4px -1px rgb(36 34 30 / 0.06), 0 4px 10px -2px rgb(36 34 30 / 0.08);
+    0 0 0 1px rgb(24 24 27 / 0.03), 0 2px 4px -1px rgb(24 24 27 / 0.06), 0 4px 10px -2px rgb(24 24 27 / 0.08);
   --elevation-lg:
-    0 0 0 1px rgb(36 34 30 / 0.04), 0 4px 8px -2px rgb(36 34 30 / 0.08), 0 12px 28px -4px rgb(36 34 30 / 0.12);
+    0 0 0 1px rgb(24 24 27 / 0.04), 0 4px 8px -2px rgb(24 24 27 / 0.08), 0 12px 28px -4px rgb(24 24 27 / 0.12);
   --elevation-xl:
-    0 0 0 1px rgb(36 34 30 / 0.04), 0 8px 16px -4px rgb(36 34 30 / 0.1), 0 24px 56px -8px rgb(36 34 30 / 0.2);
+    0 0 0 1px rgb(24 24 27 / 0.04), 0 8px 16px -4px rgb(24 24 27 / 0.1), 0 24px 56px -8px rgb(24 24 27 / 0.2);
   /* Primary buttons (call to action): lit from above, resting on a soft brand-tinted shadow. */
   --elevation-cta:
     inset 0 1px 0 rgb(255 255 255 / 0.18), inset 0 -1px 0 rgb(0 0 0 / 0.08), 0 1px 2px rgb(116 39 15 / 0.24),
     0 3px 8px -2px rgb(204 68 12 / 0.3);
-  --overlay: rgb(36 34 30 / 0.28);
+  --overlay: rgb(24 24 27 / 0.28);
   --selection: #fed7aa;
 }
 
 .dark {
-  --background: #191816;
-  --foreground: #f3f1ec;
-  --card: #201f1c;
-  --card-foreground: #f3f1ec;
-  --popover: #262420;
-  --popover-foreground: #f3f1ec;
+  --background: #09090b;
+  --foreground: #fafafa;
+  --card: #111113;
+  --card-foreground: #fafafa;
+  --popover: #18181b;
+  --popover-foreground: #fafafa;
   --primary: var(--color-brand-400);
-  --primary-foreground: #1d1b18;
-  --secondary: #2a2825;
-  --secondary-foreground: #f3f1ec;
-  --muted: #2a2825;
-  --muted-foreground: #a8a49c;
-  --accent: #302e2a;
-  --accent-foreground: #f3f1ec;
+  --primary-foreground: #1c0f05;
+  --secondary: #1c1c1f;
+  --secondary-foreground: #fafafa;
+  --muted: #1c1c1f;
+  --muted-foreground: #a1a1aa;
+  --accent: #232327;
+  --accent-foreground: #fafafa;
   --destructive: oklch(0.704 0.191 22.216);
   --border: rgb(255 255 255 / 0.09);
   --input: rgb(255 255 255 / 0.13);
@@ -154,13 +154,13 @@
   --chart-2: var(--color-brand-500);
   --chart-3: var(--color-brand-300);
   --chart-4: var(--color-brand-yellow);
-  --chart-5: #a8a49c;
-  --sidebar: #1d1c1a;
-  --sidebar-foreground: #f3f1ec;
+  --chart-5: #a1a1aa;
+  --sidebar: #0c0c0e;
+  --sidebar-foreground: #fafafa;
   --sidebar-primary: var(--color-brand-400);
-  --sidebar-primary-foreground: #1d1b18;
-  --sidebar-accent: #2a2825;
-  --sidebar-accent-foreground: #f3f1ec;
+  --sidebar-primary-foreground: #1c0f05;
+  --sidebar-accent: #1c1c1f;
+  --sidebar-accent-foreground: #fafafa;
   --sidebar-border: rgb(255 255 255 / 0.07);
   --sidebar-ring: var(--color-brand-400);
 

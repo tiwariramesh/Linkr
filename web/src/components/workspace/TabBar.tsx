@@ -2,6 +2,7 @@ import { Archive, Columns2, NotebookPen, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState, type DragEvent, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import { FolderGlyph } from '@/components/folders/FolderGlyph';
+import { ListSwatch } from '@/components/todo/TaskParts';
 import { Favicon } from '@/components/items/ItemParts';
 import { Button } from '@/components/ui/button';
 import {
@@ -43,8 +44,32 @@ export function useTabInfo(path: string): { title: string; icon: ReactNode; deta
   );
   const item = useStore((state) => (place?.kind === 'item' ? state.items[place.itemId] : undefined));
   const loading = useStore((state) => state.loading);
+  const task = useStore((state) => (place?.kind === 'task' ? state.tasks[place.taskId] : undefined));
+  const list = useStore((state) => (place?.kind === 'taskList' ? state.taskLists[place.listId] : undefined));
   const icon = 'size-4 shrink-0';
   switch (place?.kind) {
+    case 'todo': {
+      const views = {
+        today: ['Today', 'sun'],
+        upcoming: ['Next 7 days', 'upcoming'],
+        all: ['All tasks', 'allTasks'],
+        inbox: ['Inbox', 'inbox'],
+      } as const;
+      const [title, name] = views[place.view];
+      const Icon = ICONS[name];
+      return { title, detail: 'To-do', icon: <Icon className={cn(icon, 'text-primary')} strokeWidth={ICON_STROKE} /> };
+    }
+    case 'taskList':
+      return {
+        title: list ? list.title : loading ? 'Loading…' : 'List not found',
+        detail: 'To-do',
+        icon: <ListSwatch color={list?.color ?? null} className="mx-[3px]" />,
+      };
+    case 'task':
+      return {
+        title: task ? task.title : loading ? 'Loading…' : 'Task not found',
+        icon: <ICONS.todo className={cn(icon, task?.doneAt ? 'text-emerald-600' : '')} strokeWidth={ICON_STROKE} />,
+      };
     case 'inbox':
       return { title: 'Inbox', icon: <ICONS.inbox className={icon} strokeWidth={ICON_STROKE} /> };
     case 'archive':

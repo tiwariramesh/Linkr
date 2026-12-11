@@ -31,6 +31,13 @@ Linkr runs on a server you control and opens in a web browser on your computer, 
 - Connect ideas with `[[links]]`, `@` mentions, block embeds, backlinks, tags and properties. Review note history, compare versions, and restore an earlier one.
 - Highlight passages in saved pages and gather a session's highlights into a recap. Use templates, daily notes, a graph of connected notes, or presenter mode to review a folder.
 
+### Plan with To-do
+
+- Switch the sidebar between **To-do** and **Notes**. To-do has Today, Next 7 days, All tasks, an Inbox, and lists of your own with colours.
+- Add a task the way you would say it: `Send the slides tomorrow 9:30 p1 15m #week 3` picks out the day, time, priority, estimate and list as you type.
+- Today shows overdue tasks first, then quick tasks, then the rest, with the day's planned time against a six-hour working day. Open a task to write notes and change its details.
+- Tasks sync live like everything else, and members of a Shared space share its lists. Switch To-do off in **Settings → Appearance** if you don't use it.
+
 ### Work in a focused workspace
 
 - Open pages in **tabs**, keep a temporary tab for quick browsing, and split the workspace into two panes with independent tabs.
@@ -134,6 +141,7 @@ Choose a model and use **Check it works**. Provider keys are encrypted with the 
 | **Alt+M** | Switch between Viewing and Editing |
 | **←**, **→** | Move to the previous or next item in a folder |
 | **/** | Search the current folder; open the block menu in a note |
+| **Q** or **N** on a To-do page | Go to the add-task box |
 | **@** or **`[[`** in a note | Link to a note, item, folder or block |
 
 Ctrl-click or middle-click opens a page in a new tab; Alt-click opens it beside the current page. Shortcuts can depend on your browser or operating system.

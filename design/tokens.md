@@ -30,23 +30,23 @@ Don't put white text on `brand-400` or `brand-500`: the contrast is 2.4:1 and 3.
 
 | Role                 | Light     | Dark      | Use                                        |
 | -------------------- | --------- | --------- | ------------------------------------------ |
-| `background`         | `#ffffff` | `#191816` | The page                                   |
-| `foreground`         | `#24221e` | `#f3f1ec` | Body text                                  |
-| `card`               | `#ffffff` | `#201f1c` | Raised surfaces: item cards, panels        |
-| `popover`            | `#ffffff` | `#262420` | Floating surfaces: menus, dialogs          |
-| `sidebar`            | `#f9f8f6` | `#1d1c1a` | The sidebar                                |
-| `muted`              | `#f5f4f1` | `#2a2825` | Quiet fills: placeholders, tab lists       |
-| `muted-foreground`   | `#6b6863` | `#a8a49c` | Secondary text: metadata, hints (≥ 5.5:1)  |
-| `accent`             | `#efeeea` | `#302e2a` | Hover and selected rows in menus and lists |
-| `secondary`          | `#f5f4f1` | `#2a2825` | Secondary buttons                          |
+| `background`         | `#ffffff` | `#09090b` | The page                                   |
+| `foreground`         | `#18181b` | `#fafafa` | Body text                                  |
+| `card`               | `#ffffff` | `#111113` | Raised surfaces: item cards, panels        |
+| `popover`            | `#ffffff` | `#18181b` | Floating surfaces: menus, dialogs          |
+| `sidebar`            | `#fafafa` | `#0c0c0e` | The sidebar                                |
+| `muted`              | `#f4f4f5` | `#1c1c1f` | Quiet fills: placeholders, tab lists       |
+| `muted-foreground`   | `#71717a` | `#a1a1aa` | Secondary text: metadata, hints (≥ 5.5:1)  |
+| `accent`             | `#efeff1` | `#232327` | Hover and selected rows in menus and lists |
+| `secondary`          | `#f4f4f5` | `#1c1c1f` | Secondary buttons                          |
 | `primary`            | brand-600 | brand-400 | The one main action; selected states       |
-| `primary-foreground` | `#ffffff` | `#1d1b18` | Text on primary                            |
-| `border`             | `#e8e6e1` | white 9%  | Hairlines between and around things        |
-| `input`              | `#dedbd5` | white 13% | Field borders                              |
+| `primary-foreground` | `#ffffff` | `#1c0f05` | Text on primary                            |
+| `border`             | `#e4e4e7` | white 9%  | Hairlines between and around things        |
+| `input`              | `#d9d9de` | white 13% | Field borders                              |
 | `ring`               | brand-500 | brand-400 | Focus rings, drawn at 50% opacity          |
 | `destructive`        | red       | red       | Deleting and errors only                   |
 
-Neutrals are warm (a hint of yellow, hue ≈ 85°) so they sit well next to the orange and next to paper-like note colours.
+Neutrals are zinc (cool, nearly grey) since 2.3: they keep the orange as the one colour that stands out, and suit Geist. To-do adds three accents of its own: blue for tasks and dates, violet for notes, and red, orange and blue for priorities 1 to 3.
 
 ## Elevation
 
@@ -64,7 +64,7 @@ Use `shadow-*` utilities. Each one switches with the theme:
 | `shadow-xl`  | Dialogs and sheets                          |
 | `shadow-cta` | Primary buttons only                        |
 
-Behind dialogs, the page dims with `--overlay` (28% warm ink in light, 55% black in dark) and blurs slightly.
+Behind dialogs, the page dims with `--overlay` (28% ink in light, 55% black in dark) and blurs slightly.
 
 ## Shape
 
@@ -81,7 +81,7 @@ Avatars and badges are fully round.
 
 ## Type
 
-Geist Variable throughout, with body text antialiased.
+Geist Variable throughout, with body text antialiased. Numbers that line up (estimates, totals, counts on To-do) and code use Geist Mono Variable (`font-mono tabular-nums`).
 
 | Level   | Classes                                                               | Use                     |
 | ------- | --------------------------------------------------------------------- | ----------------------- |

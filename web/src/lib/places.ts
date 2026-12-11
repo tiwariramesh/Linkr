@@ -8,7 +8,14 @@ export type Place =
   | { kind: 'archive'; spaceId: string }
   | { kind: 'trash'; spaceId: string }
   | { kind: 'graph'; spaceId: string }
-  | { kind: 'present'; spaceId: string };
+  | { kind: 'present'; spaceId: string }
+  // To-do (2.3): a view of tasks, one list (or the inbox), or one task.
+  | { kind: 'todo'; spaceId: string; view: TodoView }
+  | { kind: 'taskList'; spaceId: string; listId: string }
+  | { kind: 'task'; spaceId: string; taskId: string };
+
+export type TodoView = 'today' | 'upcoming' | 'all' | 'inbox';
+const TODO_VIEWS: TodoView[] = ['upcoming', 'all', 'inbox'];
 
 // "/s/abc/i/xyz?h=1" -> "/s/abc/i/xyz": a tab is the page, whatever its query.
 export const pathOnly = (path: string) => path.split(/[?#]/)[0].replace(/\/+$/, '') || '/';
@@ -26,6 +33,12 @@ export function parsePlace(path: string): Place | null {
   if (section === 'trash') return { kind: 'trash', spaceId };
   if (section === 'graph') return { kind: 'graph', spaceId };
   if (section === 'present') return { kind: 'present', spaceId };
+  if (section === 'todo') {
+    if (!id) return { kind: 'todo', spaceId, view: 'today' };
+    if ((TODO_VIEWS as string[]).includes(id)) return { kind: 'todo', spaceId, view: id as TodoView };
+    if (id === 'l' && extra) return { kind: 'taskList', spaceId, listId: extra };
+    if (id === 't' && extra) return { kind: 'task', spaceId, taskId: extra };
+  }
   return null;
 }
 
@@ -38,3 +51,12 @@ export function docKeyOf(path: string): string | null {
 }
 
 export const notesPath = (spaceId: string, folderId: string) => `/s/${spaceId}/f/${folderId}/notes`;
+
+// To-do pages belong to To-do mode; everything else to Notes.
+export const isTodoPlace = (place: Place | null) =>
+  place?.kind === 'todo' || place?.kind === 'taskList' || place?.kind === 'task';
+
+export const todoPath = (spaceId: string, view: TodoView = 'today') =>
+  view === 'today' ? `/s/${spaceId}/todo` : `/s/${spaceId}/todo/${view}`;
+export const taskListPath = (spaceId: string, listId: string) => `/s/${spaceId}/todo/l/${listId}`;
+export const taskPath = (spaceId: string, taskId: string) => `/s/${spaceId}/todo/t/${taskId}`;

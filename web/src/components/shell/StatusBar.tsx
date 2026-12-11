@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { api } from '@/lib/api';
 import { ICONS, ICON_STROKE, type IconName } from '@/lib/icons';
-import { docKeyOf } from '@/lib/places';
+import { docKeyOf, type Place } from '@/lib/places';
+import { durationLabel, today } from '@/lib/task-dates';
+import { CAPACITY_MINUTES, plannedMinutes } from '@/lib/tasks';
 import { itemsInFolder } from '@/lib/tree';
 import { cn } from '@/lib/utils';
 import { usePageInfo } from '@/components/workspace/BrowserBar';
@@ -206,6 +208,47 @@ function Uploads() {
   );
 }
 
+// To-do pages: what is due and how full the day is, or the open task's place.
+function TodoStatus({ place }: { place: Extract<Place, { kind: 'todo' | 'taskList' | 'task' }> }) {
+  const tasks = useStore((state) => state.tasks);
+  const lists = useStore((state) => state.taskLists);
+  const day = today();
+  const open = Object.values(tasks).filter((task) => !task.doneAt);
+  const due = open.filter((task) => task.dueDate === day);
+  const late = open.filter((task) => task.dueDate && task.dueDate < day).length;
+  const planned = plannedMinutes(due);
+  const task = place.kind === 'task' ? tasks[place.taskId] : undefined;
+  return (
+    <footer
+      aria-label="Status"
+      className="bg-statusbar text-statusbar-foreground border-statusbar-border flex h-[30px] shrink-0 items-center justify-end gap-4 overflow-hidden border-t px-3 text-xs"
+    >
+      {task ? (
+        <Fact icon="todo">
+          {task.doneAt ? 'Done' : 'Task'} · {task.listId ? (lists[task.listId]?.title ?? 'List') : 'Inbox'}
+        </Fact>
+      ) : (
+        <>
+          {late > 0 && (
+            <Fact icon="alert" tone="bad">
+              {late} overdue
+            </Fact>
+          )}
+          <Fact icon="todo">{due.length} due today</Fact>
+          <Fact
+            icon="clock"
+            tone={planned > CAPACITY_MINUTES ? 'bad' : planned >= CAPACITY_MINUTES * 0.85 ? 'warn' : undefined}
+            title="Estimated time of today's open tasks, against the working day"
+          >
+            {planned ? durationLabel(planned) : '0m'} of {durationLabel(CAPACITY_MINUTES)}
+          </Fact>
+        </>
+      )}
+      <SaveFact docKey={null} editable={false} />
+    </footer>
+  );
+}
+
 export function StatusBar() {
   const path = useWorkspace((state) => {
     const pane = state.panes[1] && state.focused === 1 ? state.panes[1] : state.panes[0];
@@ -233,6 +276,7 @@ export function StatusBar() {
     [items, place?.kind, folder?.id]
   );
   if (!place || place.kind === 'present') return null;
+  if (place.kind === 'todo' || place.kind === 'taskList' || place.kind === 'task') return <TodoStatus place={place} />;
 
   const facts: ReactNode[] = [];
   let kind: ReactNode = null;

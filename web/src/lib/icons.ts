@@ -1,6 +1,12 @@
 import {
   ArrowUp,
   Calendar,
+  CalendarDays,
+  Clock,
+  Flag,
+  ListTodo,
+  SquareCheckBig,
+  Sun,
   Check,
   ChevronDown,
   ChevronLeft,
@@ -67,9 +73,21 @@ export type IconName =
   | 'check'
   | 'saved'
   | 'alert'
-  | 'settings';
+  | 'settings'
+  | 'todo'
+  | 'sun'
+  | 'upcoming'
+  | 'allTasks'
+  | 'clock'
+  | 'flag';
 
 export const ICONS: Record<IconName, LucideIcon> = {
+  todo: SquareCheckBig,
+  sun: Sun,
+  upcoming: CalendarDays,
+  allTasks: ListTodo,
+  clock: Clock,
+  flag: Flag,
   back: ChevronLeft,
   forward: ChevronRight,
   up: ArrowUp,

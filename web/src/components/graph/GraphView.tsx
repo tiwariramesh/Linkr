@@ -72,9 +72,9 @@ function themeColors() {
     return (alpha = 1) => `rgba(${r}, ${g}, ${b}, ${alpha})`;
   };
   return {
-    note: rgb('--muted-foreground', '#6b6863'),
+    note: rgb('--muted-foreground', '#71717a'),
     primary: rgb('--primary', '#ea580c'),
-    text: rgb('--foreground', '#24221e'),
+    text: rgb('--foreground', '#18181b'),
     line: rgb('--border', '#e5e5e5'),
     background: rgb('--background', '#ffffff'),
   };

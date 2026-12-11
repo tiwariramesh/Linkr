@@ -1,6 +1,6 @@
 import { and, eq } from 'drizzle-orm';
 import { db } from '../db/client.ts';
-import { folders, highlights, items, spaceMembers, tags } from '../db/schema.ts';
+import { folders, highlights, items, spaceMembers, tags, taskLists, tasks } from '../db/schema.ts';
 import { HttpError } from '../http.ts';
 
 export type Role = 'owner' | 'editor' | 'viewer';
@@ -54,6 +54,27 @@ export function loadTag(userId: string, tagId: string, minimum: Role) {
   if (!tag) throw new HttpError(404, 'Tag not found');
   requireRole(userId, tag.spaceId, minimum);
   return tag;
+}
+
+export function loadTask(userId: string, taskId: string, minimum: Role) {
+  const task = db.select().from(tasks).where(eq(tasks.id, taskId)).get();
+  if (!task) throw new HttpError(404, 'Task not found');
+  requireRole(userId, task.spaceId, minimum);
+  return task;
+}
+
+export function loadTaskList(userId: string, listId: string, minimum: Role) {
+  const list = db.select().from(taskLists).where(eq(taskLists.id, listId)).get();
+  if (!list) throw new HttpError(404, 'List not found');
+  requireRole(userId, list.spaceId, minimum);
+  return list;
+}
+
+// A list used as a destination must live in the same space (null means the To-do inbox).
+export function assertListInSpace(listId: string | null, spaceId: string) {
+  if (listId === null) return;
+  const list = db.select({ spaceId: taskLists.spaceId }).from(taskLists).where(eq(taskLists.id, listId)).get();
+  if (!list || list.spaceId !== spaceId) throw new HttpError(422, 'List not found in this space');
 }
 
 // A folder used as a destination must live in the same space (null means the Inbox / top level).

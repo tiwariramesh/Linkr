@@ -57,6 +57,7 @@ export function SidebarRail() {
   });
   const graph = useFeature('graph');
   const dailyNotes = useFeature('dailyNotes');
+  const todo = useFeature('todo');
   if (!spaceId) return null;
   const base = `/s/${spaceId}`;
   // (Tooltip triggers merge class names as strings, so links get theirs worked out here.)
@@ -82,8 +83,20 @@ export function SidebarRail() {
           <RailIcon name="search" />
         </button>
       </Tip>
+      {todo && (
+        <Tip label="To-do: Today">
+          <Link
+            to={`${base}/todo`}
+            aria-label="To-do"
+            className={cn(RAIL_BUTTON, pathname.startsWith(`${base}/todo`) && 'bg-rail-accent text-white')}
+            {...linkHandlers(`${base}/todo`)}
+          >
+            <RailIcon name="todo" />
+          </Link>
+        </Tip>
+      )}
       {dailyNotes && (
-        <Tip label="Today">
+        <Tip label="Today’s note">
           <button
             type="button"
             className={RAIL_BUTTON}

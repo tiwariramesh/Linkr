@@ -12,6 +12,9 @@ const TrashPage = lazy(() => import('@/pages/TrashPage').then((m) => ({ default:
 const GraphPage = lazy(() => import('@/pages/GraphPage').then((m) => ({ default: m.GraphPage })));
 const PresentPage = lazy(() => import('@/pages/PresentPage').then((m) => ({ default: m.PresentPage })));
 
+const TodoPage = lazy(() => import('@/pages/TodoPage').then((m) => ({ default: m.TodoPage })));
+const TaskPage = lazy(() => import('@/pages/TaskPage').then((m) => ({ default: m.TaskPage })));
+
 const later = (page: ReactNode) => <Suspense>{page}</Suspense>;
 
 export const spacePages: RouteObject[] = [
@@ -22,6 +25,10 @@ export const spacePages: RouteObject[] = [
   { path: 'archive', element: later(<ArchivePage />) },
   { path: 'trash', element: later(<TrashPage />) },
   { path: 'graph', element: later(<GraphPage />) },
+  { path: 'todo', element: later(<TodoPage />) },
+  { path: 'todo/:view', element: later(<TodoPage />) },
+  { path: 'todo/l/:listId', element: later(<TodoPage />) },
+  { path: 'todo/t/:taskId', element: later(<TaskPage />) },
 ];
 
 // Full screen, outside the tabs: only from the address bar.
