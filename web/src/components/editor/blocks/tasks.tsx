@@ -228,3 +228,24 @@ export const DueTasksBlock = createReactBlockSpec(
     toExternalHTML: ({ block }) => <p>Tasks due {block.props.date || 'today'}</p>,
   }
 );
+
+// The first To-do build (2.0) wrote task blocks as "taskRef"; they show the same way.
+export const TaskRefBlock = createReactBlockSpec(
+  { type: 'taskRef', propSchema: { taskId: { default: '' } }, content: 'none' },
+  {
+    render: ({ block, editor }) => (
+      <div contentEditable={false} className="bn-linkr-tasks w-full">
+        <TaskBlockView
+          taskId={block.props.taskId}
+          editable={editor.isEditable}
+          onCreated={() => {}}
+          onCancel={() => {}}
+        />
+      </div>
+    ),
+    toExternalHTML: ({ block }) => {
+      const task = useStore.getState().tasks[block.props.taskId];
+      return <p>{task ? `${task.doneAt ? '☑' : '☐'} ${task.title}` : ''}</p>;
+    },
+  }
+);

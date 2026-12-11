@@ -353,7 +353,7 @@ export function StyleguidePage() {
             <Input placeholder="Paste a link or type to search" />
             <Textarea placeholder="A short description" />
             <label className="flex items-center gap-2 text-sm">
-              <Checkbox defaultChecked /> Include session notes
+              <Checkbox defaultChecked /> Include Linked notes
             </label>
             <div className="flex flex-wrap gap-2">
               <Badge>Term 1</Badge>
@@ -363,7 +363,7 @@ export function StyleguidePage() {
             </div>
             <Tabs defaultValue="notes">
               <TabsList>
-                <TabsTrigger value="notes">Session notes</TabsTrigger>
+                <TabsTrigger value="notes">Linked notes</TabsTrigger>
                 <TabsTrigger value="draft">My draft</TabsTrigger>
               </TabsList>
             </Tabs>

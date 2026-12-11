@@ -259,7 +259,7 @@ export function StatusBar() {
   const info = usePageInfo(path);
   const { item, folder, place, mode, canEdit } = info;
   const linkMode = useChrome((state) => (item ? state.linkModes[item.id] : undefined));
-  // The editor on the page: a note, notes being written about a link, or session notes.
+  // The editor on the page: a note, notes being written about a link, or linked notes.
   const pageDoc =
     place?.kind === 'notes' || (place?.kind === 'item' && (item?.kind === 'note' || mode === 'write'))
       ? docKeyOf(path)
@@ -341,7 +341,7 @@ export function StatusBar() {
       facts.push(plural(counts.refs, 'ref'), plural(counts.links, 'link'), plural(counts.blocks, 'block'));
       facts.push(plural(counts.characters, 'character'), plural(counts.words, 'word'));
     }
-    kind = <Fact icon="note">Session notes · {folder.title}</Fact>;
+    kind = <Fact icon="note">Linked notes · {folder.title}</Fact>;
   } else if (place.kind === 'folder' || place.kind === 'inbox') {
     const failed = inFolder.filter((i) => i.kind === 'link' && i.fetchStatus === 'failed').length;
     if (failed)

@@ -42,7 +42,7 @@ type Ui = {
 export const useUi = create<Ui>(() => ({
   editingItemId: null,
   settingsOpen: false,
-  settingsTab: 'account',
+  settingsTab: 'browser',
   settingsDrilled: false,
   movingItemIds: null,
   movingToSpace: null,

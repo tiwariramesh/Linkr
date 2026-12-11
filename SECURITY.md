@@ -19,6 +19,10 @@ Include what you can:
 
 Fixes ship in a new release and are disclosed in a GitHub Security Advisory. Reporters are credited unless they ask not to be.
 
+## Planned hardening
+
+Known weaknesses and the planned fixes are listed in [docs/security-upgrades.md](docs/security-upgrades.md).
+
 ## Scope
 
 This policy covers the Linkr code in this repository. Report vulnerabilities in third-party dependencies to their maintainers.

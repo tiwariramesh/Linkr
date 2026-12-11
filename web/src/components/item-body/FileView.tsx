@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button';
 import { formatBytes } from '@/lib/format';
 import { fileExtension, fileUrl } from '@/lib/items';
 import type { Item } from '@/lib/types';
-import { DetailsCard, LinkedPagesCard, NotesCard, WithCards } from './Cards';
+import { PageFrame } from './Cards';
 
 // A file that isn't text (an image, PDF, audio, video or anything else) in Viewing: the file with
 // the controls it needs, and beside it notes about it, linked pages and details.
@@ -32,7 +32,8 @@ function FileBar({ item, zoom, onZoom }: { item: Item; zoom?: number | null; onZ
   const file = item.file!;
   const step = (direction: 1 | -1) => {
     const current = zoom ?? 1;
-    const next = direction > 0 ? ZOOMS.find((z) => z > current + 0.01) : [...ZOOMS].reverse().find((z) => z < current - 0.01);
+    const next =
+      direction > 0 ? ZOOMS.find((z) => z > current + 0.01) : [...ZOOMS].reverse().find((z) => z < current - 0.01);
     if (next) onZoom?.(next);
   };
   return (
@@ -127,21 +128,11 @@ function FilePreview({ item }: { item: Item }) {
   );
 }
 
+// The file fills the page; notes about it, details and linked pages are cards in the panel column.
 export function FileView({ item }: { item: Item }) {
   return (
-    <WithCards
-      main={<FilePreview item={item} />}
-      cards={
-        <>
-          <NotesCard
-            item={item}
-            title="Notes about this file"
-            placeholder="Type / for blocks, @ to link a page…"
-          />
-          <LinkedPagesCard item={item} />
-          <DetailsCard item={item} />
-        </>
-      }
-    />
+    <PageFrame>
+      <FilePreview item={item} />
+    </PageFrame>
   );
 }

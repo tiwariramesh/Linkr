@@ -83,6 +83,16 @@ export function SidebarRail() {
           <RailIcon name="search" />
         </button>
       </Tip>
+      <Tip label="Home">
+        <Link
+          to={`${base}/home`}
+          aria-label="Home"
+          className={navClass(`${base}/home`)}
+          {...linkHandlers(`${base}/home`)}
+        >
+          <RailIcon name="home" />
+        </Link>
+      </Tip>
       {todo && (
         <Tip label="To-do: Today">
           <Link
@@ -100,7 +110,7 @@ export function SidebarRail() {
           <button
             type="button"
             className={RAIL_BUTTON}
-            aria-label="Today"
+            aria-label="Today’s note"
             onClick={() => void import('@/lib/templates').then((m) => m.openTodaysNote())}
           >
             <RailIcon name="today" />

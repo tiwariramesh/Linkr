@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="linkr_icon.svg" width="96" height="96" alt="Linkr logo">
+  <img src="web/public/logo.svg" width="96" height="96" alt="Linkr logo">
 </p>
 
 <h1 align="center">Linkr</h1>
@@ -15,10 +15,19 @@ Linkr runs on a server you control and opens in a web browser on your computer, 
 
 ## What you can do
 
+### Plan with To-do
+
+- Switch between **To-do** and **Notes** from the top of the sidebar. **Home** brings both together: what's due today, your load against your working day, recent notes and what's coming up.
+- Write tasks in plain language: “Send the slides tomorrow 9am p1 30m #Office” sets the date, time, priority, estimate and list as you type.
+- See **Today** (with overdue and quick tasks first), the **next 7 days**, the to-do **Inbox**, **all tasks**, or one of your **lists**. Lists live in each space, so a Shared space has shared lists.
+- Link a task to a note, folder, file or saved link, and type **/task** in a note to add a task that stays live in the note and in To-do.
+- **I have time** shows the tasks that fit the minutes you have. Set your working day and quick-task length in **Settings → To-do**.
+
 ### Organise and capture
 
 - Create **Personal** and **Shared** spaces, then organise them with nested folders, pages, colours, icons, favourites and tags.
-- Turn folders into dated **sessions** for a class, meeting, reading list or project. Archive finished terms, or run a session again with its notes, links, files and highlights.
+- Give a folder **details**, a date and an optional session detail (term, cohort, week), to make it a dated **session** for a class, meeting, reading list or project. Archive finished ones, or run a session again with its notes, links, files and highlights.
+- See a folder's items as cards, a list or a table; filter by links, notes or files, then search and sort.
 - Capture a link, several links or a note from one box. Paste or drop files into the app, drop content onto a folder, or paste clipboard content with **Ctrl+V**. On a phone, use the attachment button.
 - Import browser bookmarks, Raindrop.io or Pocket exports, Markdown files, or an Obsidian vault. Keep folders, dates, images, tags and note links where supported.
 
@@ -26,7 +35,7 @@ Linkr runs on a server you control and opens in a web browser on your computer, 
 
 - Read saved pages in their live view when a site allows it, or in a clean reader view. Pages that cannot be displayed clearly offer options to open or copy the original link.
 - Open PDFs in the built-in reader; highlight and comment by page. View YouTube transcripts and jump from a transcript line to its place in the video.
-- Preview uploaded files with page or zoom controls where supported, with file notes, linked pages and details beside them. Markdown, text and Word documents render as pages; edit supported files as notes and save back to Markdown or Word.
+- Preview uploaded files with page or zoom controls where supported; your notes about the file, its details and backlinks sit in the side panel with the folder's **Linked notes**. Markdown, text and Word documents render as pages; edit supported files as notes and save back to Markdown or Word.
 - Write in a rich block editor with headings, lists, tables, code, images, videos, callouts, equations, diagrams and columns. Notes save as you type and sync to your other devices.
 - Connect ideas with `[[links]]`, `@` mentions, block embeds, backlinks, tags and properties. Review note history, compare versions, and restore an earlier one.
 - Highlight passages in saved pages and gather a session's highlights into a recap. Use templates, daily notes, a graph of connected notes, or presenter mode to review a folder.
@@ -47,13 +56,13 @@ Linkr runs on a server you control and opens in a web browser on your computer, 
 - Open pages in **tabs**, keep a temporary tab for quick browsing, and split the workspace into two panes with independent tabs.
 - Use the browser-style bar for page navigation, folder context, item actions, sharing and **Viewing / Editing** mode.
 - Collapse or hide the sidebar, arrange multiple side-panel cards, or enter full-screen reading. The status bar shows page details and save or sync state.
-- Search titles, notes, saved page text, highlights and session notes with **Ctrl+K**.
+- Search titles, notes, saved page text, highlights and Linked notes with **Ctrl+K**.
 
 ### Share and sync
 
 - Changes sync live across devices connected to your server.
 - Invite members to a Shared space as editors or viewers. Personal spaces remain private; each member can keep private drafts in a shared folder.
-- Publish a folder as a read-only page for people without an account. Choose whether session notes are included, and turn off the public link whenever you like.
+- Publish a folder as a read-only page for people without an account. Choose whether Linked notes are included, and turn off the public link whenever you like.
 - Deleted content stays in the Trash for 30 days and can be restored.
 
 ### Save from your browser and use optional AI
@@ -107,6 +116,10 @@ To use Linkr outside the server computer, make it reachable on your network or p
 
 The default upload limit is 100 MB. Check your proxy or tunnel's own upload limit as well; for example, Cloudflare Tunnel's free plan has a 100 MB request-body limit.
 
+### Sign in with Google (optional)
+
+Create an OAuth client of type **Web application** in the [Google Cloud console](https://console.cloud.google.com/apis/credentials), add the redirect URI `BASE_URL/api/auth/callback/google`, and set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in `.env`. After a restart, **Continue with Google** appears on the sign-in and sign-up pages. With `REGISTRATION=closed`, new Google accounts can't sign up.
+
 ### Install the browser extension
 
 Build the extension with the app by running `npm run build`. Then, in Chrome or Edge:
@@ -115,7 +128,7 @@ Build the extension with the app by running `npm run build`. Then, in Chrome or 
 2. Choose **Load unpacked** and select `extension/dist`.
 3. Open the Linkr extension, enter your server address and choose **Connect**. Approve the connection on the Linkr page that opens.
 
-The extension uses a separate key for each browser; your Linkr password is not shared with it. The key can read and save to your spaces, but cannot change your account. Manage connected browsers in **Settings → Browser**. **Alt+Shift+S** saves to your last folder and **Alt+Shift+L** opens Linkr; change these in the browser's extension-shortcuts settings.
+The extension uses a separate key for each browser; your Linkr password is not shared with it. The key can read and save to your spaces, but cannot change your account. Manage connected browsers in **Settings → Browser extension**. **Alt+Shift+S** saves to your last folder and **Alt+Shift+L** opens Linkr; change these in the browser's extension-shortcuts settings.
 
 ### Set up AI (optional)
 
@@ -129,6 +142,16 @@ Enable AI in **Settings → AI** and choose a provider:
 | Ollama     | [Ollama](https://ollama.com) running with a model available, such as `ollama pull llama3.2` |
 
 Choose a model and use **Check it works**. Provider keys are encrypted with the server's authentication secret and are not sent back to the browser. When you use an AI action, Linkr sends the relevant content and request to your chosen provider. With Ollama, processing can stay on the machine running the model.
+
+## Security
+
+- Passwords are salted and hashed; sign-in sessions use secure, HTTP-only cookies.
+- Sign-in is rate-limited per address, and five wrong passwords lock that account's sign-in for 15 minutes.
+- Requests from other websites are refused. Browser-extension keys are hashed, can be revoked, and can't change the account.
+- AI provider keys are encrypted at rest and never sent back to the browser.
+- Serve Linkr over HTTPS (for example through the tunnel above) whenever it is reachable beyond your own computer.
+
+Planned hardening is listed in [docs/security-upgrades.md](docs/security-upgrades.md).
 
 ## Keyboard shortcuts
 
@@ -182,8 +205,6 @@ npm test
 
 The main project areas are `web/` (React and TypeScript app), `server/` (Hono API, SQLite and migrations), `extension/` (Chrome and Edge extension), and `design/` (design system and brand assets).
 
-## Credits and licence
+## Licence
 
-Linkr began as a fork of [Faved](https://github.com/denho/faved) by Denis Dvali; its bookmark importers follow Faved's approach. The design system draws on [better-design](https://github.com/marvkr/better-design) (MIT).
-
-Linkr is released under the [MIT licence](LICENSE). To report a security issue, follow the private reporting instructions in [SECURITY.md](SECURITY.md).
+Linkr is made by Ramesh Tiwari and released under the [MIT licence](LICENSE). It started from [Faved](https://github.com/denho/faved) (MIT). To report a security issue, follow the private reporting instructions in [SECURITY.md](SECURITY.md). Changes are listed in [CHANGELOG.md](CHANGELOG.md).

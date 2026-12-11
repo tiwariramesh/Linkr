@@ -80,7 +80,7 @@ type Context = {
   folder?: Folder;
   // The page's editor document, for the outline.
   docKey?: string;
-  // The note links point at: the item, or the folder's session notes.
+  // The note links point at: the item, or the folder's linked notes.
   linkKey?: string;
   aiOn: boolean;
   canEdit: boolean;
@@ -111,7 +111,7 @@ const PANELS: PanelDef[] = [
     hint: 'Your notes on this page',
     label: 'Notes',
     icon: ICONS.note,
-    show: (c) => c.kind === 'item-read' && !!c.item,
+    show: (c) => (c.kind === 'item-read' || c.kind === 'item-side') && !!c.item,
     render: (c) => (
       <Suspense>
         <ItemNotes item={c.item!} />
@@ -189,7 +189,7 @@ const PANELS: PanelDef[] = [
     id: 'session',
     group: 'page',
     hint: 'Shared notes for this session',
-    label: 'Session notes',
+    label: 'Linked notes',
     icon: NotebookText,
     show: (c) => !!c.item && !!c.folder,
     render: (c) => (

@@ -1,3 +1,4 @@
+import { Fragment } from 'react';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import type { ComponentType, ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
@@ -13,6 +14,8 @@ export type SectionDef<Id extends string> = {
   description: string;
   icon: ComponentType<{ className?: string }>;
   tone?: 'destructive';
+  // A small heading shown above the first section of each group in the list.
+  group?: string;
 };
 
 export function SettingsDialogShell<Id extends string>({
@@ -61,26 +64,33 @@ export function SettingsDialogShell<Id extends string>({
               </DialogClose>
             </div>
             <DialogDescription className="sr-only">{sections.map((s) => s.label).join(', ')}</DialogDescription>
-            {sections.map((section) => {
+            {sections.map((section, index) => {
               const Icon = section.icon;
               const selected = section.id === current.id;
+              const heading = section.group && section.group !== sections[index - 1]?.group ? section.group : null;
               return (
-                <button
-                  key={section.id}
-                  type="button"
-                  aria-current={selected ? 'page' : undefined}
-                  onClick={() => onSelect(section.id)}
-                  className={cn(
-                    'flex h-8 items-center gap-2 rounded-md px-2 text-left text-sm transition-colors duration-(--duration-fast) max-sm:h-11',
-                    'hover:bg-muted',
-                    selected && 'sm:bg-muted sm:font-medium',
-                    section.tone === 'destructive' && 'text-destructive'
+                <Fragment key={section.id}>
+                  {heading && (
+                    <p className="text-muted-foreground mt-3 mb-1 px-2 text-xs font-medium first:mt-0">{heading}</p>
                   )}
-                >
-                  <Icon className={cn('size-4 shrink-0', section.tone !== 'destructive' && 'text-muted-foreground')} />
-                  <span className="flex-1">{section.label}</span>
-                  <ChevronRight className="text-muted-foreground size-4 sm:hidden" />
-                </button>
+                  <button
+                    type="button"
+                    aria-current={selected ? 'page' : undefined}
+                    onClick={() => onSelect(section.id)}
+                    className={cn(
+                      'flex h-8 items-center gap-2 rounded-md px-2 text-left text-sm transition-colors duration-(--duration-fast) max-sm:h-11',
+                      'hover:bg-muted',
+                      selected && 'sm:bg-muted sm:font-medium',
+                      section.tone === 'destructive' && 'text-destructive'
+                    )}
+                  >
+                    <Icon
+                      className={cn('size-4 shrink-0', section.tone !== 'destructive' && 'text-muted-foreground')}
+                    />
+                    <span className="flex-1">{section.label}</span>
+                    <ChevronRight className="text-muted-foreground size-4 sm:hidden" />
+                  </button>
+                </Fragment>
               );
             })}
           </nav>

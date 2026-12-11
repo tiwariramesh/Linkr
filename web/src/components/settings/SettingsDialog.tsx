@@ -1,8 +1,8 @@
 import { confirmAction } from '@/components/ConfirmHost';
 import {
   ArrowDownUp,
+  CircleCheckBig,
   Info,
-  ListTodo,
   LogOut,
   Monitor,
   Moon,
@@ -30,7 +30,7 @@ import { Switch } from '@/components/ui/switch';
 import { api, ApiError } from '@/lib/api';
 import { COLORS } from '@/lib/colors';
 import { FEATURES, setFeature, usePrefs } from '@/lib/features';
-import { setTheme, useTheme, type Theme } from '@/lib/theme';
+import { setMotion, setTheme, useMotion, useTheme, type Theme } from '@/lib/theme';
 import { timeAgo } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { loadSession, logout, openSpace, useStore } from '@/store/store';
@@ -205,6 +205,8 @@ function AccountSection() {
 
 function AppearanceSection() {
   const theme = useTheme((state) => state.theme);
+  const motion = useMotion((state) => state.motion);
+  const deviceReduces = useMotion((state) => state.deviceReduces);
   const features = usePrefs((state) => state.features);
   const options: [Theme, string, ReactNode][] = [
     ['light', 'Light', <Sun key="l" />],
@@ -234,6 +236,24 @@ function AppearanceSection() {
               </button>
             ))}
           </div>
+        </SettingsRow>
+        <SettingsRow
+          label="Animations"
+          help={
+            deviceReduces
+              ? 'Your device asks apps to reduce motion, so Linkr turns animations off. Choose Always on to keep them.'
+              : 'Short, subtle transitions. Saved on this device.'
+          }
+        >
+          <Select value={motion} onValueChange={(value) => setMotion(value as 'system' | 'full')}>
+            <SelectTrigger size="sm" className="w-36" aria-label="Animations">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="system">Follow device</SelectItem>
+              <SelectItem value="full">Always on</SelectItem>
+            </SelectContent>
+          </Select>
         </SettingsRow>
       </SettingsGroup>
       <SettingsGroup
@@ -412,7 +432,7 @@ function ImportSection() {
       <SettingsGroup title="Export">
         <SettingsRow
           label="Notes and sessions"
-          help="Open a note or a session’s notes and use Download in its tools menu: Markdown, a web page or Word."
+          help="Open a note or a folder’s Linked notes and use Download in its tools menu: Markdown, a web page or Word."
         />
       </SettingsGroup>
     </>
@@ -423,90 +443,113 @@ function AboutSection() {
   const info = useStore((state) => state.appInfo);
   return (
     <>
-      <SettingsGroup>
-        <SettingsRow
-          label={
-            <span className="flex items-center gap-2">
-              <img src="/logo.svg" alt="" className="size-5" /> Linkr
-            </span>
-          }
-          help={
-            info?.updateAvailable ? (
-              <span className="text-amber-600">Version {info.latestVersion} is available.</span>
-            ) : (
-              'Self-hosted notes and links.'
-            )
-          }
-        >
-          <span className="text-muted-foreground text-sm tabular-nums">Version {info?.version ?? '–'}</span>
-        </SettingsRow>
+      <SettingsGroup className="p-4">
+        <div className="flex items-center gap-3">
+          <img src="/logo.svg" alt="" className="size-10" />
+          <div className="min-w-0 flex-1">
+            <p className="font-semibold">Linkr</p>
+            <p className="text-muted-foreground text-sm">Organise your ideas.</p>
+          </div>
+          <span className="bg-muted rounded-full px-2.5 py-1 text-xs font-medium tabular-nums">
+            Version {info?.version ?? '–'}
+          </span>
+        </div>
+        {info?.updateAvailable && (
+          <p className="mt-3 text-sm text-amber-600">Version {info.latestVersion} is available on GitHub.</p>
+        )}
+        <p className="text-muted-foreground mt-4 text-sm leading-relaxed">
+          Linkr is a self-hosted hub for the links, files and notes behind your work. Keep them in Personal or Shared
+          spaces, sort them into folders and sessions, read and highlight pages and PDFs, and write notes beside them.
+          Everything syncs live across your devices and the people you share with.
+        </p>
       </SettingsGroup>
-      <SettingsGroup title="Open source" className="p-4">
+      <SettingsGroup title="How to use it" className="p-4">
+        <ul className="text-muted-foreground grid list-disc gap-1.5 pl-5 text-sm">
+          <li>Paste or drop a link or file anywhere to save it, or use the browser extension.</li>
+          <li>Press Ctrl+K to search, jump anywhere or run a command.</li>
+          <li>Switch a page between Viewing and Editing from the chip in the top bar.</li>
+          <li>Write Linked notes for a folder, and share a space or a read-only folder link.</li>
+        </ul>
+      </SettingsGroup>
+      <SettingsGroup title="Made by" className="p-4">
         <p className="text-muted-foreground text-sm">
-          Linkr is free software under the MIT licence.{' '}
+          Designed and built by <span className="text-foreground font-medium">Ramesh Tiwari</span>. Free and open source
+          under the MIT licence.{' '}
           <a
-            className="text-foreground underline"
+            className="text-foreground underline underline-offset-4"
             href="https://github.com/tiwariramesh/Linkr"
             target="_blank"
             rel="noopener noreferrer"
           >
             Source code and releases
           </a>
-          . It began as a fork of{' '}
-          <a
-            className="text-foreground underline"
-            href="https://github.com/denho/faved"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Faved
-          </a>{' '}
-          by Denis Dvali.
+          {' · '}
+          <a className="text-foreground underline underline-offset-4" href="/terms" target="_blank">
+            Terms
+          </a>
+          {' · '}
+          <a className="text-foreground underline underline-offset-4" href="/privacy" target="_blank">
+            Privacy
+          </a>
         </p>
       </SettingsGroup>
     </>
   );
 }
 
+// Most-used first: connecting the browser and bringing things in. Account, look and AI sit under
+// Preferences; About last.
 const SECTIONS: SectionDef<SettingsSection>[] = [
-  { id: 'account', label: 'Profile', description: 'Your name, password and sign-in.', icon: UserRound },
-  {
-    id: 'spaces',
-    label: 'Spaces and members',
-    description: 'Your spaces, who is in them and their public links.',
-    icon: Users,
-  },
-  {
-    id: 'appearance',
-    label: 'Appearance',
-    description: 'How Linkr looks, and which features it shows.',
-    icon: Palette,
-  },
-  {
-    id: 'todo',
-    label: 'To-do',
-    description: 'Your working day, the week’s first day, quick tasks and what counts as urgent.',
-    icon: ListTodo,
-  },
-  {
-    id: 'ai',
-    label: 'AI',
-    description: 'Summaries, questions and writing help, with the AI provider you choose.',
-    icon: Sparkles,
-  },
   {
     id: 'browser',
     label: 'Browser extension',
     description: 'Save pages, selections and tab groups straight from Chrome or Edge.',
     icon: Puzzle,
+    group: 'Get started',
   },
   {
     id: 'import',
     label: 'Import & export',
     description: 'Bring in bookmarks and notes from elsewhere, or take your notes with you.',
     icon: ArrowDownUp,
+    group: 'Get started',
   },
-  { id: 'about', label: 'About', description: 'Version and licence.', icon: Info },
+  {
+    id: 'account',
+    label: 'Profile',
+    description: 'Your name, password and sign-in.',
+    icon: UserRound,
+    group: 'Preferences',
+  },
+  {
+    id: 'spaces',
+    label: 'Spaces and members',
+    description: 'Your spaces, who is in them and their public links.',
+    icon: Users,
+    group: 'Preferences',
+  },
+  {
+    id: 'appearance',
+    label: 'Appearance',
+    description: 'Theme, and which features Linkr shows.',
+    icon: Palette,
+    group: 'Preferences',
+  },
+  {
+    id: 'todo',
+    label: 'To-do',
+    description: 'Your working day, the week’s first day, quick tasks and notes with tasks.',
+    icon: CircleCheckBig,
+    group: 'Preferences',
+  },
+  {
+    id: 'ai',
+    label: 'AI',
+    description: 'Summaries, questions and writing help, with the AI provider you choose.',
+    icon: Sparkles,
+    group: 'Preferences',
+  },
+  { id: 'about', label: 'About', description: 'What Linkr is, its version and licence.', icon: Info, group: 'Linkr' },
 ];
 
 const CONTENT: Record<SettingsSection, () => ReactNode> = {

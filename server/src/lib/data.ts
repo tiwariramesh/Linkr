@@ -312,6 +312,20 @@ export function changesSince(spaceId: string, since: number) {
           .all()
       : [],
   };
+  const foundTasks = ids.task.length
+    ? db
+        .select()
+        .from(tasks)
+        .where(and(inArray(tasks.id, ids.task), eq(tasks.spaceId, spaceId)))
+        .all()
+    : [];
+  const foundLists = ids.taskList.length
+    ? db
+        .select()
+        .from(taskLists)
+        .where(and(inArray(taskLists.id, ids.taskList), eq(taskLists.spaceId, spaceId)))
+        .all()
+    : [];
   const missing = (requested: string[], rows: { id: string }[]) => {
     const present = new Set(rows.map((row) => row.id));
     return requested.filter((id) => !present.has(id));

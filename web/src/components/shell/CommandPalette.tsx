@@ -21,6 +21,8 @@ import {
   Sun,
   Trash2,
   Waypoints,
+  CircleCheckBig,
+  House,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useParams } from 'react-router';
@@ -41,6 +43,7 @@ import { useFeature } from '@/lib/features';
 import { ICONS, ICON_STROKE } from '@/lib/icons';
 import { extractUrls, formatSessionDate } from '@/lib/format';
 import { itemSubtitle, openItem } from '@/lib/items';
+import { openAddTask } from '@/store/addTask';
 import { navigateMain, navigateTo } from '@/lib/navigation';
 import { notesPath } from '@/lib/places';
 import { setTheme } from '@/lib/theme';
@@ -78,7 +81,7 @@ const FIELD_LABELS: Record<SearchHit['field'], string> = {
   notes: 'Notes',
   page: 'Page',
   highlight: 'Highlight',
-  session: 'Session notes',
+  session: 'Linked notes',
   transcript: 'Transcript',
 };
 
@@ -144,7 +147,7 @@ export function CommandPalette() {
     ? paths.filter(({ path }) => terms.every((term) => path.toLowerCase().includes(term))).slice(0, 6)
     : [];
 
-  // Full-text matches from the server (notes, saved pages, highlights, session notes), shortly after typing
+  // Full-text matches from the server (notes, saved pages, highlights, linked notes), shortly after typing
   // stops. Results are kept with the query they answer, so a slow reply never shows under newer text.
   const [found, setFound] = useState<{ query: string; hits: SearchHit[] } | null>(null);
   useEffect(() => {
@@ -227,6 +230,34 @@ export function CommandPalette() {
           },
         ]
       : []),
+    {
+      id: 'add-task',
+      label: 'Add task',
+      keywords: 'todo to-do new create remind',
+      icon: <CircleCheckBig />,
+      run: () => openAddTask(),
+    },
+    {
+      id: 'home',
+      label: 'Go to Home',
+      keywords: 'dashboard start',
+      icon: <House />,
+      run: () => navigateTo(`${base}/home`),
+    },
+    {
+      id: 'todo-today',
+      label: 'Go to To-do: Today',
+      keywords: 'tasks due todo',
+      icon: <CircleCheckBig />,
+      run: () => navigateTo(`${base}/todo`),
+    },
+    {
+      id: 'todo-upcoming',
+      label: 'Go to To-do: Next 7 days',
+      keywords: 'tasks week upcoming',
+      icon: <CircleCheckBig />,
+      run: () => navigateTo(`${base}/todo/upcoming`),
+    },
     { id: 'inbox', label: 'Go to Inbox', icon: <Inbox />, run: () => navigateTo(base) },
     {
       id: 'todo-today',

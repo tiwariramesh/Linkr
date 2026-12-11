@@ -21,6 +21,7 @@ import { useNavigate, useParams } from 'react-router';
 import { useDragState, type DragData, type DropData, type FolderZone } from '@/components/dnd/dnd';
 import { Capture } from '@/components/shell/Capture';
 import { Sidebar } from '@/components/shell/Sidebar';
+import { useAddTask } from '@/store/addTask';
 import { SidebarRail } from '@/components/shell/SidebarRail';
 import { StatusBar } from '@/components/shell/StatusBar';
 import { FullScreen } from '@/components/workspace/FullScreen';
@@ -46,6 +47,7 @@ const SettingsDialog = lazy(() =>
 const RunAgainDialog = lazy(() =>
   import('@/components/folders/RunAgainDialog').then((m) => ({ default: m.RunAgainDialog }))
 );
+const AddTaskDialog = lazy(() => import('@/components/todo/AddTaskDialog').then((m) => ({ default: m.AddTaskDialog })));
 const SpaceSettingsDialog = lazy(() =>
   import('@/components/sharing/SpaceSettingsDialog').then((m) => ({ default: m.SpaceSettingsDialog }))
 );
@@ -114,6 +116,7 @@ export function AppShell() {
   const moving = useUi((state) => state.movingItemIds !== null);
   const movingToSpace = useUi((state) => state.movingToSpace !== null);
   const settingsOpen = useUi((state) => state.settingsOpen);
+  const addingTask = useAddTask((state) => state.used);
   const paletteOpen = useUi((state) => state.paletteOpen);
   const runningAgain = useUi((state) => state.runAgainFolderId !== null);
   const spaceSettingsOpen = useUi((state) => state.spaceSettingsOpen);
@@ -121,6 +124,14 @@ export function AppShell() {
   const sendingItem = useUi((state) => state.sendItemId !== null);
   const focusMode = useUi((state) => state.focusMode);
   const sidebar = useChrome((state) => state.sidebar);
+  // Keep the full list mounted only while it is shown or fading out: hidden, its drop targets
+  // would still catch drags over the page.
+  const [fullMounted, setFullMounted] = useState(sidebar === 'expanded');
+  useEffect(() => {
+    if (sidebar === 'expanded') return setFullMounted(true);
+    const timer = setTimeout(() => setFullMounted(false), 260);
+    return () => clearTimeout(timer);
+  }, [sidebar]);
   const sidebarWidth = focusMode || sidebar === 'hidden' ? 0 : sidebar === 'collapsed' ? 60 : 256;
   // Mounted on first use, then kept so it opens instantly.
   const [paletteUsed, setPaletteUsed] = useState(false);
@@ -242,25 +253,43 @@ export function AppShell() {
       onDragMove={onDragMove}
       onDragEnd={onDragEnd}
       onDragCancel={() => useDragState.setState({ dragging: null, folderDrop: null })}
+      // Only scroll lists up and down while dragging; sideways scrolling cropped the sidebar.
+      autoScroll={{ threshold: { x: 0, y: 0.2 } }}
     >
       <div className="flex h-svh flex-col overflow-hidden">
         <div className="flex min-h-0 flex-1">
-          {/* Open, collapsed to a rail, or hidden: the width eases over 200ms while the contents fade. */}
+          {/* Open, collapsed to a rail, or hidden: the width eases while the full list and the rail
+              cross-fade, both kept mounted so neither pops in mid-animation. */}
           <aside
             className={cn(
-              'bg-sidebar hidden shrink-0 overflow-hidden transition-[width,background-color,visibility] duration-200 ease-out md:flex',
-              sidebarWidth > 0 ? 'border-r' : 'invisible'
+              'relative hidden shrink-0 overflow-hidden transition-[width,background-color,border-color] duration-250 ease-(--ease-out-soft) md:flex',
+              sidebarWidth > 0 ? 'border-r' : 'border-r-0'
             )}
-            style={{ width: sidebarWidth, background: sidebar === 'collapsed' ? 'var(--rail)' : undefined }}
+            style={{
+              width: sidebarWidth,
+              backgroundColor: sidebar === 'collapsed' ? 'var(--rail)' : 'var(--sidebar)',
+            }}
             aria-hidden={sidebarWidth === 0 || undefined}
+            inert={sidebarWidth === 0 || undefined}
           >
-            {sidebar === 'collapsed' ? (
+            <div
+              className={cn(
+                'absolute inset-y-0 left-0 flex w-[60px] transition-opacity duration-200',
+                sidebar === 'collapsed' ? 'opacity-100 delay-75' : 'pointer-events-none opacity-0'
+              )}
+              inert={sidebar !== 'collapsed' || undefined}
+            >
               <SidebarRail />
-            ) : (
-              <div className="animate-in fade-in-0 flex w-64 shrink-0 duration-120">
-                <Sidebar />
-              </div>
-            )}
+            </div>
+            <div
+              className={cn(
+                'absolute inset-y-0 left-0 flex w-64 transition-opacity duration-200',
+                sidebar === 'expanded' ? 'opacity-100 delay-75' : 'pointer-events-none opacity-0'
+              )}
+              inert={sidebar !== 'expanded' || undefined}
+            >
+              {fullMounted && <Sidebar />}
+            </div>
           </aside>
           <Sheet open={mobileNavOpen} onOpenChange={setMobileNav}>
             <SheetContent side="left" className="bg-sidebar w-72 p-0">
@@ -291,6 +320,7 @@ export function AppShell() {
         {moving && <MoveDialog />}
         {movingToSpace && <MoveToSpaceDialog />}
         {settingsOpen && <SettingsDialog />}
+        {addingTask && <AddTaskDialog />}
         {paletteUsed && <CommandPalette />}
         {runningAgain && <RunAgainDialog />}
         {spaceSettingsOpen && <SpaceSettingsDialog />}

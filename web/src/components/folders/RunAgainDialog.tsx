@@ -132,7 +132,7 @@ function RunAgainForm({ folder }: { folder: Folder }) {
         )}
         <label className="flex items-center gap-2 text-sm">
           <Checkbox checked={notes} onCheckedChange={(value) => setNotes(value === true)} />
-          Session notes and notes on items
+          Linked notes and notes on items
         </label>
         <label className="flex items-center gap-2 text-sm">
           <Checkbox checked={highlights} onCheckedChange={(value) => setHighlights(value === true)} />

@@ -20,7 +20,7 @@ export type Space = {
   members?: { userId: string; username: string }[];
 };
 
-export type FolderView = { layout?: 'cards' | 'list'; sort?: SortMode };
+export type FolderView = { layout?: 'cards' | 'list' | 'table'; sort?: SortMode };
 export type SortMode = 'manual' | 'newest' | 'oldest' | 'title';
 
 export type Folder = {
@@ -38,7 +38,7 @@ export type Folder = {
   sessionDate: string | null;
   term: string | null;
   view: FolderView;
-  // Session notes: editor JSON (null until first edited) and its plain text.
+  // Linked notes: editor JSON (null until first edited) and its plain text.
   body: string | null;
   notes: string;
   pinned: boolean;
@@ -46,7 +46,7 @@ export type Folder = {
   deletedAt: string | null;
   // The folder this one was copied from with "Run again".
   copiedFrom: string | null;
-  // Public read-only page at /p/<shareToken> (null = not shared), and whether it shows the session notes.
+  // Public read-only page at /p/<shareToken> (null = not shared), and whether it shows the linked notes.
   shareToken: string | null;
   shareNotes: boolean;
   createdAt: string;
@@ -216,5 +216,6 @@ export type AppInfo = {
   latestVersion: string | null;
   updateAvailable: boolean | null;
   registrationOpen: boolean;
+  google?: boolean;
   maxUploadMb: number;
 };

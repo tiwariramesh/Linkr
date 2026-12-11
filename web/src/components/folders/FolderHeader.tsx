@@ -1,4 +1,4 @@
-import { AlignLeft, CalendarDays, History, Image as ImageIcon, ImagePlus, X } from 'lucide-react';
+import { AlignLeft, CalendarDays, History, Image as ImageIcon, ImagePlus, Layers, X } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { useShallow } from 'zustand/react/shallow';
@@ -99,24 +99,33 @@ function AppearancePicker({ folder, raised, disabled }: { folder: Folder; raised
   );
 }
 
-// Optional date and term turn a folder into a session (a class, workshop, meeting...).
-function SessionDetails({ folder, disabled }: { folder: Folder; disabled?: boolean }) {
+// Folder details: an optional date and a short "session detail" (a term, cohort or series), set
+// together from one chip under the title. A dated folder is a session.
+function FolderDetails({ folder, disabled }: { folder: Folder; disabled?: boolean }) {
   const [date, setDate] = useState(folder.sessionDate ?? '');
   const [term, setTerm] = useState(folder.term ?? '');
-  const isSession = folder.sessionDate || folder.term;
+  const has = !!(folder.sessionDate || folder.term);
 
-  const save = () => updateFolder(folder.id, { sessionDate: date || null, term: term.trim() || null });
+  const chip = (
+    <>
+      <CalendarDays className="size-3.5" />
+      {has ? (
+        <>
+          {folder.sessionDate && <span>{formatSessionDate(folder.sessionDate)}</span>}
+          {folder.sessionDate && folder.term && <span className="opacity-50">·</span>}
+          {folder.term && <span>{folder.term}</span>}
+        </>
+      ) : (
+        'Add date or details'
+      )}
+    </>
+  );
+  const chipClass = cn(
+    'flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium',
+    has ? 'bg-background text-foreground' : 'text-muted-foreground border-dashed'
+  );
 
-  if (disabled) {
-    if (!isSession) return null;
-    return (
-      <p className="-mx-1.5 flex flex-wrap items-center gap-1.5 px-1.5 py-0.5 text-sm">
-        <CalendarDays className="text-muted-foreground size-4" />
-        {folder.sessionDate && <span>{formatSessionDate(folder.sessionDate)}</span>}
-        {folder.term && <span className="bg-muted rounded px-1.5 py-0.5 text-xs font-medium">{folder.term}</span>}
-      </p>
-    );
-  }
+  if (disabled) return has ? <span className={chipClass}>{chip}</span> : null;
 
   return (
     <Popover
@@ -125,46 +134,41 @@ function SessionDetails({ folder, disabled }: { folder: Folder; disabled?: boole
           setDate(folder.sessionDate ?? '');
           setTerm(folder.term ?? '');
         } else if (date !== (folder.sessionDate ?? '') || term.trim() !== (folder.term ?? '')) {
-          void save();
+          void updateFolder(folder.id, { sessionDate: date || null, term: term.trim() || null });
         }
       }}
     >
       <PopoverTrigger asChild>
-        {isSession ? (
-          <button
-            type="button"
-            className="hover:bg-muted -mx-1.5 flex w-fit flex-wrap items-center gap-1.5 rounded-md px-1.5 py-0.5 text-sm transition-colors duration-(--duration-fast)"
-          >
-            <CalendarDays className="text-muted-foreground size-4" />
-            {folder.sessionDate && <span>{formatSessionDate(folder.sessionDate)}</span>}
-            {folder.term && <span className="bg-muted rounded px-1.5 py-0.5 text-xs font-medium">{folder.term}</span>}
-          </button>
-        ) : (
-          <button
-            type="button"
-            className="text-muted-foreground hover:text-foreground hover:bg-muted -mx-1.5 flex w-fit items-center gap-1.5 rounded-md px-1.5 py-0.5 text-sm transition-colors duration-(--duration-fast)"
-          >
-            <CalendarDays className="size-4" /> Add date or term
-          </button>
-        )}
+        <button
+          type="button"
+          className={cn(
+            chipClass,
+            'hover:bg-muted transition-[background-color,opacity] duration-(--duration-fast)',
+            !has && 'opacity-0 group-hover/header:opacity-100 focus-visible:opacity-100 aria-expanded:opacity-100'
+          )}
+        >
+          {chip}
+        </button>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-72">
-        <p className="mb-3 text-sm font-medium">Session details</p>
+        <p className="text-sm font-medium">Folder details</p>
+        <p className="text-muted-foreground mb-3 text-xs">Both optional. A date makes this folder a session.</p>
         <div className="grid gap-3">
           <div className="grid gap-1.5">
             <Label htmlFor="session-date">Date</Label>
             <Input id="session-date" type="date" value={date} onChange={(event) => setDate(event.target.value)} />
           </div>
           <div className="grid gap-1.5">
-            <Label htmlFor="session-term">Term, cohort or series</Label>
+            <Label htmlFor="session-term">Session detail</Label>
             <Input
               id="session-term"
-              placeholder="e.g. Term 1 2026"
+              placeholder="e.g. Term 1, Cohort B, Week 3"
               value={term}
+              maxLength={80}
               onChange={(event) => setTerm(event.target.value)}
             />
           </div>
-          {isSession && (
+          {has && (
             <Button
               variant="ghost"
               size="sm"
@@ -175,12 +179,25 @@ function SessionDetails({ folder, disabled }: { folder: Folder; disabled?: boole
                 void updateFolder(folder.id, { sessionDate: null, term: null });
               }}
             >
-              Clear session details
+              Clear details
             </Button>
           )}
         </div>
       </PopoverContent>
     </Popover>
+  );
+}
+
+// How much is in the folder, as a quiet chip so the number never reads as part of the title.
+function CountChip({ folder }: { folder: Folder }) {
+  const total = useStore(
+    (state) => Object.values(state.items).filter((item) => item.folderId === folder.id && !item.deletedAt).length
+  );
+  return (
+    <span className="bg-muted text-muted-foreground flex h-7 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium tabular-nums">
+      <Layers className="size-3.5" />
+      {total} {total === 1 ? 'item' : 'items'}
+    </span>
   );
 }
 
@@ -396,7 +413,7 @@ function DescriptionInput({
   );
 }
 
-// Breadcrumbs and actions on top; then the cover banner, the icon, title, description and session details.
+// The cover banner, the icon, the title; then chips for what's inside and the folder details, and the description.
 export function FolderHeader({ folder }: { folder: Folder }) {
   const canEdit = useCanEdit();
   const [addingDescription, setAddingDescription] = useState(false);
@@ -441,20 +458,24 @@ export function FolderHeader({ folder }: { folder: Folder }) {
                 </Button>
               </CoverPicker>
             )}
-            {!showDescription && (
-              <Button
-                variant="ghost"
-                size="xs"
-                className="text-muted-foreground"
-                onClick={() => setAddingDescription(true)}
-              >
-                <AlignLeft /> Add description
-              </Button>
-            )}
           </div>
         </div>
         {/* Remounts when the saved title changes (e.g. renamed on another device). */}
         <TitleInput key={folder.title} folder={folder} readOnly={!canEdit} />
+        {/* Everything about the folder sits under its title, and is added right where it will show. */}
+        <div className="mt-1 flex flex-wrap items-center gap-1.5">
+          <CountChip folder={folder} />
+          <FolderDetails folder={folder} disabled={!canEdit} />
+          {canEdit && !showDescription && (
+            <button
+              type="button"
+              onClick={() => setAddingDescription(true)}
+              className="text-muted-foreground hover:bg-muted flex h-7 items-center gap-1.5 rounded-full border border-dashed px-2.5 text-xs font-medium opacity-0 transition-[background-color,opacity] duration-(--duration-fast) group-hover/header:opacity-100 focus-visible:opacity-100"
+            >
+              <AlignLeft className="size-3.5" /> Add description
+            </button>
+          )}
+        </div>
         {showDescription && (
           <DescriptionInput
             key={folder.description}
@@ -463,10 +484,7 @@ export function FolderHeader({ folder }: { folder: Folder }) {
             readOnly={!canEdit}
           />
         )}
-        <div className="flex flex-col">
-          <SessionDetails folder={folder} disabled={!canEdit} />
-          <FolderHistory folder={folder} />
-        </div>
+        <FolderHistory folder={folder} />
       </div>
     </div>
   );

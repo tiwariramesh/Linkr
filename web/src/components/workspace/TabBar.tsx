@@ -80,6 +80,8 @@ export function useTabInfo(path: string): { title: string; icon: ReactNode; deta
       return { title: 'Trash', icon: <Trash2 className={icon} /> };
     case 'graph':
       return { title: 'Graph', icon: <ICONS.graph className={icon} strokeWidth={ICON_STROKE} /> };
+    case 'home':
+      return { title: 'Home', icon: <ICONS.home className={icon} strokeWidth={ICON_STROKE} /> };
     case 'folder':
       return folder
         ? { title: folder.title, icon: <FolderGlyph folder={folder} className={icon} /> }

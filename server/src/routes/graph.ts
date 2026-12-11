@@ -92,7 +92,7 @@ export const graphRoutes = new Hono<AppEnv>().get('/spaces/:spaceId/graph', (c) 
     tagEdges.push({ source, target, count: 1 });
   }
 
-  // Which notes are points: every note item, folders with session notes, and anything linked.
+  // Which notes are points: every note item, folders with linked notes, and anything linked.
   const shown = new Set<string>();
   for (const node of live.values()) if (node.itemKind === 'note') shown.add(node.id);
   for (const row of db

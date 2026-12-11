@@ -8,21 +8,22 @@ import { videoEmbedUrl } from '@/lib/embed';
 import { useNoText } from '@/lib/link-readability';
 import type { Item } from '@/lib/types';
 import { useCanEdit } from '@/store/store';
-import { DetailsCard, LinkedPagesCard, NotesCard, WithCards } from './Cards';
+import { PageFrame } from './Cards';
 import { DocChoiceHost } from './DocChoice';
 import { FileView } from './FileView';
 import { NoTextLink } from './NoTextLink';
 import { NotesBeside } from './NotesBeside';
 
 // The body of an item's page, below the app's bar, in Viewing (read) or Editing (write):
-// - files that aren't text: the file with notes, linked pages and details beside it;
-// - links Linkr can't show or read: what the link is and how to open it, with notes beside it;
+// - files that aren't text: the file, with notes, details and backlinks as panel cards;
+// - links Linkr can't show or read: what the link is and how to open it (notes in the panel);
 // - readable links, when writing: the page beside framed notes about it;
 // - text files: the file as it is; writing asks what that means (DocChoice), then edits the file
 //   itself, makes a new note from it, or writes notes beside it.
 // Everything else is the item's own preview, or its notes as a page (`writePage`).
 
-type Layout = 'file' | 'no-text' | 'link-notes' | 'doc' | 'doc-beside' | 'doc-notes' | 'doc-edit' | 'preview' | 'write' | 'wait';
+type Layout =
+  'file' | 'no-text' | 'link-notes' | 'doc' | 'doc-beside' | 'doc-notes' | 'doc-edit' | 'preview' | 'write' | 'wait';
 
 function useLayout(item: Item | undefined, writing: boolean): Layout {
   const choice = useItemChoices((state) => (item ? state[item.id] : undefined));
@@ -43,10 +44,14 @@ function useLayout(item: Item | undefined, writing: boolean): Layout {
   return writing ? 'write' : 'preview';
 }
 
-// Whether the body shows the notes (or the page) itself, so the side panels shouldn't repeat them.
-export function useNotesInBody(item: Item | undefined, writing: boolean) {
+// Where the item's notes go: 'body' when the page shows them beside itself (writing on a link or
+// beside a text file), 'panel' when the page is a file or a link Linkr can't show (the notes, details
+// and linked pages are cards in the panel column), otherwise null (the usual Viewing/Editing panels).
+export function useNotesPlace(item: Item | undefined, writing: boolean): 'body' | 'panel' | null {
   const layout = useLayout(item, writing);
-  return ['file', 'no-text', 'link-notes', 'doc-beside', 'doc-notes'].includes(layout);
+  if (layout === 'link-notes' || layout === 'doc-notes') return 'body';
+  if (layout === 'file' || layout === 'no-text' || layout === 'doc-beside') return 'panel';
+  return null;
 }
 
 export function ItemBody({
@@ -97,16 +102,9 @@ export function ItemBody({
       break;
     case 'doc-beside':
       body = (
-        <WithCards
-          main={<DocumentFile item={item} />}
-          cards={
-            <>
-              <NotesCard item={item} title="Notes about this file" placeholder="Type / for blocks, @ to link a page…" />
-              <LinkedPagesCard item={item} />
-              <DetailsCard item={item} />
-            </>
-          }
-        />
+        <PageFrame>
+          <DocumentFile item={item} />
+        </PageFrame>
       );
       break;
     case 'doc-notes':
@@ -128,8 +126,8 @@ export function ItemBody({
         <div className="flex h-full min-h-0 flex-col">
           <div className="bg-primary/5 border-border/60 flex shrink-0 flex-wrap items-center gap-2 border-b px-4 py-2 text-[13px]">
             <span className="text-muted-foreground min-w-0 flex-1">
-              Editing <strong className="text-foreground font-semibold">{item.file?.name}</strong>. Changes are kept here
-              until you save them to the file; the file’s history keeps the old version.
+              Editing <strong className="text-foreground font-semibold">{item.file?.name}</strong>. Changes are kept
+              here until you save them to the file; the file’s history keeps the old version.
             </span>
             {canEdit && format && (
               <Button size="sm" className="h-7" onClick={() => void saveBack(item, format)}>

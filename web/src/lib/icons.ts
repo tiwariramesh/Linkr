@@ -3,16 +3,18 @@ import {
   ListChecks,
   Paperclip,
   Repeat,
-  Calendar,
   CalendarDays,
+  CircleCheckBig,
+  Clock,
+  Flag,
+  House,
+  Sun,
+  Calendar,
   Columns3,
   Grid2x2,
   Sheet,
-  Clock,
-  Flag,
   ListTodo,
   SquareCheckBig,
-  Sun,
   Check,
   ChevronDown,
   ChevronLeft,
@@ -91,7 +93,10 @@ export type IconName =
   | 'table'
   | 'file'
   | 'repeat'
-  | 'checklist';
+  | 'checklist'
+  | 'home'
+  | 'task'
+  | 'week';
 
 export const ICONS: Record<IconName, LucideIcon> = {
   file: Paperclip,
@@ -137,6 +142,9 @@ export const ICONS: Record<IconName, LucideIcon> = {
   saved: CloudCheck,
   alert: TriangleAlert,
   settings: Settings,
+  home: House,
+  task: CircleCheckBig,
+  week: CalendarDays,
 };
 
 // Sizes by place: bars and menus, the collapsed sidebar rail, tabs, and the status bar.

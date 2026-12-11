@@ -80,11 +80,11 @@ export type PageInfo = {
   taskListId?: string | null;
   taskListTitle?: string;
   item?: Item;
-  // The folder page, the session notes' folder, or the folder an item is in.
+  // The folder page, the linked notes' folder, or the folder an item is in.
   folder?: Folder;
   spaceName: string;
   canEdit: boolean;
-  // Pages with Editing and Viewing: items and session notes.
+  // Pages with Editing and Viewing: items and linked notes.
   modeKey?: string;
   mode: PageMode;
   panelKind?: PanelKind;
@@ -132,7 +132,7 @@ function upPath(info: PageInfo): string | null {
   if (place.kind === 'item') return inFolder(item?.folderId);
   if (place.kind === 'notes') return inFolder(place.folderId);
   if (place.kind === 'folder') return inFolder(folder?.parentId);
-  if (place.kind === 'inbox') return null;
+  if (place.kind === 'inbox' || place.kind === 'home') return null;
   if (place.kind === 'task') return taskUp(place.spaceId, info.taskListId);
   if (place.kind === 'taskList' || (place.kind === 'todo' && place.view !== 'today')) return todoPath(place.spaceId);
   if (place.kind === 'todo') return null;
@@ -211,7 +211,7 @@ function crumbsFor(info: PageInfo, folders: Record<string, Folder>, title: strin
     case 'folder':
       return [space, ...trail(folder?.parentId), { label: title }];
     case 'notes':
-      return [space, ...trail(place.folderId), { label: 'Session notes' }];
+      return [space, ...trail(place.folderId), { label: 'Linked notes' }];
     case 'todo':
     case 'taskList':
       return [space, { label: 'To-do', to: todoPath(place.spaceId) }, { label: title }];
@@ -583,7 +583,7 @@ function MoreMenu({
         {folder && place?.kind === 'folder' && (
           <>
             <DropdownMenuItem onSelect={() => navigateTo(notesPath(folder.spaceId, folder.id), { newTab: true })}>
-              <NotebookPen /> Session notes
+              <NotebookPen /> Linked notes
             </DropdownMenuItem>
             <FolderMenuItems folder={folder} parts={menuParts} onRename={() => focusFolderTitle(folder.id)} />
           </>
@@ -704,7 +704,7 @@ export function BrowserBar({ pane }: { pane: PaneId }) {
       {place?.kind === 'folder' && folder && !compact && (
         <BarButton
           icon="note"
-          label="Session notes, in a new tab"
+          label="Linked notes, in a new tab"
           onClick={() => navigateTo(notesPath(folder.spaceId, folder.id), { newTab: true })}
         >
           Notes

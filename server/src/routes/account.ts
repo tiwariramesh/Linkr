@@ -16,6 +16,28 @@ import { notifyUser } from '../events.ts';
 
 const limitAuthAttempts = rateLimiter(10, 60_000);
 
+// Per-account lockout: 5 wrong passwords for the same username or email within 15 minutes locks
+// that account's sign-in for 15 minutes, whichever address the guesses come from.
+const FAIL_LIMIT = 5;
+const LOCK_MS = 15 * 60_000;
+const failures = new Map<string, { count: number; until: number }>();
+function checkLock(key: string) {
+  const entry = failures.get(key);
+  if (entry && entry.count >= FAIL_LIMIT && entry.until > Date.now()) {
+    const minutes = Math.ceil((entry.until - Date.now()) / 60_000);
+    throw new HttpError(429, `Too many wrong passwords. Try again in ${minutes} minute${minutes === 1 ? '' : 's'}.`);
+  }
+}
+function noteFailure(key: string) {
+  const now = Date.now();
+  const entry = failures.get(key);
+  const fresh = !entry || entry.until < now;
+  failures.set(key, { count: fresh ? 1 : entry.count + 1, until: now + LOCK_MS });
+  if (failures.size > 10_000) {
+    for (const [k, v] of failures) if (v.until < now) failures.delete(k);
+  }
+}
+
 const usernameSchema = z
   .string()
   .trim()
@@ -52,18 +74,28 @@ export const publicAccountRoutes = new Hono<AppEnv>()
       }),
       await c.req.json()
     );
-    const result = login.includes('@')
-      ? await auth.api.signInEmail({
-          body: { email: login, password },
-          headers: c.req.raw.headers,
-          returnHeaders: true,
-        })
-      : await auth.api.signInUsername({
-          body: { username: login, password },
-          headers: c.req.raw.headers,
-          returnHeaders: true,
-        });
-    if (!result.response?.user) throw new HttpError(401, 'Invalid username or password');
+    const key = login.toLowerCase();
+    checkLock(key);
+    const signIn = () =>
+      login.includes('@')
+        ? auth.api.signInEmail({ body: { email: login, password }, headers: c.req.raw.headers, returnHeaders: true })
+        : auth.api.signInUsername({
+            body: { username: login, password },
+            headers: c.req.raw.headers,
+            returnHeaders: true,
+          });
+    let result: Awaited<ReturnType<typeof signIn>>;
+    try {
+      result = await signIn();
+    } catch (err) {
+      noteFailure(key);
+      throw err;
+    }
+    if (!result.response?.user) {
+      noteFailure(key);
+      throw new HttpError(401, 'Invalid username or password');
+    }
+    failures.delete(key);
     forwardCookies(c, result.headers);
     return c.json({ user: publicUser(result.response.user as SessionUser) });
   })

@@ -1,9 +1,9 @@
-import { and, desc, eq, isNull } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull } from 'drizzle-orm';
 import { generateKeyBetween } from 'fractional-indexing';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { db, nowIso } from '../db/client.ts';
-import { TASK_REPEATS, taskLists, tasks } from '../db/schema.ts';
+import { folders, items, TASK_REPEATS, taskLists, tasks } from '../db/schema.ts';
 import { mutate, type Tx } from '../events.ts';
 import { HttpError, parseInput, type AppEnv } from '../http.ts';
 import { assertListInSpace, loadTask, loadTaskList, requireRole } from '../lib/access.ts';
@@ -83,6 +83,33 @@ function listPositionAtEnd(tx: Tx, spaceId: string) {
   return generateKeyBetween(last?.position || null, null);
 }
 
+// Links and the note a task came from must be in the task's own space (a link into another space
+// would show its title to people who can't open it).
+function assertTargetsInSpace(spaceId: string, targets: (string | null | undefined)[]) {
+  const refs = targets
+    .filter((target): target is string => !!target)
+    .map((target) => target.split('#')[0].split(':') as ['item' | 'folder', string]);
+  if (!refs.length) return;
+  const itemIds = [...new Set(refs.filter(([kind]) => kind === 'item').map(([, id]) => id))];
+  const folderIds = [...new Set(refs.filter(([kind]) => kind === 'folder').map(([, id]) => id))];
+  const found =
+    (itemIds.length
+      ? db
+          .select({ id: items.id })
+          .from(items)
+          .where(and(inArray(items.id, itemIds), eq(items.spaceId, spaceId)))
+          .all().length
+      : 0) +
+    (folderIds.length
+      ? db
+          .select({ id: folders.id })
+          .from(folders)
+          .where(and(inArray(folders.id, folderIds), eq(folders.spaceId, spaceId)))
+          .all().length
+      : 0);
+  if (found !== itemIds.length + folderIds.length) throw new HttpError(422, 'A linked page is not in this space');
+}
+
 // A time only means something on a day.
 function checkDue(dueDate: string | null | undefined, dueTime: string | null | undefined) {
   if (dueTime && !dueDate) throw new HttpError(422, 'Pick a day for that time');
@@ -102,6 +129,7 @@ export const taskRoutes = new Hono<AppEnv>()
     const listId = input.listId ?? null;
     assertListInSpace(listId, input.spaceId);
     checkDue(input.dueDate, input.dueTime);
+    assertTargetsInSpace(input.spaceId, [...(input.links ?? []), input.source]);
     const id = input.id ?? newId();
     if (db.select({ id: tasks.id }).from(tasks).where(eq(tasks.id, id)).get()) {
       throw new HttpError(409, 'A task with this ID already exists');
@@ -141,6 +169,7 @@ export const taskRoutes = new Hono<AppEnv>()
       await c.req.json()
     );
     if (input.listId !== undefined) assertListInSpace(input.listId, task.spaceId);
+    assertTargetsInSpace(task.spaceId, [...(input.links ?? []), input.source]);
     const dueDate = input.dueDate === undefined ? task.dueDate : input.dueDate;
     // Clearing the day clears its time too.
     if (input.dueDate === null && input.dueTime === undefined) input.dueTime = null;

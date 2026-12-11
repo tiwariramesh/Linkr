@@ -7,7 +7,7 @@ import { Callout } from '@/components/editor/blocks/callout';
 import { Column, ColumnList } from '@/components/editor/blocks/columns';
 import { MathBlock, MathInline } from '@/components/editor/blocks/math';
 import { MermaidBlock } from '@/components/editor/blocks/mermaid';
-import { DueTasksBlock, TaskBlock } from '@/components/editor/blocks/tasks';
+import { DueTasksBlock, TaskBlock, TaskRefBlock } from '@/components/editor/blocks/tasks';
 import { WebEmbed } from '@/components/editor/blocks/webEmbed';
 import { LinkContext } from '@/components/editor/linkContext';
 import { videoEmbedUrl } from '@/lib/embed';
@@ -282,6 +282,8 @@ export const schema = BlockNoteSchema.create({
     webEmbed: WebEmbed(),
     // 2.5: tasks in notes (components/editor/blocks/tasks.tsx).
     task: TaskBlock(),
+    // Task blocks written with the first To-do build (2.0).
+    taskRef: TaskRefBlock(),
     dueTasks: DueTasksBlock(),
   },
   inlineContentSpecs: { ...defaultInlineContentSpecs, ref: RefInline, tag: TagInline, math: MathInline },
@@ -345,8 +347,8 @@ export function blocksToText(blocks: Block[]): string {
             ? props.caption || props.name || ''
             : block.type === 'blockEmbed' || block.type === 'dueTasks'
               ? ''
-              : block.type === 'task'
-                ? taskLine(block.props.taskId)
+              : block.type === 'task' || block.type === 'taskRef'
+                ? taskLine((block.props as { taskId: string }).taskId)
                 : inlineText(block.content);
     if (text.trim()) lines.push(text);
     (block.children ?? []).forEach(walk);

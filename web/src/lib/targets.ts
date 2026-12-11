@@ -14,7 +14,7 @@ export function parseTarget(target: string): Target | null {
 
 export const makeTarget = (docKey: string, block?: string | null) => (block ? `${docKey}#${block}` : docKey);
 
-// The page a target opens: an item, a folder (or its session notes, for a block in them).
+// The page a target opens: an item, a folder (or its linked notes, for a block in them).
 export function targetPath(target: string): string | null {
   const parsed = parseTarget(target);
   if (!parsed) return null;

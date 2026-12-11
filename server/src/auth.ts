@@ -1,3 +1,4 @@
+import { count } from 'drizzle-orm';
 import { betterAuth } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { username } from 'better-auth/plugins';
@@ -26,12 +27,19 @@ export const auth = betterAuth({
     minPasswordLength: 8,
     maxPasswordLength: 128,
   },
+  ...(config.google ? { socialProviders: { google: { ...config.google, prompt: 'select_account' as const } } } : {}),
   user: {
     deleteUser: { enabled: true },
   },
   databaseHooks: {
     user: {
       create: {
+        // With registration closed, a new Google account can't sign itself up either.
+        before: async (data) => {
+          if (config.registration !== 'closed') return { data };
+          const row = db.select({ total: count() }).from(schema.user).get();
+          return (row?.total ?? 0) === 0 ? { data } : false;
+        },
         // Every account starts with its own Personal space.
         after: async (user) => {
           createSpace(user.id, 'Personal', 'personal', undefined, true);

@@ -87,7 +87,7 @@ export function ShareFolderDialog() {
                     disabled={busy}
                     onCheckedChange={(value) => void run({ enabled: true, notes: value === true })}
                   />
-                  Include the session notes
+                  Include the Linked notes
                 </label>
                 <p className="text-muted-foreground text-xs">
                   Turning the link off stops it working; turning it on again makes a new one.

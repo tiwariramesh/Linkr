@@ -52,7 +52,13 @@ export function loadPrefs(userId: string): UserPrefs {
   }
   // Only stored values that are still valid; the app's defaults fill in the rest.
   const todo: Partial<TodoPrefs> = {};
-  for (const [key, value] of Object.entries(row?.prefs.todo ?? {})) {
+  // Names the first To-do build (2.0) stored: dayMinutes is the working day, quickMinutes a quick task.
+  const stored: Record<string, unknown> = { ...row?.prefs.todo };
+  if (stored.dayMinutes !== undefined && stored.capacity === undefined) stored.capacity = stored.dayMinutes;
+  if (stored.quickMinutes !== undefined && stored.quick === undefined) stored.quick = stored.quickMinutes;
+  delete stored.dayMinutes;
+  delete stored.quickMinutes;
+  for (const [key, value] of Object.entries(stored)) {
     const field = todoPrefsSchema.shape[key as keyof TodoPrefs];
     if (field?.safeParse(value).success) (todo as Record<string, unknown>)[key] = value;
   }

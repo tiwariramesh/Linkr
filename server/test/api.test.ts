@@ -1442,7 +1442,12 @@ describe('Linkr API', () => {
     );
     // Only the last few are kept.
     for (let round = 0; round < 6; round++) {
-      const next = await send('PUT', `/api/items/${up.body.id}/file?name=plan.md`, Buffer.from(`v${round}`), 'text/markdown');
+      const next = await send(
+        'PUT',
+        `/api/items/${up.body.id}/file?name=plan.md`,
+        Buffer.from(`v${round}`),
+        'text/markdown'
+      );
       assert.equal(next.status, 200);
     }
     const kept = (await call('GET', `/api/items/${up.body.id}/file/versions`)).body;
@@ -1568,3 +1573,73 @@ async function loginCookie(name: string) {
     .map((c) => c.split(';')[0])
     .join('; ');
 }
+
+describe('Sign-in lockout', () => {
+  test('locks an account after five wrong passwords, from any address', async () => {
+    await signUp('lockme');
+    const attempt = (password: string, n: number) =>
+      fetch(`${BASE}/api/auth/login`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-forwarded-for': `198.51.100.${n}` },
+        body: JSON.stringify({ login: 'lockme', password }),
+      });
+    for (let n = 1; n <= 5; n++) assert.equal((await attempt('wrong-password', n)).status, 401);
+    // Locked now, even with the right password from a fresh address.
+    const locked = await attempt('password123', 50);
+    assert.equal(locked.status, 429);
+    assert.match(((await locked.json()) as { message: string }).message, /Too many wrong passwords/);
+    const info = (await (await fetch(`${BASE}/api/app-info`)).json()) as { google: boolean };
+    assert.equal(info.google, false);
+  });
+});
+
+describe('To-do', () => {
+  test('lists and tasks sync, link only within the space, and keep tasks when a list goes', async () => {
+    const a = await signUp('todoer');
+    const other = await signUp('todoother');
+    const before = (await a.call('GET', `/api/spaces/${a.spaceId}/snapshot`)).body.seq as number;
+    const list = await a.call('POST', '/api/task-lists', { spaceId: a.spaceId, title: 'Office' });
+    assert.equal(list.status, 201);
+    const note = await a.call('POST', '/api/items', { spaceId: a.spaceId, kind: 'note', title: 'Plan' });
+    const task = await a.call('POST', '/api/tasks', {
+      spaceId: a.spaceId,
+      title: 'Send slides',
+      listId: list.body.id,
+      priority: 1,
+      dueDate: '2026-12-09',
+      dueTime: '09:30',
+      estimate: 15,
+      links: [`item:${note.body.id}`],
+      source: `item:${note.body.id}`,
+    });
+    assert.equal(task.status, 201, JSON.stringify(task.body));
+    assert.equal(task.body.priority, 1);
+
+    // A link to something in another space is refused, and so is someone else's task.
+    const foreign = await other.call('POST', '/api/items', { spaceId: other.spaceId, kind: 'note', title: 'Theirs' });
+    const bad = await a.call('POST', '/api/tasks', {
+      spaceId: a.spaceId,
+      title: 'Bad link',
+      links: [`item:${foreign.body.id}`],
+    });
+    assert.equal(bad.status, 422);
+    assert.ok(
+      [403, 404].includes((await other.call('PATCH', `/api/tasks/${task.body.id}`, { title: 'Mine now' })).status)
+    );
+
+    const done = await a.call('PATCH', `/api/tasks/${task.body.id}`, { done: true });
+    assert.ok(done.body.doneAt);
+    const changes = await a.call('GET', `/api/spaces/${a.spaceId}/changes?since=${before}`);
+    assert.equal(changes.body.tasks.length, 1);
+    assert.equal(changes.body.taskLists.length, 1);
+
+    // Deleting the list moves its task to the Inbox.
+    assert.equal((await a.call('DELETE', `/api/task-lists/${list.body.id}`)).status, 204);
+    const snap = await a.call('GET', `/api/spaces/${a.spaceId}/snapshot`);
+    assert.equal(snap.body.taskLists.length, 0);
+    assert.equal(snap.body.tasks[0].listId, null);
+
+    const prefs = await a.call('PATCH', '/api/me/prefs', { todo: { capacity: 360, quick: 5 } });
+    assert.equal(prefs.body.todo.capacity, 360);
+  });
+});

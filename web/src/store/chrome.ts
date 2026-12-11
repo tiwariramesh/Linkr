@@ -31,7 +31,7 @@ function readModes(): Record<string, PageMode> {
 
 type State = {
   sidebar: SidebarState;
-  // Pages' chosen modes by document ("<itemId>" for items, "folder:<id>" for session notes).
+  // Pages' chosen modes by document ("<itemId>" for items, "folder:<id>" for linked notes).
   modes: Record<string, PageMode>;
   // Links: the live page or the reader copy, while the page is open.
   linkModes: Record<string, LinkMode>;

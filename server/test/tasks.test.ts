@@ -142,21 +142,24 @@ describe('To-do: tasks and lists', () => {
 
   test('a task keeps a checklist, a repeat rule, links to notes and the note it came from', async () => {
     const ivy = await signUp('ivy');
+    const folder = (await ivy.call('POST', '/api/folders', { spaceId: ivy.spaceId, title: 'Week 3', parentId: null }))
+      .body;
+    const note = (await ivy.call('POST', '/api/items', { spaceId: ivy.spaceId, kind: 'note', title: 'Plan' })).body;
     const made = await ivy.call('POST', '/api/tasks', {
       spaceId: ivy.spaceId,
       title: 'Water the plants',
       dueDate: '2026-12-14',
       repeat: 'weekly',
       checklist: [{ id: 'a1', text: 'Kitchen', done: false }],
-      links: ['folder:abc', 'item:def#blk', 'folder:abc'],
-      source: 'item:def',
+      links: [`folder:${folder.id}`, `item:${note.id}#blk`, `folder:${folder.id}`],
+      source: `item:${note.id}`,
     });
     assert.equal(made.status, 201, JSON.stringify(made.body));
     assert.equal(made.body.repeat, 'weekly');
     assert.deepEqual(made.body.checklist, [{ id: 'a1', text: 'Kitchen', done: false }]);
     // Repeated links are kept once.
-    assert.deepEqual(made.body.links, ['folder:abc', 'item:def#blk']);
-    assert.equal(made.body.source, 'item:def');
+    assert.deepEqual(made.body.links, [`folder:${folder.id}`, `item:${note.id}#blk`]);
+    assert.equal(made.body.source, `item:${note.id}`);
 
     const plain = (await ivy.call('POST', '/api/tasks', { spaceId: ivy.spaceId, title: 'Plain' })).body;
     assert.deepEqual([plain.checklist, plain.repeat, plain.links, plain.source], [[], null, [], null]);
@@ -179,7 +182,18 @@ describe('To-do: tasks and lists', () => {
       assert.equal((await ivy.call('PATCH', `/api/tasks/${made.body.id}`, bad)).status, 422, JSON.stringify(bad));
     }
     const snapshot = (await ivy.call('GET', `/api/spaces/${ivy.spaceId}/snapshot`)).body;
-    assert.equal(snapshot.tasks.find((t: TaskRow) => t.id === made.body.id).source, 'item:def');
+    assert.equal(snapshot.tasks.find((t: TaskRow) => t.id === made.body.id).source, `item:${note.id}`);
+    // Links stay inside the space: someone else's note, or one that doesn't exist, is refused.
+    const other = await signUp('ivyother');
+    const theirs = (await other.call('POST', '/api/items', { spaceId: other.spaceId, kind: 'note', title: 'Theirs' }))
+      .body;
+    for (const links of [[`item:${theirs.id}`], ['folder:nothere']]) {
+      assert.equal((await ivy.call('PATCH', `/api/tasks/${made.body.id}`, { links })).status, 422);
+    }
+    assert.equal(
+      (await ivy.call('POST', '/api/tasks', { spaceId: ivy.spaceId, title: 'x', source: `item:${theirs.id}` })).status,
+      422
+    );
   });
 
   test('deleting a list moves its tasks to the inbox', async () => {

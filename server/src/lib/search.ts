@@ -2,7 +2,7 @@ import { db } from '../db/client.ts';
 
 // Full-text search over a space: item titles, links and notes; reader copies; PDF text and video
 // transcripts (texts_fts, migration 0012); highlights; folder
-// titles, terms and session notes. The FTS5 indexes and their triggers are in migration 0005.
+// titles, terms and linked notes. The FTS5 indexes and their triggers are in migration 0005.
 
 export type SearchHit = {
   type: 'item' | 'folder';
