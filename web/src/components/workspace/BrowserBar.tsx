@@ -1,4 +1,5 @@
 import { documentFormat, startWriting } from '@/lib/document-files';
+import { sectionMeta } from '@/components/settings/meta';
 import { BookOpen, ExternalLink, FolderOpen, Globe, History, Menu, MonitorUp, NotebookPen } from 'lucide-react';
 import { Fragment, useMemo, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
@@ -133,6 +134,7 @@ function upPath(info: PageInfo): string | null {
   if (place.kind === 'notes') return inFolder(place.folderId);
   if (place.kind === 'folder') return inFolder(folder?.parentId);
   if (place.kind === 'inbox' || place.kind === 'home' || place.kind === 'notifications') return null;
+  if (place.kind === 'settings') return null;
   if (place.kind === 'task') return taskUp(place.spaceId, info.taskListId);
   if (place.kind === 'taskList' || (place.kind === 'todo' && place.view !== 'today')) return todoPath(place.spaceId);
   if (place.kind === 'todo') return null;
@@ -223,6 +225,11 @@ function crumbsFor(info: PageInfo, folders: Record<string, Folder>, title: strin
           ? { label: info.taskListTitle ?? 'List', to: taskListPath(place.spaceId, info.taskListId) }
           : { label: 'Inbox', to: todoPath(place.spaceId, 'inbox') },
         { label: title },
+      ];
+    case 'settings':
+      return [
+        { label: 'Settings', to: `/s/${place.spaceId}/settings/profile` },
+        { label: sectionMeta(place.section).label },
       ];
     default:
       return [space, { label: title }];

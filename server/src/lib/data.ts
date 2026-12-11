@@ -32,6 +32,7 @@ export const spaceWire = (space: SpaceRow, role: string) => ({
   icon: space.icon,
   color: space.color,
   kind: space.kind,
+  shows: space.shows,
   primary: space.primary,
   role,
   createdAt: space.createdAt,

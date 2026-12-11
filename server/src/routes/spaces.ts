@@ -21,6 +21,7 @@ const spaceInput = z.object({
   name: z.string().trim().min(1, 'Name is required').max(80),
   icon: z.string().max(16).nullable().optional(),
   color: colorSchema.optional(),
+  shows: z.enum(['both', 'todo', 'notes']).optional(),
 });
 
 // 'shared' is the word people see; it is stored as 'team' (see schema.ts).

@@ -61,6 +61,8 @@ export type TodoPrefs = {
   dailyTasks: boolean;
   // A [ ] line written in a note becomes a real task.
   checklistTasks: boolean;
+  // Finishing the weekly review saves its report as a note in Reviews.
+  reviewNotes: boolean;
 };
 export const TODO_DEFAULTS: TodoPrefs = {
   capacity: 6 * 60,
@@ -70,12 +72,19 @@ export const TODO_DEFAULTS: TodoPrefs = {
   noteList: 'inbox',
   dailyTasks: true,
   checklistTasks: true,
+  reviewNotes: true,
 };
+
+// What you're told about (2.9): notes changing under your tasks, reminders for tasks with a time,
+// and the weekly review. All on unless switched off.
+export type NotifyPrefs = { noteChanged: boolean; reminders: boolean; review: boolean };
+export const NOTIFY_DEFAULTS: NotifyPrefs = { noteChanged: true, reminders: true, review: true };
 
 export type Prefs = {
   features?: Choices;
   docChoice?: Partial<Record<DocFormat, DocChoice>>;
   todo?: Partial<TodoPrefs>;
+  notify?: Partial<NotifyPrefs>;
 };
 
 const KEY = 'linkr-prefs';
@@ -90,8 +99,8 @@ function readCache(): Prefs {
 
 function writeCache(features: Choices) {
   try {
-    const { docChoice, todo } = usePrefs.getState();
-    localStorage.setItem(KEY, JSON.stringify({ features, docChoice, todo }));
+    const { docChoice, todo, notify } = usePrefs.getState();
+    localStorage.setItem(KEY, JSON.stringify({ features, docChoice, todo, notify }));
   } catch {
     // storage blocked: the server copy still applies on the next visit
   }
@@ -101,10 +110,35 @@ export const usePrefs = create<{
   features: Choices;
   docChoice: NonNullable<Prefs['docChoice']>;
   todo: Partial<TodoPrefs>;
+  notify: Partial<NotifyPrefs>;
 }>(() => {
   const cached = readCache();
-  return { features: cached.features ?? {}, docChoice: cached.docChoice ?? {}, todo: cached.todo ?? {} };
+  return {
+    features: cached.features ?? {},
+    docChoice: cached.docChoice ?? {},
+    todo: cached.todo ?? {},
+    notify: cached.notify ?? {},
+  };
 });
+
+export function useNotifyPrefs(): NotifyPrefs {
+  const notify = usePrefs((state) => state.notify);
+  return { ...NOTIFY_DEFAULTS, ...notify };
+}
+
+export async function setNotifyPrefs(patch: Partial<NotifyPrefs>) {
+  const before = usePrefs.getState().notify;
+  usePrefs.setState({ notify: { ...before, ...patch } });
+  writeCache(usePrefs.getState().features);
+  try {
+    receivePrefs(await api.patch<Prefs>('/me/prefs', { notify: patch }));
+    return true;
+  } catch {
+    usePrefs.setState({ notify: before });
+    writeCache(usePrefs.getState().features);
+    return false;
+  }
+}
 
 // The choices with the defaults filled in. (Selects the stored object, so it re-renders only when it changes.)
 export function useTodoPrefs(): TodoPrefs {
@@ -141,7 +175,12 @@ export const isFeatureOn = (name: FeatureName) => resolve(usePrefs.getState().fe
 // The server's copy (from /me, or after another device changed it) wins over the cache.
 export function receivePrefs(prefs: Prefs | undefined) {
   const features = prefs?.features ?? {};
-  usePrefs.setState({ features, docChoice: prefs?.docChoice ?? {}, todo: prefs?.todo ?? {} });
+  usePrefs.setState({
+    features,
+    docChoice: prefs?.docChoice ?? {},
+    todo: prefs?.todo ?? {},
+    notify: prefs?.notify ?? {},
+  });
   writeCache(features);
 }
 

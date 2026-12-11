@@ -123,7 +123,8 @@ export function SettingsDialogShell<Id extends string>({
   );
 }
 
-// A titled group of rows (or free content) inside a section.
+// A titled group of rows (or free content) inside a section: a heading, then rows divided by
+// hairlines, as in the mockups' settings pages.
 export function SettingsGroup({
   title,
   description,
@@ -136,15 +137,15 @@ export function SettingsGroup({
   className?: string;
 }) {
   return (
-    <section className="mt-6 grid gap-2 first:mt-0">
+    <section className="mt-9 first:mt-0">
       {(title || description) && (
-        <div>
-          {title && <h3 className="text-sm font-medium">{title}</h3>}
-          {description && <p className="text-muted-foreground mt-0.5 text-sm">{description}</p>}
+        <div className="mb-1">
+          {title && <h2 className="text-[15px] font-semibold tracking-tight">{title}</h2>}
+          {description && <p className="text-muted-foreground mt-0.5 text-[13px]">{description}</p>}
         </div>
       )}
       {/* Rows are divided by hairlines; a className (free content) replaces that. */}
-      <div className={cn('rounded-xl border', className ?? 'divide-y')}>{children}</div>
+      <div className={cn(className ?? 'divide-y [&>*:last-child]:border-b-0')}>{children}</div>
     </section>
   );
 }
@@ -165,8 +166,13 @@ export function SettingsRow({
   children?: ReactNode;
 }) {
   return (
-    <div className={cn('flex gap-x-6 gap-y-3 px-4 py-3', stacked ? 'flex-col' : 'items-center')}>
-      <div className="min-w-0 flex-1">
+    <div
+      className={cn(
+        'grid gap-x-6 gap-y-3 py-4',
+        stacked ? 'grid-cols-1' : 'items-center md:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]'
+      )}
+    >
+      <div className="min-w-0">
         {htmlFor ? (
           <label htmlFor={htmlFor} className="text-sm font-medium">
             {label}
@@ -174,9 +180,9 @@ export function SettingsRow({
         ) : (
           <div className="text-sm font-medium">{label}</div>
         )}
-        {help && <div className="text-muted-foreground mt-0.5 text-sm">{help}</div>}
+        {help && <div className="text-muted-foreground mt-0.5 text-[13px] leading-snug">{help}</div>}
       </div>
-      {children && <div className={cn(stacked ? 'w-full' : 'shrink-0')}>{children}</div>}
+      {children && <div className="flex min-w-0 items-center">{children}</div>}
     </div>
   );
 }

@@ -71,4 +71,5 @@ export const publicUser = (user: SessionUser) => ({
   // How they appear to people in shared spaces (the username until they choose one).
   name: user.name,
   email: user.email,
+  emailVerified: !!user.emailVerified,
 });

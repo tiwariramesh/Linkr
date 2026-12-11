@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { create } from 'zustand';
 import { useShallow } from 'zustand/react/shallow';
-import { todoPrefs, useFeature } from '@/lib/features';
+import { todoPrefs, useFeature, useNotifyPrefs } from '@/lib/features';
 import { dueReminders, reviewReminder, type Reminder } from '@/lib/reminders';
 import { addDays, today } from '@/lib/task-dates';
 import { weekStartOf } from '@/lib/tasks';
@@ -68,11 +68,12 @@ export function useReminders(): Reminder[] {
   const tasks = useStore(useShallow((state) => Object.values(state.tasks)));
   const spaceId = useStore((state) => state.spaceId);
   const { snoozed, reviews } = useReminderState();
+  const { reminders: dueOn, review: reviewOn } = useNotifyPrefs();
   return useMemo(() => {
     if (!todoOn) return [];
     const day = today();
     const start = weekStartOf(day, todoPrefs().weekStart);
-    const review = reviewReminder(day, start, !!reviews[reviewKey(spaceId, addDays(start, -7))]);
-    return [...dueReminders(tasks, day, now, snoozed), ...(review ? [review] : [])];
-  }, [todoOn, tasks, now, snoozed, reviews, spaceId]);
+    const review = reviewOn && reviewReminder(day, start, !!reviews[reviewKey(spaceId, addDays(start, -7))]);
+    return [...(dueOn ? dueReminders(tasks, day, now, snoozed) : []), ...(review ? [review] : [])];
+  }, [todoOn, tasks, now, snoozed, reviews, spaceId, dueOn, reviewOn]);
 }

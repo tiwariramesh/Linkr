@@ -1,4 +1,7 @@
 import { confirmAction } from '@/components/ConfirmHost';
+import { personLook } from '@/components/ui/badges';
+import { COLORS } from '@/lib/colors';
+import { cn } from '@/lib/utils';
 import { Copy, Link2, LogOut, Settings2, Trash2, TriangleAlert, UserPlus, Users } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { navigateMain } from '@/lib/navigation';
@@ -121,8 +124,14 @@ export function MembersSection({ space }: { space: Space }) {
             const isMe = member.userId === me?.id;
             return (
               <li key={member.userId} className="flex items-center gap-3 px-3 py-2">
-                <span className="bg-muted flex size-8 shrink-0 items-center justify-center rounded-full text-sm font-semibold uppercase">
-                  {member.username[0]}
+                <span
+                  aria-hidden
+                  className={cn(
+                    'flex size-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold text-white',
+                    COLORS[personLook(member.username).color].dot
+                  )}
+                >
+                  {personLook(member.username).initials}
                 </span>
                 <span className="min-w-0 flex-1 truncate text-sm">
                   {member.username}
@@ -164,8 +173,24 @@ export function MembersSection({ space }: { space: Space }) {
               </span>
               <span className="min-w-0 flex-1 truncate text-sm">
                 {pending.username}
-                <span className="text-muted-foreground"> · invited, {ROLE_LABELS[pending.role].toLowerCase()}</span>
+                <span className="text-muted-foreground">, invited, {ROLE_LABELS[pending.role].toLowerCase()}</span>
               </span>
+              {isOwner && (
+                <Button
+                  variant="ghost"
+                  size="xs"
+                  onClick={async () => {
+                    try {
+                      await api.post(`/spaces/${space.id}/invites/${pending.id}/resend`);
+                      toast.success(`Reminded ${pending.username}`);
+                    } catch (error) {
+                      failed(error);
+                    }
+                  }}
+                >
+                  Resend
+                </Button>
+              )}
               <Button
                 variant="ghost"
                 size="xs"

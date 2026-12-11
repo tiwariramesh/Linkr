@@ -93,6 +93,7 @@ Ordered by what the user asked for most recently. Confirm the order with the use
 2. **Finish 2.0: done** (11 Dec, Phases 2.7 and 2.8)
    - 2.7: focus timer, task activity log, "I have time" (migration 0018: `tasks.spent`, `task_events`).
    - 2.8: itinerary view on list pages, Notifications page and new bell popover (server `noteChanged` notifications, device reminders), `[ ]` in notes becomes a task (pref `todo.checklistTasks`), Run again copies session tasks.
+   - 2.9: Settings as one page per the mockup (migration 0019: `spaces.shows`; `notify` prefs; invite Resend). The settings and space-settings dialogs are gone; `openSettings(section)` navigates to `/s/<space>/settings/<section>`.
    - Open question for the user: any more 2.0 polish before the release.
 3. **Release 2.0.0:**
    - Back up `data/linkr.db` first.

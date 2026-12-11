@@ -42,16 +42,10 @@ const MoveDialog = lazy(() => import('@/components/items/MoveDialog').then((m) =
 const MoveToSpaceDialog = lazy(() =>
   import('@/components/items/MoveToSpaceDialog').then((m) => ({ default: m.MoveToSpaceDialog }))
 );
-const SettingsDialog = lazy(() =>
-  import('@/components/settings/SettingsDialog').then((m) => ({ default: m.SettingsDialog }))
-);
 const RunAgainDialog = lazy(() =>
   import('@/components/folders/RunAgainDialog').then((m) => ({ default: m.RunAgainDialog }))
 );
 const AddTaskDialog = lazy(() => import('@/components/todo/AddTaskDialog').then((m) => ({ default: m.AddTaskDialog })));
-const SpaceSettingsDialog = lazy(() =>
-  import('@/components/sharing/SpaceSettingsDialog').then((m) => ({ default: m.SpaceSettingsDialog }))
-);
 const ShareFolderDialog = lazy(() =>
   import('@/components/sharing/ShareDialogs').then((m) => ({ default: m.ShareFolderDialog }))
 );
@@ -116,11 +110,9 @@ export function AppShell() {
   const editing = useUi((state) => state.editingItemId !== null);
   const moving = useUi((state) => state.movingItemIds !== null);
   const movingToSpace = useUi((state) => state.movingToSpace !== null);
-  const settingsOpen = useUi((state) => state.settingsOpen);
   const addingTask = useAddTask((state) => state.used);
   const paletteOpen = useUi((state) => state.paletteOpen);
   const runningAgain = useUi((state) => state.runAgainFolderId !== null);
-  const spaceSettingsOpen = useUi((state) => state.spaceSettingsOpen);
   const sharingFolder = useUi((state) => state.shareFolderId !== null);
   const sendingItem = useUi((state) => state.sendItemId !== null);
   const focusMode = useUi((state) => state.focusMode);
@@ -321,11 +313,9 @@ export function AppShell() {
         {editing && <ItemDialog />}
         {moving && <MoveDialog />}
         {movingToSpace && <MoveToSpaceDialog />}
-        {settingsOpen && <SettingsDialog />}
         {addingTask && <AddTaskDialog />}
         {paletteUsed && <CommandPalette />}
         {runningAgain && <RunAgainDialog />}
-        {spaceSettingsOpen && <SpaceSettingsDialog />}
         {sharingFolder && <ShareFolderDialog />}
         {sendingItem && <SendItemDialog />}
       </Suspense>

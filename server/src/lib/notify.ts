@@ -3,6 +3,7 @@ import { db, nowIso } from '../db/client.ts';
 import { notifications, spaceMembers, tasks, user } from '../db/schema.ts';
 import { notifyUser } from '../events.ts';
 import { newId } from './ids.ts';
+import { loadPrefs } from './prefs.ts';
 
 // Notifications: one row per person told, carrying what it shows (so it reads right after the source
 // changes), and a live nudge to their open apps.
@@ -50,6 +51,8 @@ export function notifyNoteChanged(spaceId: string, docKey: string, title: string
       .where(and(eq(spaceMembers.spaceId, spaceId), eq(spaceMembers.userId, userId)))
       .get();
     if (!member) continue;
+    // They can switch these off in Settings > Notifications.
+    if (loadPrefs(userId).notify?.noteChanged === false) continue;
     const recent = db
       .select({ id: notifications.id })
       .from(notifications)

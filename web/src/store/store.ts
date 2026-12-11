@@ -335,7 +335,7 @@ export async function createSpace(name: string, kind: 'personal' | 'shared' = 's
   return space;
 }
 
-export async function updateSpace(id: string, patch: Partial<Pick<Space, 'name' | 'icon' | 'color'>>) {
+export async function updateSpace(id: string, patch: Partial<Pick<Space, 'name' | 'icon' | 'color' | 'shows'>>) {
   const before = get().spaces;
   set({ spaces: before.map((space) => (space.id === id ? { ...space, ...patch } : space)) });
   await save(

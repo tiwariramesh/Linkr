@@ -90,6 +90,10 @@ export const spaces = sqliteTable('spaces', {
     .default('personal'),
   // The Personal space made at sign-up: it can't be deleted.
   primary: integer('is_primary', { mode: 'boolean' }).notNull().default(false),
+  // 2.9: which modes the space shows ('both', 'todo' or 'notes').
+  shows: text('shows', { enum: ['both', 'todo', 'notes'] })
+    .notNull()
+    .default('both'),
   createdBy: text('created_by').references(() => user.id, { onDelete: 'set null' }),
   createdAt: text('created_at').notNull(),
   updatedAt: text('updated_at').notNull(),
@@ -673,5 +677,7 @@ export type UserPrefs = {
     noteList: string;
     dailyTasks: boolean;
     checklistTasks: boolean;
+    reviewNotes: boolean;
   }>;
+  notify?: Partial<{ noteChanged: boolean; reminders: boolean; review: boolean }>;
 };

@@ -1,40 +1,33 @@
 import { confirmAction } from '@/components/ConfirmHost';
-import {
-  ArrowDownUp,
-  CircleCheckBig,
-  Info,
-  LogOut,
-  Monitor,
-  Moon,
-  Palette,
-  Puzzle,
-  Sparkles,
-  Sun,
-  Upload,
-  UserRound,
-  Users,
-} from 'lucide-react';
+import { Check, LogOut, Monitor, Moon, Puzzle, Sun, Upload } from 'lucide-react';
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { navigateTo } from '@/lib/navigation';
 import { toast } from 'sonner';
-import { AiSettingsTab } from '@/components/ai/AiSettingsTab';
 import { NotesImport } from '@/components/settings/NotesImport';
-import { SpacesSettings } from '@/components/settings/SpacesSettings';
-import { TodoSettings } from '@/components/settings/TodoSettings';
-import { personLook } from '@/components/ui/badges';
-import { SettingsDialogShell, SettingsGroup, SettingsRow, type SectionDef } from '@/components/settings/SettingsLayout';
+import { personLook, Pill } from '@/components/ui/badges';
+import { SettingsGroup, SettingsRow } from '@/components/settings/SettingsLayout';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { api, ApiError } from '@/lib/api';
 import { COLORS } from '@/lib/colors';
-import { FEATURES, setFeature, usePrefs } from '@/lib/features';
+import {
+  FEATURES,
+  rememberDocChoice,
+  setFeature,
+  setNotifyPrefs,
+  useNotifyPrefs,
+  usePrefs,
+  type DocChoice,
+  type DocFormat,
+  type FeatureName,
+  type NotifyPrefs,
+} from '@/lib/features';
 import { setMotion, setTheme, useMotion, useTheme, type Theme } from '@/lib/theme';
 import { timeAgo } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { loadSession, logout, openSpace, useStore } from '@/store/store';
-import { closeSettings, useUi, type SettingsSection } from '@/store/ui';
 
 // Runs a request and reports the outcome as a toast; returns whether it worked.
 async function attempt(action: () => Promise<unknown>, success: string) {
@@ -48,30 +41,42 @@ async function attempt(action: () => Promise<unknown>, success: string) {
   }
 }
 
-function AccountSection() {
-  const user = useStore((state) => state.user);
-  const [username, setUsername] = useState(user?.username ?? '');
-  const [name, setName] = useState(user?.name ?? '');
-  const look = personLook(user?.name || user?.username || '?');
-  const saveName = async (event: FormEvent) => {
-    event.preventDefault();
-    if (await attempt(() => api.patch('/me/name', { name: name.trim() }), 'Name saved')) await loadSession();
-  };
-  const [passwords, setPasswords] = useState({ current: '', next: '' });
-  const [deletePassword, setDeletePassword] = useState('');
+// The time zone due times and reminders follow: this device's.
+function timeZoneLabel() {
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const offset = -new Date().getTimezoneOffset();
+  const sign = offset >= 0 ? '+' : '-';
+  const h = Math.floor(Math.abs(offset) / 60);
+  const m = Math.abs(offset) % 60;
+  return `${zone} (GMT${sign}${h}${m ? `:${String(m).padStart(2, '0')}` : ''})`;
+}
 
-  const saveUsername = async (event: FormEvent) => {
-    event.preventDefault();
-    if (await attempt(() => api.patch('/me/username', { username: username.trim() }), 'Username updated'))
-      await loadSession();
+const field =
+  'border-input bg-background flex h-9 w-full min-w-0 items-center gap-2 rounded-lg border px-3 text-sm shadow-xs';
+
+// Profile: how you appear to people in shared spaces.
+export function ProfileSection() {
+  const user = useStore((state) => state.user);
+  const [name, setName] = useState(user?.name ?? '');
+  const [username, setUsername] = useState(user?.username ?? '');
+  const [deletePassword, setDeletePassword] = useState('');
+  const look = personLook(user?.name || user?.username || '?');
+  const changed =
+    (name.trim() && name.trim() !== (user?.name ?? '')) || (username.trim() && username.trim() !== user?.username);
+  const reset = () => {
+    setName(user?.name ?? '');
+    setUsername(user?.username ?? '');
   };
-  const savePassword = async (event: FormEvent) => {
+  const saveProfile = async (event: FormEvent) => {
     event.preventDefault();
-    const ok = await attempt(
-      () => api.patch('/me/password', { currentPassword: passwords.current, newPassword: passwords.next }),
-      'Password changed. Other devices have been signed out.'
-    );
-    if (ok) setPasswords({ current: '', next: '' });
+    let ok = true;
+    if (name.trim() && name.trim() !== user?.name) {
+      ok = await attempt(() => api.patch('/me/name', { name: name.trim() }), 'Name saved');
+    }
+    if (ok && username.trim() && username.trim() !== user?.username) {
+      ok = await attempt(() => api.patch('/me/username', { username: username.trim() }), 'Username saved');
+    }
+    await loadSession();
   };
   const deleteAccount = async (event: FormEvent) => {
     event.preventDefault();
@@ -84,130 +89,152 @@ function AccountSection() {
     )
       return;
     if (await attempt(() => api.delete('/me', { password: deletePassword }), 'Your account has been deleted')) {
-      closeSettings();
       await logout();
     }
   };
 
   return (
     <>
-      <SettingsGroup description="How you appear to people in shared spaces.">
-        <div className="flex items-center gap-3 px-4 py-3">
-          <span
-            aria-hidden
-            className={cn(
-              'grid size-12 shrink-0 place-items-center rounded-full text-base font-semibold text-white',
-              COLORS[look.color].dot
-            )}
-          >
-            {look.initials}
-          </span>
-          <div className="min-w-0">
-            <div className="truncate text-sm font-semibold">{user?.name || user?.username}</div>
-            <div className="text-muted-foreground truncate text-xs">@{user?.username}</div>
-          </div>
-        </div>
-        <SettingsRow label="Name" help="Shown to members of your shared spaces." htmlFor="settings-name" stacked>
-          <form onSubmit={saveName} className="flex gap-2">
+      <form onSubmit={saveProfile}>
+        <SettingsGroup>
+          <SettingsRow label="Photo" help="Shown in shared spaces and beside what you change. Made from your name.">
+            <span
+              aria-hidden
+              className={cn(
+                'grid size-12 shrink-0 place-items-center rounded-full text-base font-semibold text-white',
+                COLORS[look.color].dot
+              )}
+            >
+              {look.initials}
+            </span>
+          </SettingsRow>
+          <SettingsRow label="Name" htmlFor="settings-name">
             <Input
               id="settings-name"
               value={name}
               maxLength={80}
               onChange={(event) => setName(event.target.value)}
-              aria-label="Name"
+              placeholder={user?.username}
             />
-            <Button type="submit" variant="outline" disabled={!name.trim() || name.trim() === user?.name}>
-              Save
-            </Button>
-          </form>
-        </SettingsRow>
-        <SettingsRow label="Email" help="Used to sign in and to be invited to spaces.">
-          <span className="flex min-w-0 items-center gap-2">
-            <span className="text-muted-foreground truncate text-sm">{user?.email}</span>
-          </span>
-        </SettingsRow>
-        <SettingsRow
-          label="Username"
-          help="Letters, numbers, dots and underscores."
-          htmlFor="settings-username"
-          stacked
-        >
-          <form onSubmit={saveUsername} className="flex gap-2">
-            <Input
-              id="settings-username"
-              value={username}
-              onChange={(event) => setUsername(event.target.value)}
-              aria-label="Username"
-            />
-            <Button type="submit" variant="outline" disabled={!username.trim() || username.trim() === user?.username}>
-              Save
-            </Button>
-          </form>
-        </SettingsRow>
-      </SettingsGroup>
-      <SettingsGroup title="Security">
-        <SettingsRow label="Password" help="Changing it signs you out on your other devices." stacked>
-          <form onSubmit={savePassword} className="grid gap-2">
-            <Input
-              type="password"
-              autoComplete="current-password"
-              placeholder="Current password"
-              value={passwords.current}
-              onChange={(event) => setPasswords({ ...passwords, current: event.target.value })}
-            />
-            <Input
-              type="password"
-              autoComplete="new-password"
-              placeholder="New password (at least 8 characters)"
-              value={passwords.next}
-              onChange={(event) => setPasswords({ ...passwords, next: event.target.value })}
-            />
-            <Button
-              type="submit"
-              variant="outline"
-              className="justify-self-start"
-              disabled={!passwords.current || passwords.next.length < 8}
-            >
-              Change password
-            </Button>
-          </form>
-        </SettingsRow>
-        <SettingsRow label="Sign out" help="On this device.">
-          <Button variant="outline" className="max-sm:h-10" onClick={() => void logout()}>
-            <LogOut /> Sign out
+          </SettingsRow>
+          <SettingsRow label="Username" help="Others can find and invite you by it." htmlFor="settings-username">
+            <div className={cn(field, 'focus-within:border-ring focus-within:ring-ring/30 focus-within:ring-3')}>
+              <span className="text-muted-foreground">@</span>
+              <input
+                id="settings-username"
+                value={username}
+                onChange={(event) => setUsername(event.target.value)}
+                className="min-w-0 flex-1 bg-transparent outline-none"
+              />
+            </div>
+          </SettingsRow>
+          <SettingsRow label="Email" help="Used to sign in and to be invited to spaces.">
+            <div className={cn(field, 'bg-muted/40')}>
+              <span className="min-w-0 flex-1 truncate">{user?.email}</span>
+              {user?.emailVerified ? (
+                <Pill tone="ok" size="sm" icon={Check}>
+                  Verified
+                </Pill>
+              ) : (
+                <Pill tone="muted" size="sm">
+                  Not verified
+                </Pill>
+              )}
+            </div>
+          </SettingsRow>
+          <SettingsRow label="Time zone" help="Due times and reminders follow this device’s time zone.">
+            <div className={cn(field, 'bg-muted/40')}>
+              <span className="min-w-0 flex-1 truncate">{timeZoneLabel()}</span>
+            </div>
+          </SettingsRow>
+        </SettingsGroup>
+        <div className="mt-4 flex justify-end gap-2">
+          <Button type="button" variant="ghost" disabled={!changed} onClick={reset}>
+            Cancel
           </Button>
-        </SettingsRow>
-      </SettingsGroup>
-      <SettingsGroup title="Danger zone">
-        <SettingsRow
-          label="Delete account"
-          help="Deletes your account and every space only you belong to. This can’t be undone."
-          stacked
-        >
-          <form onSubmit={deleteAccount} className="flex gap-2">
-            <Input
-              type="password"
-              autoComplete="current-password"
-              placeholder="Your password"
-              aria-label="Your password"
-              value={deletePassword}
-              onChange={(event) => setDeletePassword(event.target.value)}
-            />
-            <Button type="submit" variant="destructive" disabled={!deletePassword}>
-              Delete
-            </Button>
-          </form>
-        </SettingsRow>
-      </SettingsGroup>
+          <Button type="submit" disabled={!changed}>
+            Save changes
+          </Button>
+        </div>
+      </form>
+
+      <section className="mt-10">
+        <h2 className="text-destructive text-[15px] font-semibold">Delete account</h2>
+        <p className="text-muted-foreground mt-0.5 text-[13px]">
+          Deletes your account and every space only you belong to. This can’t be undone.
+        </p>
+        <form onSubmit={deleteAccount} className="mt-3 flex max-w-md gap-2">
+          <Input
+            type="password"
+            autoComplete="current-password"
+            placeholder="Your password"
+            aria-label="Your password"
+            value={deletePassword}
+            onChange={(event) => setDeletePassword(event.target.value)}
+          />
+          <Button type="submit" variant="outline" className="text-destructive" disabled={!deletePassword}>
+            Delete account
+          </Button>
+        </form>
+      </section>
     </>
   );
 }
 
-function AppearanceSection() {
+// Sign-in and security: the password, and signing out.
+export function SecuritySection() {
+  const [passwords, setPasswords] = useState({ current: '', next: '' });
+  const savePassword = async (event: FormEvent) => {
+    event.preventDefault();
+    const ok = await attempt(
+      () => api.patch('/me/password', { currentPassword: passwords.current, newPassword: passwords.next }),
+      'Password changed. Other devices have been signed out.'
+    );
+    if (ok) setPasswords({ current: '', next: '' });
+  };
+  return (
+    <SettingsGroup>
+      <SettingsRow label="Password" help="Changing it signs you out on your other devices.">
+        <form onSubmit={savePassword} className="grid w-full gap-2">
+          <Input
+            type="password"
+            autoComplete="current-password"
+            placeholder="Current password"
+            aria-label="Current password"
+            value={passwords.current}
+            onChange={(event) => setPasswords({ ...passwords, current: event.target.value })}
+          />
+          <Input
+            type="password"
+            autoComplete="new-password"
+            placeholder="New password (at least 8 characters)"
+            aria-label="New password"
+            value={passwords.next}
+            onChange={(event) => setPasswords({ ...passwords, next: event.target.value })}
+          />
+          <Button
+            type="submit"
+            variant="outline"
+            className="justify-self-start"
+            disabled={!passwords.current || passwords.next.length < 8}
+          >
+            Change password
+          </Button>
+        </form>
+      </SettingsRow>
+      <SettingsRow label="Sign out" help="On this device. Your notes and tasks stay on the server.">
+        <Button variant="outline" onClick={() => void logout()}>
+          <LogOut /> Sign out
+        </Button>
+      </SettingsRow>
+    </SettingsGroup>
+  );
+}
+
+export function AppearanceSection() {
   const theme = useTheme((state) => state.theme);
   const motion = useMotion((state) => state.motion);
   const deviceReduces = useMotion((state) => state.deviceReduces);
-  const features = usePrefs((state) => state.features);
   const options: [Theme, string, ReactNode][] = [
     ['light', 'Light', <Sun key="l" />],
     ['dark', 'Dark', <Moon key="d" />],
@@ -256,25 +283,6 @@ function AppearanceSection() {
           </Select>
         </SettingsRow>
       </SettingsGroup>
-      <SettingsGroup
-        title="Features"
-        description="Turn off what you don’t use. Your choices follow you to every device."
-      >
-        {FEATURES.filter((feature) => !feature.hidden).map((feature) => {
-          const id = `feature-${feature.name}`;
-          return (
-            <SettingsRow key={feature.name} label={feature.label} help={feature.description} htmlFor={id}>
-              <Switch
-                id={id}
-                checked={features[feature.name] ?? feature.default}
-                onCheckedChange={async (on) => {
-                  if (!(await setFeature(feature.name, on))) toast.error('Couldn’t save that. Try again.');
-                }}
-              />
-            </SettingsRow>
-          );
-        })}
-      </SettingsGroup>
     </>
   );
 }
@@ -282,7 +290,7 @@ function AppearanceSection() {
 type BrowserToken = { id: string; name: string; createdAt: string; lastUsedAt: string | null };
 
 // Browsers connected through the Linkr extension; each has its own token, which can be revoked here.
-function BrowserSection() {
+export function BrowserSection() {
   const [tokens, setTokens] = useState<BrowserToken[] | null>(null);
   const load = useCallback(async () => {
     try {
@@ -349,7 +357,7 @@ function BrowserSection() {
   );
 }
 
-function ImportSection() {
+export function ImportSection() {
   const spaceId = useStore((state) => state.spaceId);
   const spaceName = useStore((state) => state.spaces.find((space) => space.id === state.spaceId)?.name);
   const [source, setSource] = useState<'browser' | 'raindrop' | 'pocket'>('browser');
@@ -370,7 +378,6 @@ function ImportSection() {
       );
       await openSpace(spaceId, true);
       toast.success(`Imported ${result.imported} links`);
-      closeSettings();
       navigateTo(`/s/${spaceId}/f/${result.folderId}`);
     } catch (error) {
       toast.error(error instanceof ApiError ? error.message : 'Import failed');
@@ -427,7 +434,7 @@ function ImportSection() {
         description="Markdown files or an Obsidian vault. Folders, [[links]], #tags and images come with them."
         className="p-4"
       >
-        <NotesImport onDone={closeSettings} />
+        <NotesImport onDone={() => {}} />
       </SettingsGroup>
       <SettingsGroup title="Export">
         <SettingsRow
@@ -439,7 +446,7 @@ function ImportSection() {
   );
 }
 
-function AboutSection() {
+export function AboutSection() {
   const info = useStore((state) => state.appInfo);
   return (
     <>
@@ -497,90 +504,110 @@ function AboutSection() {
   );
 }
 
-// Most-used first: connecting the browser and bringing things in. Account, look and AI sit under
-// Preferences; About last.
-const SECTIONS: SectionDef<SettingsSection>[] = [
-  {
-    id: 'browser',
-    label: 'Browser extension',
-    description: 'Save pages, selections and tab groups straight from Chrome or Edge.',
-    icon: Puzzle,
-    group: 'Get started',
-  },
-  {
-    id: 'import',
-    label: 'Import & export',
-    description: 'Bring in bookmarks and notes from elsewhere, or take your notes with you.',
-    icon: ArrowDownUp,
-    group: 'Get started',
-  },
-  {
-    id: 'account',
-    label: 'Profile',
-    description: 'Your name, password and sign-in.',
-    icon: UserRound,
-    group: 'Preferences',
-  },
-  {
-    id: 'spaces',
-    label: 'Spaces and members',
-    description: 'Your spaces, who is in them and their public links.',
-    icon: Users,
-    group: 'Preferences',
-  },
-  {
-    id: 'appearance',
-    label: 'Appearance',
-    description: 'Theme, and which features Linkr shows.',
-    icon: Palette,
-    group: 'Preferences',
-  },
-  {
-    id: 'todo',
-    label: 'To-do',
-    description: 'Your working day, the week’s first day, quick tasks and notes with tasks.',
-    icon: CircleCheckBig,
-    group: 'Preferences',
-  },
-  {
-    id: 'ai',
-    label: 'AI',
-    description: 'Summaries, questions and writing help, with the AI provider you choose.',
-    icon: Sparkles,
-    group: 'Preferences',
-  },
-  { id: 'about', label: 'About', description: 'What Linkr is, its version and licence.', icon: Info, group: 'Linkr' },
-];
+// A feature switch as a settings row (features follow the account to every device).
+export function FeatureRow({ name }: { name: FeatureName }) {
+  const feature = FEATURES.find((f) => f.name === name)!;
+  const on = usePrefs((state) => state.features[name] ?? feature.default);
+  const id = `feature-${name}`;
+  return (
+    <SettingsRow label={feature.label} help={feature.description} htmlFor={id}>
+      <Switch
+        id={id}
+        checked={on}
+        onCheckedChange={async (value) => {
+          if (!(await setFeature(name, value))) toast.error('Couldn’t save that. Try again.');
+        }}
+      />
+    </SettingsRow>
+  );
+}
 
-const CONTENT: Record<SettingsSection, () => ReactNode> = {
-  account: () => <AccountSection />,
-  spaces: () => <SpacesSettings />,
-  appearance: () => <AppearanceSection />,
-  todo: () => <TodoSettings />,
-  ai: () => <AiSettingsTab />,
-  browser: () => <BrowserSection />,
-  import: () => <ImportSection />,
-  about: () => <AboutSection />,
+// Notifications: what you're told about, beyond invitations and things sent to you.
+export function NotificationsSection() {
+  const prefs = useNotifyPrefs();
+  const save = async (patch: Partial<NotifyPrefs>) => {
+    if (!(await setNotifyPrefs(patch))) toast.error('Couldn’t save that. Try again.');
+  };
+  const rows: { key: keyof NotifyPrefs; label: string; help: string }[] = [
+    {
+      key: 'noteChanged',
+      label: 'Notes that change under your tasks',
+      help: 'When someone else edits a note your open tasks link to. At most once a note every six hours.',
+    },
+    {
+      key: 'reminders',
+      label: 'Tasks with a time',
+      help: 'From an hour before a task is due, with Start focus and Snooze.',
+    },
+    {
+      key: 'review',
+      label: 'Weekly review',
+      help: 'On the first two days of the week, until last week’s review is done.',
+    },
+  ];
+  return (
+    <>
+      <SettingsGroup
+        title="Tell me about"
+        description="Saved to your account. Invitations and things sent to you always show."
+      >
+        {rows.map((row) => (
+          <SettingsRow key={row.key} label={row.label} help={row.help} htmlFor={`notify-${row.key}`}>
+            <Switch
+              id={`notify-${row.key}`}
+              checked={prefs[row.key]}
+              onCheckedChange={(on) => void save({ [row.key]: on })}
+            />
+          </SettingsRow>
+        ))}
+      </SettingsGroup>
+      <SettingsGroup title="Where">
+        <SettingsRow
+          label="The bell and the Notifications page"
+          help="The bell beside your name shows the latest few. Read ones are kept for 30 days."
+        >
+          <Button variant="outline" onClick={() => navigateTo(`/s/${useStore.getState().spaceId}/notifications`)}>
+            Open Notifications
+          </Button>
+        </SettingsRow>
+      </SettingsGroup>
+    </>
+  );
+}
+
+const DOC_LABEL: Record<DocFormat, string> = { md: 'Markdown files', txt: 'Text files', docx: 'Word documents' };
+const CHOICE_LABEL: Record<DocChoice, string> = {
+  file: 'Edit the file itself',
+  copy: 'Make a new note from it',
+  beside: 'Write notes beside it',
 };
 
-// A large dialog rather than a page: it sits over whatever tabs and panes are open, so nothing in
-// the workspace moves or gains a tab, and any section opens from anywhere with openSettings(section).
-export function SettingsDialog() {
-  const open = useUi((state) => state.settingsOpen);
-  const section = useUi((state) => state.settingsTab);
-  const drilled = useUi((state) => state.settingsDrilled);
+// Notes: daily notes, the graph, and what writing with a text file does.
+export function NotesSection() {
+  const docChoice = usePrefs((state) => state.docChoice);
+  const remembered = (Object.keys(DOC_LABEL) as DocFormat[]).filter((format) => docChoice[format]);
   return (
-    <SettingsDialogShell
-      open={open}
-      onOpenChange={(value) => !value && closeSettings()}
-      title="Settings"
-      sections={SECTIONS}
-      active={section}
-      drilled={drilled}
-      onSelect={(id) => useUi.setState({ settingsTab: id, settingsDrilled: true })}
-      onBack={() => useUi.setState({ settingsDrilled: false })}
-    >
-      {CONTENT[section]()}
-    </SettingsDialogShell>
+    <>
+      <SettingsGroup title="Features">
+        <FeatureRow name="dailyNotes" />
+        <FeatureRow name="graph" />
+      </SettingsGroup>
+      <SettingsGroup
+        title="Writing with text files"
+        description="What “Write” does on a Markdown, text or Word file, once you’ve ticked Remember."
+      >
+        {remembered.length === 0 ? (
+          <SettingsRow label="Nothing remembered" help="Linkr asks each time until you tick Remember." />
+        ) : (
+          remembered.map((format) => (
+            <SettingsRow key={format} label={DOC_LABEL[format]} help={CHOICE_LABEL[docChoice[format]!]}>
+              <Button variant="outline" size="sm" onClick={() => void rememberDocChoice(format, null)}>
+                Ask each time
+              </Button>
+            </SettingsRow>
+          ))
+        )}
+      </SettingsGroup>
+    </>
   );
 }

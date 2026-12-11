@@ -3,7 +3,8 @@ import { useShallow } from 'zustand/react/shallow';
 import { Switch } from '@/components/ui/switch';
 import { useStore } from '@/store/store';
 import { SettingsGroup, SettingsRow } from '@/components/settings/SettingsLayout';
-import { setTodoPrefs, useTodoPrefs, type TodoPrefs } from '@/lib/features';
+import { setNotifyPrefs, setTodoPrefs, useNotifyPrefs, useTodoPrefs, type TodoPrefs } from '@/lib/features';
+import { FeatureRow } from '@/components/settings/SettingsSections';
 import { durationLabel } from '@/lib/task-dates';
 import { cn } from '@/lib/utils';
 
@@ -23,12 +24,16 @@ const field =
 
 export function TodoSettings() {
   const prefs = useTodoPrefs();
+  const notify = useNotifyPrefs();
   const lists = useStore(
     useShallow((state) => Object.values(state.taskLists).sort((a, b) => (a.position < b.position ? -1 : 1)))
   );
   return (
     <>
-      <SettingsGroup title="Planning" description="Saved to your account and used on every device.">
+      <SettingsGroup>
+        <FeatureRow name="todo" />
+      </SettingsGroup>
+      <SettingsGroup title="Planning">
         <SettingsRow label="Working day" help="The time your daily load is measured against." htmlFor="todo-capacity">
           <select
             id="todo-capacity"
@@ -148,6 +153,30 @@ export function TodoSettings() {
             id="todo-daily-tasks"
             checked={prefs.dailyTasks}
             onCheckedChange={(checked) => void save({ dailyTasks: checked })}
+          />
+        </SettingsRow>
+      </SettingsGroup>
+      <SettingsGroup title="Reviews">
+        <SettingsRow
+          label="Weekly review"
+          help="A reminder on the first two days of the week, until last week’s review is done."
+          htmlFor="todo-review-reminder"
+        >
+          <Switch
+            id="todo-review-reminder"
+            checked={notify.review}
+            onCheckedChange={(checked) => void setNotifyPrefs({ review: checked })}
+          />
+        </SettingsRow>
+        <SettingsRow
+          label="Save reviews as notes"
+          help="Finishing a review saves its report in Notes, under Reviews."
+          htmlFor="todo-review-notes"
+        >
+          <Switch
+            id="todo-review-notes"
+            checked={prefs.reviewNotes}
+            onCheckedChange={(checked) => void save({ reviewNotes: checked })}
           />
         </SettingsRow>
       </SettingsGroup>

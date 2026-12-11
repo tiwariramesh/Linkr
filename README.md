@@ -47,7 +47,7 @@ Linkr runs on a server you control and opens in a web browser on your computer, 
 - A `[ ]` checklist line you write in a note becomes a real task when you move on from it, read like quick add. **Run again** copies a session's tasks too, open again and moved to the new date.
 - **Insights** shows how much got done over a week, month or quarter, how much on time, where the time went by list, the balance across the priority matrix, how notes and tasks work together, and the hours you finish most. The **Weekly review** looks back at last week, lets you decide what happens to each slipped task, checks the week ahead against your working day (and suggests a move when a day is over), then saves a report to the **Reviews** folder in Notes.
 - Set your working day, the first day of the week, what counts as a quick task and how soon "urgent" begins in **Settings → To-do**. Choose where tasks written in notes go, too.
-- Tasks sync live like everything else, and members of a Shared space share its lists. Switch To-do off in **Settings → Appearance** if you don't use it. Your name, your spaces and their members are in **Settings → Profile** and **Settings → Spaces and members**.
+- Tasks sync live like everything else, and members of a Shared space share its lists. Switch To-do off in **Settings → Appearance** if you don't use it. **Settings** is one page, opened from your name in the sidebar: Profile, Sign-in and security, Notifications, Spaces and members (each space's type, what it shows, members, invitations and public links), Appearance, To-do, Notes, the browser extension, AI, Import and export, and About.
 
 ### Work in a focused workspace
 

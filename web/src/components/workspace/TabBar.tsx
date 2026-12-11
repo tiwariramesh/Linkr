@@ -1,4 +1,5 @@
 import { Archive, Columns2, NotebookPen, Trash2, Bell } from 'lucide-react';
+import { sectionMeta } from '@/components/settings/meta';
 import { useEffect, useRef, useState, type DragEvent, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import { FolderGlyph } from '@/components/folders/FolderGlyph';
@@ -85,6 +86,12 @@ export function useTabInfo(path: string): { title: string; icon: ReactNode; deta
       return { title: 'Graph', icon: <ICONS.graph className={icon} strokeWidth={ICON_STROKE} /> };
     case 'home':
       return { title: 'Home', icon: <ICONS.home className={icon} strokeWidth={ICON_STROKE} /> };
+    case 'settings':
+      return {
+        title: sectionMeta(place.section).label,
+        detail: 'Settings',
+        icon: <ICONS.settings className={icon} strokeWidth={ICON_STROKE} />,
+      };
     case 'notifications':
       return { title: 'Notifications', icon: <Bell className={icon} /> };
     case 'folder':

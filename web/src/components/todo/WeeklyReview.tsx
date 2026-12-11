@@ -49,7 +49,7 @@ function useReviewWeek(day: string, weekStart: 'mon' | 'sun'): [string, (start: 
 export function WeeklyReview() {
   const day = useToday();
   const canEdit = useCanEdit();
-  const { capacity, weekStart } = useTodoPrefs();
+  const { capacity, weekStart, reviewNotes } = useTodoPrefs();
   const [start, setStart] = useReviewWeek(day, weekStart);
   const end = addDays(start, 6);
   const tasks = useStore(useShallow((state) => Object.values(state.tasks)));
@@ -155,10 +155,19 @@ export function WeeklyReview() {
         {canEdit && (
           <div className="flex gap-2">
             <Button variant="outline" onClick={() => void save(true)}>
-              <ICONS.note strokeWidth={ICON_STROKE} /> {savedId ? 'Save again' : 'Save as note'}
+              <ICONS.note strokeWidth={ICON_STROKE} /> {savedId && savedId !== 'done' ? 'Save again' : 'Save as note'}
             </Button>
             {!savedId && (
-              <Button onClick={() => void save(false)}>
+              <Button
+                onClick={() => {
+                  // Settings > To-do can keep reviews out of Notes: then finishing just marks it done.
+                  if (reviewNotes) void save(false);
+                  else {
+                    markReviewSaved(spaceId, start, 'done');
+                    toast.success('Review finished');
+                  }
+                }}
+              >
                 <Check /> Finish review
               </Button>
             )}

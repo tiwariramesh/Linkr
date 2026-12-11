@@ -19,7 +19,7 @@ function FeatureOff() {
       <Waypoints className="text-muted-foreground size-6" />
       <p className="text-sm font-medium">Graph is turned off</p>
       <p className="text-muted-foreground max-w-xs text-sm">Turn it on in Settings › Appearance.</p>
-      <Button variant="outline" className="max-sm:h-10" onClick={() => openSettings('appearance')}>
+      <Button variant="outline" className="max-sm:h-10" onClick={() => openSettings('notes')}>
         Open Appearance settings
       </Button>
     </div>

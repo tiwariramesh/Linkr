@@ -3,7 +3,7 @@
 export type ColorName = 'gray' | 'red' | 'orange' | 'amber' | 'green' | 'teal' | 'blue' | 'indigo' | 'purple' | 'pink';
 
 // name: how they appear to others (the username until they choose one).
-export type User = { id: string; username: string; email: string; name?: string };
+export type User = { id: string; username: string; email: string; name?: string; emailVerified?: boolean };
 
 export type Space = {
   id: string;
@@ -12,6 +12,8 @@ export type Space = {
   color: ColorName;
   // 'team' is shown as "Shared" (the stored word stays 'team').
   kind: 'personal' | 'team';
+  // 2.9: which modes it shows. Older servers leave it out (both).
+  shows?: 'both' | 'todo' | 'notes';
   role: 'owner' | 'editor' | 'viewer';
   // The Personal space made at sign-up, which can't be deleted.
   primary?: boolean;

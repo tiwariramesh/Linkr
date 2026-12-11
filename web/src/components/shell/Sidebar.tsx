@@ -20,7 +20,7 @@ import { useDragState, type DropData } from '@/components/dnd/dnd';
 import { FolderGlyph } from '@/components/folders/FolderGlyph';
 import { FolderTree } from '@/components/shell/FolderTree';
 import { NavItem } from '@/components/shell/NavItem';
-import { ModePanel, useRouteMode } from '@/components/todo/ModeSwitch';
+import { ModePanel, useShownMode } from '@/components/todo/ModeSwitch';
 import { TodoLists, TodoPlaces } from '@/components/todo/TodoNav';
 import { SpaceSwitcher } from '@/components/shell/SpaceSwitcher';
 import { Button } from '@/components/ui/button';
@@ -121,7 +121,7 @@ export function Sidebar({ inSheet = false }: { inSheet?: boolean }) {
   const dragging = useDragState((state) => state.dragging);
   const graph = useFeature('graph');
   const dailyNotes = useFeature('dailyNotes');
-  const mode = useRouteMode();
+  const mode = useShownMode();
   const todoOn = useFeature('todo');
 
   const inboxDrop = useDroppable({ id: 'inbox', data: { type: 'inbox' } satisfies DropData });

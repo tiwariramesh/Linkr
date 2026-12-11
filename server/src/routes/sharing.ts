@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { and, asc, desc, eq, inArray, isNotNull, isNull, lt } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNotNull, isNull, like, lt } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { publicUser } from '../auth.ts';
@@ -119,6 +119,36 @@ export const sharingRoutes = new Hono<AppEnv>()
       { id: invite.id, username: usernameOf(invitee), role: invite.role, createdAt: invite.createdAt },
       201
     );
+  })
+  // Reminds the invitee: their invitation comes back to the top of their notifications, unread.
+  .post('/spaces/:id/invites/:inviteId/resend', (c) => {
+    limitSends(c);
+    const spaceId = c.req.param('id');
+    requireRole(c.var.user.id, spaceId, 'owner');
+    const invite = db
+      .select()
+      .from(spaceInvites)
+      .where(and(eq(spaceInvites.id, c.req.param('inviteId')), eq(spaceInvites.spaceId, spaceId)))
+      .get();
+    if (!invite) throw new HttpError(404, 'That invitation was answered or withdrawn');
+    const space = db.select().from(spaces).where(eq(spaces.id, spaceId)).get()!;
+    db.delete(notifications)
+      .where(
+        and(
+          eq(notifications.userId, invite.userId),
+          eq(notifications.kind, 'invite'),
+          like(notifications.data, `%"inviteId":"${invite.id}"%`)
+        )
+      )
+      .run();
+    notify(invite.userId, 'invite', {
+      inviteId: invite.id,
+      spaceId,
+      spaceName: space.name,
+      role: invite.role,
+      from: publicUser(c.var.user).username,
+    });
+    return c.body(null, 204);
   })
   .delete('/spaces/:id/invites/:inviteId', (c) => {
     const spaceId = c.req.param('id');

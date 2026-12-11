@@ -343,6 +343,44 @@ describe('To-do: tasks and lists', () => {
     assert.equal((after.tasks ?? []).length, 0);
   });
 
+  test('settings: what a space shows, notification switches, resending an invitation', async () => {
+    const pia = await signUp('pia');
+    const sol = await signUp('sol');
+    assert.equal(pia.user.emailVerified, false);
+    const team = (await pia.call('POST', '/api/spaces', { name: 'Crew', kind: 'shared' })).body;
+    assert.equal(team.shows, 'both');
+    assert.equal((await pia.call('PATCH', `/api/spaces/${team.id}`, { shows: 'notes' })).body.shows, 'notes');
+    assert.equal((await pia.call('PATCH', `/api/spaces/${team.id}`, { shows: 'calendar' })).status, 422);
+
+    const invite = (await pia.call('POST', `/api/spaces/${team.id}/invites`, { login: 'sol' })).body;
+    const invites = async () =>
+      ((await sol.call('GET', '/api/notifications')).body as { kind: string; readAt: string | null }[]).filter(
+        (n) => n.kind === 'invite'
+      );
+    await sol.call('POST', '/api/notifications/read', {});
+    assert.ok((await invites())[0].readAt);
+    assert.equal((await pia.call('POST', `/api/spaces/${team.id}/invites/${invite.id}/resend`)).status, 204);
+    const again = await invites();
+    assert.deepEqual([again.length, again[0].readAt], [1, null]);
+    // Only the owner can resend.
+    assert.ok(
+      [403, 404].includes((await sol.call('POST', `/api/spaces/${team.id}/invites/${invite.id}/resend`)).status)
+    );
+    await sol.call('POST', `/api/invites/${invite.id}/accept`);
+
+    // With note changes switched off, Pia isn't told.
+    const prefs = (await pia.call('PATCH', '/api/me/prefs', { notify: { noteChanged: false } })).body;
+    assert.equal(prefs.notify.noteChanged, false);
+    const note = (await pia.call('POST', '/api/items', { spaceId: team.id, kind: 'note', title: 'Kit list' })).body;
+    await pia.call('POST', '/api/tasks', { spaceId: team.id, title: 'Pack', links: [`item:${note.id}`] });
+    await sol.call('PATCH', `/api/items/${note.id}`, { notes: 'tent' });
+    const told = ((await pia.call('GET', '/api/notifications')).body as { kind: string }[]).filter(
+      (n) => n.kind === 'noteChanged'
+    );
+    assert.equal(told.length, 0);
+    assert.equal((await pia.call('PATCH', '/api/me/prefs', { notify: { loud: true } })).status, 422);
+  });
+
   test('deleting a list moves its tasks to the inbox', async () => {
     const uma = await signUp('uma');
     const list = (await uma.call('POST', '/api/task-lists', { spaceId: uma.spaceId, title: 'Errands' })).body;

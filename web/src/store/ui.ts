@@ -1,15 +1,36 @@
 import { create } from 'zustand';
 
 export type SpaceSettingsSection = 'general' | 'members' | 'links' | 'danger';
-export type SettingsSection = 'account' | 'spaces' | 'appearance' | 'todo' | 'ai' | 'browser' | 'import' | 'about';
+// Settings is a page (2.9): /s/<space>/settings/<section>.
+export type SettingsSection =
+  | 'profile'
+  | 'security'
+  | 'notifications'
+  | 'spaces'
+  | 'appearance'
+  | 'todo'
+  | 'notes'
+  | 'browser'
+  | 'ai'
+  | 'import'
+  | 'about';
+export const SETTINGS_SECTIONS: SettingsSection[] = [
+  'profile',
+  'security',
+  'notifications',
+  'spaces',
+  'appearance',
+  'todo',
+  'notes',
+  'browser',
+  'ai',
+  'import',
+  'about',
+];
 
 // Which dialogs are open. Kept apart from the data store so opening a dialog never re-renders lists.
 type Ui = {
   editingItemId: string | null;
-  settingsOpen: boolean;
-  settingsTab: SettingsSection;
-  // Phones show the list of sections first; a deep link (or a tap) opens one straight away.
-  settingsDrilled: boolean;
   movingItemIds: string[] | null;
   // "Move to space…": the folders or items being moved to another space (its dialog is open).
   movingToSpace: { folderIds: string[]; itemIds: string[] } | null;
@@ -41,9 +62,6 @@ type Ui = {
 
 export const useUi = create<Ui>(() => ({
   editingItemId: null,
-  settingsOpen: false,
-  settingsTab: 'browser',
-  settingsDrilled: false,
   movingItemIds: null,
   movingToSpace: null,
   mobileNavOpen: false,
@@ -63,18 +81,23 @@ export const useUi = create<Ui>(() => ({
 }));
 
 export const editItem = (id: string | null) => useUi.setState({ editingItemId: id });
-// With a section, settings open on it (on phones too); without one, on the first (phones: the list).
-export const openSettings = (section?: SettingsSection) =>
-  useUi.setState({ settingsOpen: true, settingsTab: section ?? 'account', settingsDrilled: !!section });
-export const closeSettings = () => useUi.setState({ settingsOpen: false });
+// Opens the Settings page on a section (Profile when none is given), in the open space.
+export function openSettings(section: SettingsSection = 'profile') {
+  void Promise.all([import('@/lib/navigation'), import('@/store/store')]).then(([navigation, store]) => {
+    const spaceId = store.useStore.getState().spaceId;
+    if (spaceId) navigation.navigateTo(`/s/${spaceId}/settings/${section}`);
+  });
+}
 export const askMoveItems = (ids: string[] | null) => useUi.setState({ movingItemIds: ids });
 export const askMoveToSpace = (moving: Ui['movingToSpace']) => useUi.setState({ movingToSpace: moving });
 export const setMobileNav = (open: boolean) => useUi.setState({ mobileNavOpen: open });
 export const focusFolderTitle = (id: string | null) => useUi.setState({ focusTitleFolderId: id });
 export const focusItemTitle = (id: string | null) => useUi.setState({ focusTitleItemId: id });
 // Opening starts on the default section; closing leaves it be while the dialog fades out.
-export const openSpaceSettings = (open: boolean) =>
-  useUi.setState(open ? { spaceSettingsOpen: true, spaceSettingsPick: null } : { spaceSettingsOpen: false });
+// The open space's settings live in Settings > Spaces and members.
+export const openSpaceSettings = (open: boolean) => {
+  if (open) openSettings('spaces');
+};
 export const askShareFolder = (folderId: string | null) => useUi.setState({ shareFolderId: folderId });
 export const askSendItem = (itemId: string | null) => useUi.setState({ sendItemId: itemId });
 export const askRunAgain = (folderId: string | null) => useUi.setState({ runAgainFolderId: folderId });

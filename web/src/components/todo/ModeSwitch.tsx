@@ -6,6 +6,7 @@ import { navigateTo } from '@/lib/navigation';
 import { isTodoPlace, parsePlace, todoPath } from '@/lib/places';
 import { cn } from '@/lib/utils';
 import { rememberMode, useMode, type Mode } from '@/store/mode';
+import { useStore } from '@/store/store';
 import { setMobileNav } from '@/store/ui';
 
 // The mode follows the page: To-do pages switch the sidebar to To-do, Notes pages to Notes, and
@@ -21,11 +22,28 @@ export function useRouteMode(): Mode {
   return routeMode ?? mode;
 }
 
+// Which modes this space shows (Settings > Spaces and members), with To-do also needing the
+// feature switched on. At least one is always true.
+export function useSpaceModes(): { todo: boolean; notes: boolean } {
+  const todoOn = useFeature('todo');
+  const shows = useStore((state) => state.spaces.find((space) => space.id === state.spaceId)?.shows ?? 'both');
+  const todo = todoOn && shows !== 'notes';
+  return { todo, notes: shows !== 'todo' || !todo };
+}
+
+// The mode the sidebar shows: the page's, unless this space doesn't show it.
+export function useShownMode(): Mode {
+  const mode = useRouteMode();
+  const modes = useSpaceModes();
+  return !modes.todo ? 'notes' : !modes.notes ? 'todo' : mode;
+}
+
 // To-do and Notes as two tabs on a panel: the chosen tab joins the panel below it, so the pages
 // inside clearly belong to that mode. Switching returns to the last page seen in the other mode.
 // With To-do switched off there is nothing to switch: just the Notes panel.
 export function ModePanel({ spaceId, mode, children }: { spaceId: string; mode: Mode; children: ReactNode }) {
-  const todoOn = useFeature('todo');
+  const modes = useSpaceModes();
+  const todoOn = modes.todo && modes.notes;
   const last = useMode((state) => state.last);
   const go = (next: Mode) => {
     if (next === mode) return;
@@ -34,7 +52,7 @@ export function ModePanel({ spaceId, mode, children }: { spaceId: string; mode: 
     const fallback = next === 'todo' ? todoPath(spaceId) : `/s/${spaceId}`;
     navigateTo(remembered && remembered.startsWith(`/s/${spaceId}/`) ? remembered : fallback);
   };
-  const shown: Mode = todoOn ? mode : 'notes';
+  const shown: Mode = todoOn ? mode : modes.todo ? 'todo' : 'notes';
   const tabs: [Mode, string, typeof ICONS.todo][] = [
     ['todo', 'To-do', ICONS.todo],
     ['notes', 'Notes', ICONS.note],
