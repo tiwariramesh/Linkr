@@ -128,9 +128,9 @@ function Card({
             <span className="text-primary/70 text-4xl font-semibold">{host.slice(0, 1).toUpperCase()}</span>
           </div>
         )}
-        <span className="bg-background/90 absolute bottom-2 left-2 rounded-full px-2 py-0.5 text-[11px] font-medium capitalize shadow-xs">
+        <span className="bg-background/90 absolute bottom-2 left-2 inline-flex h-5 items-center gap-1 rounded-full px-2 text-[11px] leading-none font-medium capitalize shadow-xs">
           {suggestion.type}
-          {suggestion.level && <span className="text-muted-foreground"> · {suggestion.level}</span>}
+          {suggestion.level && <span className="text-muted-foreground">, {suggestion.level}</span>}
         </span>
       </div>
       <div className="flex min-h-0 flex-1 flex-col gap-2 p-4">

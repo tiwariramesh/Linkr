@@ -1,4 +1,5 @@
 import { CornerDownRight, Pencil, SlidersHorizontal } from 'lucide-react';
+import { Pill } from '@/components/ui/badges';
 import { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { cleanAttrs, describeAttrs } from '@/components/editor/blockAttrs';
@@ -64,11 +65,11 @@ function useNoteAttrs(docKey: string): { attrs: BlockAttrs; texts: Map<string, s
 
 function Chips({ pairs }: { pairs: Record<string, string> }) {
   return (
-    <span className="flex flex-wrap gap-1">
+    <span className="flex flex-wrap items-center gap-1">
       {Object.entries(pairs).map(([key, value]) => (
-        <span key={key} className="bg-muted text-muted-foreground rounded px-1.5 py-0.5 text-xs">
+        <Pill key={key} tone="muted" size="sm">
           {value ? `${key}: ${value}` : key}
-        </span>
+        </Pill>
       ))}
     </span>
   );

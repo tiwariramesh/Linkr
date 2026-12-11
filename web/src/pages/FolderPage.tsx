@@ -1,4 +1,5 @@
 import { FolderTabs, FolderTasks, useFolderShow, useFolderTasks } from '@/components/folders/FolderTasks';
+import { Counter } from '@/components/ui/badges';
 import { ArchiveRestore, Eye, LayoutGrid, List, Table2, Undo2 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useParams } from 'react-router';
@@ -231,9 +232,7 @@ function FolderContents() {
             ) : (
               <h2 className="flex items-center gap-2 text-base font-semibold">
                 Items
-                <span className="bg-muted text-muted-foreground rounded-full px-2 py-0.5 text-xs font-medium tabular-nums">
-                  {total}
-                </span>
+                <Counter value={total} muted max={9999} />
               </h2>
             )}
             {total > 0 && show === 'items' && (

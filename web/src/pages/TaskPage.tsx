@@ -47,7 +47,7 @@ export function TaskPage() {
                 task={task}
                 onToggle={() => void toggleTask(task)}
                 disabled={!canEdit}
-                className="mt-2 size-[22px]"
+                className="mt-1 size-[22px]"
               />
               <TitleField key={task.id} task={task} canEdit={canEdit} />
             </div>

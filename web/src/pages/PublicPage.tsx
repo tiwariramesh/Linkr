@@ -1,4 +1,5 @@
 import { CalendarDays, ExternalLink, File as FileIcon, Play } from 'lucide-react';
+import { Pill } from '@/components/ui/badges';
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { useParams } from 'react-router';
 import { LinkContext, type LinkResolver } from '@/components/editor/linkContext';
@@ -196,9 +197,9 @@ export function PublicPage() {
                 <CalendarDays className="size-4" />
                 {folder.sessionDate && formatSessionDate(folder.sessionDate)}
                 {folder.term && (
-                  <span className="bg-muted text-foreground rounded px-1.5 py-0.5 text-xs font-medium">
+                  <Pill tone="muted" className="text-foreground">
                     {folder.term}
-                  </span>
+                  </Pill>
                 )}
               </p>
             )}

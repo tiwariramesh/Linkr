@@ -18,6 +18,7 @@ import {
   PenLine,
   SquareCheck,
 } from 'lucide-react';
+import { Pill } from '@/components/ui/badges';
 import { SPLIT_PANES } from '@/store/workspace';
 import { useState } from 'react';
 import { toast } from 'sonner';
@@ -137,7 +138,7 @@ export function ItemThumb({ item, className }: { item: Item; className?: string 
         </span>
       )}
       {item.kind === 'pdf' && (
-        <span className="absolute top-2 left-2 rounded bg-red-600 px-1.5 py-0.5 text-xs leading-none font-semibold text-white">
+        <span className="absolute top-2 left-2 inline-flex h-5 items-center rounded bg-red-600 px-1.5 text-xs leading-none font-semibold text-white">
           PDF
         </span>
       )}
@@ -149,13 +150,17 @@ export function TagChips({ item, max = 3 }: { item: Item; max?: number }) {
   const tags = useStore(useShallow((state) => item.tagIds.map((id) => state.tags[id]).filter(Boolean)));
   if (tags.length === 0) return null;
   return (
-    <div className="flex flex-wrap gap-1">
+    <div className="flex flex-wrap items-center gap-1">
       {tags.slice(0, max).map((tag) => (
-        <span key={tag.id} className="bg-muted text-muted-foreground rounded-md px-1.5 py-0.5 text-xs leading-4">
+        <Pill key={tag.id} tone="muted" size="sm">
           #{tag.title}
-        </span>
+        </Pill>
       ))}
-      {tags.length > max && <span className="text-muted-foreground text-xs leading-5">+{tags.length - max}</span>}
+      {tags.length > max && (
+        <Pill tone="muted" size="sm">
+          +{tags.length - max}
+        </Pill>
+      )}
     </div>
   );
 }
