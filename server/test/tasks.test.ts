@@ -168,4 +168,16 @@ describe('To-do: tasks and lists', () => {
     const prefs = (await xia.call('PATCH', '/api/me/prefs', { features: { todo: false } })).body;
     assert.equal(prefs.features.todo, false);
   });
+
+  test('planning preferences are saved, merged and checked', async () => {
+    const yan = await signUp('yan');
+    const first = (await yan.call('PATCH', '/api/me/prefs', { todo: { capacity: 300, weekStart: 'sun' } })).body;
+    assert.deepEqual(first.todo, { capacity: 300, weekStart: 'sun' });
+    const second = (await yan.call('PATCH', '/api/me/prefs', { todo: { quick: 10, urgentDays: 3 } })).body;
+    assert.deepEqual(second.todo, { capacity: 300, weekStart: 'sun', quick: 10, urgentDays: 3 });
+    assert.equal((await yan.call('PATCH', '/api/me/prefs', { todo: { capacity: 5 } })).status, 422);
+    assert.equal((await yan.call('PATCH', '/api/me/prefs', { todo: { weekStart: 'fri' } })).status, 422);
+    assert.equal((await yan.call('PATCH', '/api/me/prefs', { todo: { colour: 'red' } })).status, 422);
+    assert.deepEqual((await yan.call('GET', '/api/me/prefs')).body.todo.capacity, 300);
+  });
 });

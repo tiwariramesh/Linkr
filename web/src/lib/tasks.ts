@@ -1,12 +1,8 @@
-import type { Task } from '@/lib/types';
-import { addDays, dayLabel } from '@/lib/task-dates';
+import { addDays, dateOfDay, dayLabel, dayOf } from './task-dates.ts';
+import type { Priority, Task } from './types.ts';
 
-// Which tasks each To-do page shows, and in what order.
-
-// The working day every load meter is measured against, and the longest a quick task can take.
-// (Both become To-do settings in a later phase.)
-export const CAPACITY_MINUTES = 6 * 60;
-export const QUICK_MINUTES = 5;
+// Which tasks each To-do page shows, and in what order. Free of app imports so tests can load it
+// (web/test/tasks.test.ts); the planning numbers come from the person's To-do settings.
 
 export const isOpen = (task: Task) => !task.doneAt;
 
@@ -26,8 +22,6 @@ export function byDue(a: Task, b: Task): number {
   return a.position < b.position ? -1 : a.position > b.position ? 1 : 0;
 }
 
-export const byPosition = (a: Task, b: Task) => (a.position < b.position ? -1 : a.position > b.position ? 1 : 0);
-
 // Most recently done first.
 export const byDone = (a: Task, b: Task) => ((a.doneAt ?? '') < (b.doneAt ?? '') ? 1 : -1);
 
@@ -35,19 +29,25 @@ export type TaskGroup = { id: string; title: string; tasks: Task[]; tone?: 'late
 
 export const plannedMinutes = (tasks: Task[]) => tasks.reduce((sum, task) => sum + (task.estimate ?? 0), 0);
 
-// Done on this calendar day, in the person's own time zone.
-const doneOn = (task: Task, day: string) => {
-  if (!task.doneAt) return false;
-  const date = new Date(task.doneAt);
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}` === day;
-};
+// How full a day is against the working day: room, nearly full, or over.
+export function loadTone(planned: number, capacity: number): 'ok' | 'warn' | 'bad' {
+  if (planned > capacity) return 'bad';
+  if (planned >= capacity * 0.85) return 'warn';
+  return 'ok';
+}
 
-export function todayGroups(all: Task[], day: string): { groups: TaskGroup[]; done: Task[]; due: Task[] } {
+// Done on this calendar day, in the person's own time zone.
+const doneOn = (task: Task, day: string) => !!task.doneAt && dayOf(new Date(task.doneAt)) === day;
+
+export function todayGroups(
+  all: Task[],
+  day: string,
+  quickMinutes: number
+): { groups: TaskGroup[]; done: Task[]; due: Task[] } {
   const open = all.filter(isOpen);
   const overdue = open.filter((task) => task.dueDate && task.dueDate < day).sort(byDue);
   const due = open.filter((task) => task.dueDate === day).sort(byDue);
-  const quick = due.filter((task) => task.estimate !== null && task.estimate <= QUICK_MINUTES && !task.dueTime);
+  const quick = due.filter((task) => task.estimate !== null && task.estimate <= quickMinutes && !task.dueTime);
   const rest = due.filter((task) => !quick.includes(task));
   const groups: TaskGroup[] = [];
   if (overdue.length) groups.push({ id: 'overdue', title: 'Overdue', tasks: overdue, tone: 'late' });
@@ -57,14 +57,14 @@ export function todayGroups(all: Task[], day: string): { groups: TaskGroup[]; do
       title: 'Quick tasks',
       tasks: quick,
       tone: 'quick',
-      note: `${QUICK_MINUTES} min or less`,
+      note: `${quickMinutes} min or less`,
     });
   groups.push({ id: 'today', title: 'Today', tasks: rest });
   const done = all.filter((task) => doneOn(task, day)).sort(byDone);
   return { groups, done, due };
 }
 
-// The next seven days, one group each, with anything overdue first.
+// The next seven days, one group each (the id is the day), with anything overdue first.
 export function upcomingGroups(all: Task[], day: string): TaskGroup[] {
   const open = all.filter(isOpen);
   const groups: TaskGroup[] = [];
@@ -95,3 +95,97 @@ export function isLate(task: Task, day: string, now = new Date()): boolean {
 }
 
 export const PRIORITY_LABEL: Record<number, string> = { 1: 'Urgent', 2: 'High', 3: 'Medium', 4: 'None' };
+
+// ---- Priority matrix ----
+// Urgent: due within `urgentDays` of today (or overdue). Important: priority 1 or 2.
+
+export type Quadrant = 'do' | 'schedule' | 'delegate' | 'later';
+
+export const QUADRANTS: { id: Quadrant; title: string; description: string; important: boolean; urgent: boolean }[] = [
+  { id: 'do', title: 'Do now', description: 'Important and urgent', important: true, urgent: true },
+  { id: 'schedule', title: 'Schedule', description: 'Important, not urgent', important: true, urgent: false },
+  { id: 'delegate', title: 'Delegate', description: 'Urgent, not important', important: false, urgent: true },
+  { id: 'later', title: 'Later', description: 'Neither', important: false, urgent: false },
+];
+
+export const isUrgent = (task: Task, day: string, urgentDays: number) =>
+  !!task.dueDate && task.dueDate <= addDays(day, urgentDays);
+export const isImportant = (task: Task) => task.priority <= 2;
+
+export function quadrantOf(task: Task, day: string, urgentDays: number): Quadrant {
+  const urgent = isUrgent(task, day, urgentDays);
+  if (isImportant(task)) return urgent ? 'do' : 'schedule';
+  return urgent ? 'delegate' : 'later';
+}
+
+// What changes when a task is dragged into another box: only what has to. Made important it
+// becomes P2 (P1 stays P1); made unimportant, P3. Made urgent it is due today; no longer urgent,
+// it moves to the first day past the urgent window (Schedule) or loses its date (Later).
+export function moveToQuadrant(
+  task: Task,
+  target: Quadrant,
+  day: string,
+  urgentDays: number
+): Partial<Pick<Task, 'priority' | 'dueDate' | 'dueTime'>> {
+  const want = QUADRANTS.find((q) => q.id === target)!;
+  const patch: Partial<Pick<Task, 'priority' | 'dueDate' | 'dueTime'>> = {};
+  if (want.important && !isImportant(task)) patch.priority = 2;
+  if (!want.important && isImportant(task)) patch.priority = 3 as Priority;
+  const urgent = isUrgent(task, day, urgentDays);
+  if (want.urgent && !urgent) {
+    patch.dueDate = day;
+    patch.dueTime = null;
+  }
+  if (!want.urgent && urgent) {
+    patch.dueDate = target === 'later' ? null : addDays(day, urgentDays + 1);
+    patch.dueTime = null;
+  }
+  return patch;
+}
+
+// ---- Calendar ----
+
+// The weeks that show a month: whole weeks from the one holding the 1st to the one holding the last
+// day, each starting on Monday or Sunday.
+export function monthWeeks(month: string, weekStart: 'mon' | 'sun'): string[][] {
+  const first = dateOfDay(`${month}-01`);
+  const startDay = weekStart === 'mon' ? 1 : 0;
+  const lead = (first.getDay() - startDay + 7) % 7;
+  let day = addDays(`${month}-01`, -lead);
+  const last = dayOf(new Date(first.getFullYear(), first.getMonth() + 1, 0));
+  const weeks: string[][] = [];
+  while (day <= last) {
+    const week: string[] = [];
+    for (let i = 0; i < 7; i++) {
+      week.push(day);
+      day = addDays(day, 1);
+    }
+    weeks.push(week);
+  }
+  return weeks;
+}
+
+// "2026-12" and the months either side of it.
+export const monthOf = (day: string) => day.slice(0, 7);
+export function shiftMonth(month: string, count: number): string {
+  const [y, m] = month.split('-').map(Number);
+  const date = new Date(y, m - 1 + count, 1);
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+}
+
+// Weekday names in order, starting on the person's first day of the week.
+export function weekdayNames(weekStart: 'mon' | 'sun', style: 'short' | 'long' = 'short'): string[] {
+  // 4 January 2026 was a Sunday.
+  const sunday = new Date(2026, 0, 4);
+  return Array.from({ length: 7 }, (_, i) => {
+    const date = new Date(sunday);
+    date.setDate(4 + i + (weekStart === 'mon' ? 1 : 0));
+    return date.toLocaleDateString(undefined, { weekday: style });
+  });
+}
+
+// The first day of the week holding `day`.
+export function weekStartOf(day: string, weekStart: 'mon' | 'sun'): string {
+  const startDay = weekStart === 'mon' ? 1 : 0;
+  return addDays(day, -((dateOfDay(day).getDay() - startDay + 7) % 7));
+}

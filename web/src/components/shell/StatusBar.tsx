@@ -3,7 +3,8 @@ import { api } from '@/lib/api';
 import { ICONS, ICON_STROKE, type IconName } from '@/lib/icons';
 import { docKeyOf, type Place } from '@/lib/places';
 import { durationLabel, today } from '@/lib/task-dates';
-import { CAPACITY_MINUTES, plannedMinutes } from '@/lib/tasks';
+import { loadTone, plannedMinutes } from '@/lib/tasks';
+import { useTodoPrefs } from '@/lib/features';
 import { itemsInFolder } from '@/lib/tree';
 import { cn } from '@/lib/utils';
 import { usePageInfo } from '@/components/workspace/BrowserBar';
@@ -210,6 +211,7 @@ function Uploads() {
 
 // To-do pages: what is due and how full the day is, or the open task's place.
 function TodoStatus({ place }: { place: Extract<Place, { kind: 'todo' | 'taskList' | 'task' }> }) {
+  const { capacity } = useTodoPrefs();
   const tasks = useStore((state) => state.tasks);
   const lists = useStore((state) => state.taskLists);
   const day = today();
@@ -237,10 +239,10 @@ function TodoStatus({ place }: { place: Extract<Place, { kind: 'todo' | 'taskLis
           <Fact icon="todo">{due.length} due today</Fact>
           <Fact
             icon="clock"
-            tone={planned > CAPACITY_MINUTES ? 'bad' : planned >= CAPACITY_MINUTES * 0.85 ? 'warn' : undefined}
+            tone={loadTone(planned, capacity) === 'ok' ? undefined : loadTone(planned, capacity)}
             title="Estimated time of today's open tasks, against the working day"
           >
-            {planned ? durationLabel(planned) : '0m'} of {durationLabel(CAPACITY_MINUTES)}
+            {planned ? durationLabel(planned) : '0m'} of {durationLabel(capacity)}
           </Fact>
         </>
       )}

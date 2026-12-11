@@ -2,6 +2,7 @@ import { confirmAction } from '@/components/ConfirmHost';
 import {
   ArrowDownUp,
   Info,
+  ListTodo,
   LogOut,
   Monitor,
   Moon,
@@ -17,6 +18,7 @@ import { navigateTo } from '@/lib/navigation';
 import { toast } from 'sonner';
 import { AiSettingsTab } from '@/components/ai/AiSettingsTab';
 import { NotesImport } from '@/components/settings/NotesImport';
+import { TodoSettings } from '@/components/settings/TodoSettings';
 import { SettingsDialogShell, SettingsGroup, SettingsRow, type SectionDef } from '@/components/settings/SettingsLayout';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -434,6 +436,12 @@ const SECTIONS: SectionDef<SettingsSection>[] = [
     icon: Palette,
   },
   {
+    id: 'todo',
+    label: 'To-do',
+    description: 'Your working day, the week’s first day, quick tasks and what counts as urgent.',
+    icon: ListTodo,
+  },
+  {
     id: 'ai',
     label: 'AI',
     description: 'Summaries, questions and writing help, with the AI provider you choose.',
@@ -457,6 +465,7 @@ const SECTIONS: SectionDef<SettingsSection>[] = [
 const CONTENT: Record<SettingsSection, () => ReactNode> = {
   account: () => <AccountSection />,
   appearance: () => <AppearanceSection />,
+  todo: () => <TodoSettings />,
   ai: () => <AiSettingsTab />,
   browser: () => <BrowserSection />,
   import: () => <ImportSection />,

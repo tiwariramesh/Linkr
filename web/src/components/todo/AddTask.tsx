@@ -1,5 +1,5 @@
 import { CornerDownLeft } from 'lucide-react';
-import { forwardRef, useImperativeHandle, useMemo, useRef, useState, type ReactNode } from 'react';
+import { forwardRef, useId, useImperativeHandle, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { DueMeta, EstimateMeta, ListMeta, PriorityMeta } from '@/components/todo/TaskParts';
 import { ICONS } from '@/lib/icons';
@@ -24,8 +24,17 @@ export type AddTaskHandle = { focus: () => void };
 
 export const AddTask = forwardRef<
   AddTaskHandle,
-  { defaults?: { dueDate?: string | null; listId?: string | null }; placeholder?: string }
->(function AddTask({ defaults = {}, placeholder = 'Add a task' }, ref) {
+  {
+    defaults?: { dueDate?: string | null; listId?: string | null };
+    placeholder?: string;
+    // A one-line box without the hint row, for board columns and calendar days.
+    compact?: boolean;
+    autoFocus?: boolean;
+    // Escape on an empty box (to close what it sits in).
+    onClose?: () => void;
+  }
+>(function AddTask({ defaults = {}, placeholder = 'Add a task', compact = false, autoFocus, onClose }, ref) {
+  const hintId = useId();
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const input = useRef<HTMLInputElement>(null);
@@ -83,14 +92,22 @@ export const AddTask = forwardRef<
   const understood = text.trim() && (parsed.tokens.length > 0 || defaults.dueDate || defaults.listId);
 
   return (
-    <div className="bg-card focus-within:border-ring/60 focus-within:ring-ring/20 rounded-xl border shadow-xs transition-[border-color,box-shadow] duration-(--duration-fast) focus-within:ring-3">
-      <div className="flex items-center gap-3 px-3">
-        <ICONS.plus className="text-primary size-[18px] shrink-0" strokeWidth={2} />
+    <div
+      className={cn(
+        'bg-card focus-within:border-ring/60 focus-within:ring-ring/20 border shadow-xs transition-[border-color,box-shadow] duration-(--duration-fast) focus-within:ring-3',
+        compact ? 'rounded-lg' : 'rounded-xl'
+      )}
+    >
+      <div className={cn('flex items-center', compact ? 'gap-2 px-2' : 'gap-3 px-3')}>
+        <ICONS.plus className={cn('text-primary shrink-0', compact ? 'size-4' : 'size-[18px]')} strokeWidth={2} />
         <div className="relative min-w-0 flex-1">
           <div
             ref={mirror}
             aria-hidden
-            className="pointer-events-none absolute inset-0 overflow-hidden py-3 text-sm leading-5 whitespace-pre text-transparent"
+            className={cn(
+              'pointer-events-none absolute inset-0 overflow-hidden text-sm leading-5 whitespace-pre text-transparent',
+              compact ? 'py-1.5' : 'py-3'
+            )}
           >
             {pieces}
           </div>
@@ -109,38 +126,47 @@ export const AddTask = forwardRef<
               } else if (event.key === 'Escape' && text) {
                 event.stopPropagation();
                 setText('');
+              } else if (event.key === 'Escape' && onClose) {
+                event.stopPropagation();
+                onClose();
               }
             }}
             placeholder={placeholder}
             aria-label="New task"
-            aria-describedby="add-task-hint"
-            className="placeholder:text-muted-foreground relative w-full bg-transparent py-3 text-sm leading-5 outline-none"
+            aria-describedby={compact ? undefined : hintId}
+            autoFocus={autoFocus}
+            className={cn(
+              'placeholder:text-muted-foreground relative w-full bg-transparent text-sm leading-5 outline-none',
+              compact ? 'py-1.5' : 'py-3'
+            )}
           />
         </div>
-        {text.trim() && (
+        {text.trim() && !compact && (
           <kbd className="text-muted-foreground hidden shrink-0 items-center gap-1 text-xs sm:flex">
             <CornerDownLeft className="size-3.5" /> Add
           </kbd>
         )}
       </div>
-      <div
-        id="add-task-hint"
-        className="text-muted-foreground flex min-h-9 flex-wrap items-center gap-x-3.5 gap-y-1 border-t px-3 py-1.5 text-xs"
-      >
-        {understood ? (
-          <>
-            <DueMeta task={preview} day={day} late={false} />
-            <PriorityMeta priority={preview.priority} />
-            <EstimateMeta minutes={preview.estimate} />
-            <ListMeta list={list} />
-          </>
-        ) : (
-          <span>
-            Try <span className="text-foreground">tomorrow 9:30</span>, <span className="text-foreground">p1</span>,{' '}
-            <span className="text-foreground">15m</span> or <span className="text-foreground">#list</span>
-          </span>
-        )}
-      </div>
+      {!compact && (
+        <div
+          id={hintId}
+          className="text-muted-foreground flex min-h-9 flex-wrap items-center gap-x-3.5 gap-y-1 border-t px-3 py-1.5 text-xs"
+        >
+          {understood ? (
+            <>
+              <DueMeta task={preview} day={day} late={false} />
+              <PriorityMeta priority={preview.priority} />
+              <EstimateMeta minutes={preview.estimate} />
+              <ListMeta list={list} />
+            </>
+          ) : (
+            <span>
+              Try <span className="text-foreground">tomorrow 9:30</span>, <span className="text-foreground">p1</span>,{' '}
+              <span className="text-foreground">15m</span> or <span className="text-foreground">#list</span>
+            </span>
+          )}
+        </div>
+      )}
     </div>
   );
 });

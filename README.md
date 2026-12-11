@@ -35,7 +35,9 @@ Linkr runs on a server you control and opens in a web browser on your computer, 
 
 - Switch the sidebar between **To-do** and **Notes**. To-do has Today, Next 7 days, All tasks, an Inbox, and lists of your own with colours.
 - Add a task the way you would say it: `Send the slides tomorrow 9:30 p1 15m #week 3` picks out the day, time, priority, estimate and list as you type.
-- Today shows overdue tasks first, then quick tasks, then the rest, with the day's planned time against a six-hour working day. Open a task to write notes and change its details.
+- Today shows overdue tasks first, then quick tasks, then the rest, with the day's planned time against your working day. Open a task to write notes and change its details.
+- See the same tasks other ways: Next 7 days as a **board** of day columns, a **priority matrix** (urgent and important), a month **calendar** with the dated sessions from Notes, and All tasks as a **table** with filters and bulk actions. Drag a task to another day or box to reschedule or reprioritise it.
+- Set your working day, the first day of the week, what counts as a quick task and how soon "urgent" begins in **Settings → To-do**.
 - Tasks sync live like everything else, and members of a Shared space share its lists. Switch To-do off in **Settings → Appearance** if you don't use it.
 
 ### Work in a focused workspace
@@ -117,32 +119,32 @@ The extension uses a separate key for each browser; your Linkr password is not s
 
 Enable AI in **Settings → AI** and choose a provider:
 
-| Provider | What you need |
-| --- | --- |
-| Claude | An API key from [Anthropic Console](https://console.anthropic.com/settings/keys) |
-| OpenAI | An API key from [OpenAI](https://platform.openai.com/api-keys) |
-| OpenRouter | A key from [OpenRouter](https://openrouter.ai/keys) |
-| Ollama | [Ollama](https://ollama.com) running with a model available, such as `ollama pull llama3.2` |
+| Provider   | What you need                                                                               |
+| ---------- | ------------------------------------------------------------------------------------------- |
+| Claude     | An API key from [Anthropic Console](https://console.anthropic.com/settings/keys)            |
+| OpenAI     | An API key from [OpenAI](https://platform.openai.com/api-keys)                              |
+| OpenRouter | A key from [OpenRouter](https://openrouter.ai/keys)                                         |
+| Ollama     | [Ollama](https://ollama.com) running with a model available, such as `ollama pull llama3.2` |
 
 Choose a model and use **Check it works**. Provider keys are encrypted with the server's authentication secret and are not sent back to the browser. When you use an AI action, Linkr sends the relevant content and request to your chosen provider. With Ollama, processing can stay on the machine running the model.
 
 ## Keyboard shortcuts
 
-| Shortcut | Action |
-| --- | --- |
-| **Ctrl+K** | Search, navigate or run a command |
-| **Ctrl+.** | Toggle full-screen reading |
-| **Ctrl+\\** | Expand or collapse the sidebar |
-| **Ctrl+Shift+\\** | Hide or show the sidebar |
-| **Alt+W** | Close the current Linkr tab |
-| **Alt+1–8**, **Alt+9** | Switch to a tab |
-| **Alt+[**, **Alt+]** | Switch to the previous or next tab |
-| **Alt+\\** | Open a second pane or close it |
-| **Alt+M** | Switch between Viewing and Editing |
-| **←**, **→** | Move to the previous or next item in a folder |
-| **/** | Search the current folder; open the block menu in a note |
-| **Q** or **N** on a To-do page | Go to the add-task box |
-| **@** or **`[[`** in a note | Link to a note, item, folder or block |
+| Shortcut                       | Action                                                   |
+| ------------------------------ | -------------------------------------------------------- |
+| **Ctrl+K**                     | Search, navigate or run a command                        |
+| **Ctrl+.**                     | Toggle full-screen reading                               |
+| **Ctrl+\\**                    | Expand or collapse the sidebar                           |
+| **Ctrl+Shift+\\**              | Hide or show the sidebar                                 |
+| **Alt+W**                      | Close the current Linkr tab                              |
+| **Alt+1–8**, **Alt+9**         | Switch to a tab                                          |
+| **Alt+[**, **Alt+]**           | Switch to the previous or next tab                       |
+| **Alt+\\**                     | Open a second pane or close it                           |
+| **Alt+M**                      | Switch between Viewing and Editing                       |
+| **←**, **→**                   | Move to the previous or next item in a folder            |
+| **/**                          | Search the current folder; open the block menu in a note |
+| **Q** or **N** on a To-do page | Go to the add-task box                                   |
+| **@** or **`[[`** in a note    | Link to a note, item, folder or block                    |
 
 Ctrl-click or middle-click opens a page in a new tab; Alt-click opens it beside the current page. Shortcuts can depend on your browser or operating system.
 

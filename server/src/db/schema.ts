@@ -614,4 +614,6 @@ export type UserPrefs = {
   features?: Partial<Record<string, boolean>>;
   // Per kind of text file (md, txt, docx): 'file', 'copy' or 'beside' (see lib/prefs.ts).
   docChoice?: Partial<Record<string, string>>;
+  // To-do planning choices (see lib/prefs.ts).
+  todo?: Partial<{ capacity: number; weekStart: string; quick: number; urgentDays: number }>;
 };

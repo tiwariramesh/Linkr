@@ -190,3 +190,35 @@ function withoutKey<T>(map: Record<string, T>, id: string) {
   delete next[id];
   return next;
 }
+
+// ---- Several at once (the table's bulk actions) ----
+
+export async function updateTasks(ids: string[], patch: TaskPatch) {
+  await Promise.all(ids.map((id) => updateTask(id, patch)));
+}
+
+export async function deleteTasks(ids: string[]) {
+  const { tasks } = get();
+  const before = ids.map((id) => tasks[id]).filter(Boolean);
+  if (!before.length) return;
+  set((state) => {
+    const next = { ...state.tasks };
+    for (const task of before) delete next[task.id];
+    return { tasks: next };
+  });
+  const results = await Promise.all(
+    before.map((task) =>
+      save(
+        [task.id],
+        () => api.delete(`/tasks/${task.id}`).then(() => true),
+        () => set((state) => ({ tasks: { ...state.tasks, [task.id]: task } }))
+      )
+    )
+  );
+  const gone = before.filter((_, index) => results[index]);
+  if (gone.length) {
+    toast(gone.length === 1 ? 'Task deleted' : `${gone.length} tasks deleted`, {
+      action: { label: 'Undo', onClick: () => gone.forEach((task) => void restoreTask(task)) },
+    });
+  }
+}

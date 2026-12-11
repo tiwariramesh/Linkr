@@ -250,6 +250,27 @@ export function CommandPalette() {
       run: () => navigateTo(`${base}/todo/all`),
     },
     {
+      id: 'todo-calendar',
+      label: 'To-do: Calendar',
+      keywords: 'tasks month schedule',
+      icon: <ICONS.today strokeWidth={ICON_STROKE} />,
+      run: () => navigateTo(`${base}/todo/calendar`),
+    },
+    {
+      id: 'todo-matrix',
+      label: 'To-do: Priority matrix',
+      keywords: 'tasks eisenhower urgent important',
+      icon: <ICONS.matrix strokeWidth={ICON_STROKE} />,
+      run: () => navigateTo(`${base}/todo/matrix`),
+    },
+    {
+      id: 'todo-board',
+      label: 'To-do: Board',
+      keywords: 'tasks week columns kanban',
+      icon: <ICONS.board strokeWidth={ICON_STROKE} />,
+      run: () => navigateTo(`${base}/todo/upcoming?as=board`),
+    },
+    {
       id: 'graph',
       label: 'Open the graph',
       keywords: 'links map network notes',
@@ -358,7 +379,7 @@ export function CommandPalette() {
   const off = [
     ...(graphOn ? [] : ['graph']),
     ...(dailyNotesOn ? [] : ['today']),
-    ...(todoOn ? [] : ['todo-today', 'todo-upcoming', 'todo-all']),
+    ...(todoOn ? [] : ['todo-today', 'todo-upcoming', 'todo-all', 'todo-calendar', 'todo-matrix', 'todo-board']),
   ];
   const shown = actions.filter((action) => !off.includes(action.id));
   const allowed = canEdit

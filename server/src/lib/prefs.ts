@@ -12,7 +12,22 @@ export const FEATURE_NAMES = ['dashboard', 'graph', 'dailyNotes', 'todo'] as con
 export const DOC_FORMATS = ['md', 'txt', 'docx'] as const;
 export const DOC_CHOICES = ['file', 'copy', 'beside'] as const;
 
+// To-do planning (2.4): the working day loads are measured against (minutes), the first day of the
+// week, the longest a quick task takes (minutes), and how many days ahead counts as urgent.
+export const todoPrefsSchema = z.strictObject({
+  capacity: z
+    .number()
+    .int()
+    .min(30)
+    .max(24 * 60),
+  weekStart: z.enum(['mon', 'sun']),
+  quick: z.number().int().min(1).max(60),
+  urgentDays: z.number().int().min(0).max(14),
+});
+export type TodoPrefs = z.infer<typeof todoPrefsSchema>;
+
 export const prefsPatchSchema = z.strictObject({
+  todo: todoPrefsSchema.partial().optional(),
   features: z.partialRecord(z.enum(FEATURE_NAMES), z.boolean()).optional(),
   // null forgets the choice for that kind of file.
   docChoice: z.partialRecord(z.enum(DOC_FORMATS), z.enum(DOC_CHOICES).nullable()).optional(),
@@ -31,8 +46,18 @@ export function loadPrefs(userId: string): UserPrefs {
     const value = row?.prefs.docChoice?.[format];
     if (value && (DOC_CHOICES as readonly string[]).includes(value)) docChoice[format] = value;
   }
+  // Only stored values that are still valid; the app's defaults fill in the rest.
+  const todo: Partial<TodoPrefs> = {};
+  for (const [key, value] of Object.entries(row?.prefs.todo ?? {})) {
+    const field = todoPrefsSchema.shape[key as keyof TodoPrefs];
+    if (field?.safeParse(value).success) (todo as Record<string, unknown>)[key] = value;
+  }
   // Left out until something is remembered.
-  return Object.keys(docChoice).length ? { features, docChoice } : { features };
+  return {
+    features,
+    ...(Object.keys(docChoice).length ? { docChoice } : {}),
+    ...(Object.keys(todo).length ? { todo } : {}),
+  };
 }
 
 export function savePrefs(userId: string, patch: z.infer<typeof prefsPatchSchema>): UserPrefs {
@@ -45,6 +70,7 @@ export function savePrefs(userId: string, patch: z.infer<typeof prefsPatchSchema
   const next: UserPrefs = {
     features: { ...current.features, ...patch.features },
     ...(Object.keys(docChoice).length ? { docChoice } : {}),
+    ...(current.todo || patch.todo ? { todo: { ...current.todo, ...patch.todo } } : {}),
   };
   const updatedAt = nowIso();
   db.insert(userPrefs)

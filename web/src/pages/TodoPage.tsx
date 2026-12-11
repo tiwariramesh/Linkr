@@ -4,8 +4,13 @@ import { useParams } from 'react-router';
 import { useShallow } from 'zustand/react/shallow';
 import { confirmAction } from '@/components/ConfirmHost';
 import { AddTask, type AddTaskHandle } from '@/components/todo/AddTask';
+import { TaskBoard } from '@/components/todo/TaskBoard';
+import { monthTitle, MonthButtons, TaskCalendar, useCalendarMonth } from '@/components/todo/TaskCalendar';
+import { TaskMatrix } from '@/components/todo/TaskMatrix';
 import { ListSwatch, LoadMeter } from '@/components/todo/TaskParts';
 import { TaskRow } from '@/components/todo/TaskRow';
+import { TaskTable } from '@/components/todo/TaskTable';
+import { TodoHeader, TodoShell, useShownAs, useToday, ViewSwitch } from '@/components/todo/TodoShell';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -16,13 +21,14 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { COLORS } from '@/lib/colors';
+import { useTodoPrefs } from '@/lib/features';
 import { ICONS, ICON_STROKE } from '@/lib/icons';
 import { navigateTo } from '@/lib/navigation';
 import { todoPath, type TodoView } from '@/lib/places';
-import { durationLabel, today } from '@/lib/task-dates';
+import { durationLabel } from '@/lib/task-dates';
 import {
+  byDone,
   byDue,
-  CAPACITY_MINUTES,
   isOpen,
   listTasks,
   plannedMinutes,
@@ -35,35 +41,86 @@ import { cn } from '@/lib/utils';
 import { useCanEdit, useStore } from '@/store/store';
 import { deleteTaskList, updateTaskList } from '@/store/tasks';
 
-// To-do's pages: Today, Next 7 days, All tasks, the inbox, and each list. They share one layout:
-// a header, the add box, then the tasks in groups.
+// To-do's pages: Today, Next 7 days (as a list or a board), All tasks (as a list or a table), the
+// inbox, each list, the priority matrix and the calendar. They share one frame: a header, the add
+// box, then the tasks.
 
-// The calendar day, kept current if the page stays open past midnight.
-function useToday() {
-  const [day, setDay] = useState(today);
-  useEffect(() => {
-    const timer = window.setInterval(() => setDay((current) => (current === today() ? current : today())), 60_000);
-    return () => window.clearInterval(timer);
-  }, []);
-  return day;
-}
+const icon = (name: 'sun' | 'upcoming' | 'allTasks' | 'inbox' | 'today' | 'flag') => {
+  const Icon = ICONS[name];
+  return <Icon className="text-primary size-5" strokeWidth={ICON_STROKE} />;
+};
 
 export function TodoPage() {
-  const { spaceId, view: viewParam, listId } = useParams();
+  const { view: viewParam, listId } = useParams();
   const view: TodoView | 'list' = listId ? 'list' : ((viewParam as TodoView | undefined) ?? 'today');
+  if (view === 'calendar') return <CalendarView />;
+  if (view === 'matrix') return <MatrixView />;
+  return <TasksView key={view === 'list' ? listId : view} view={view} />;
+}
+
+function CalendarView() {
+  const day = useToday();
+  const [month, setMonth] = useCalendarMonth(day);
+  const count = useStore(
+    (state) => Object.values(state.tasks).filter((task) => isOpen(task) && task.dueDate?.startsWith(month)).length
+  );
+  return (
+    <TodoShell wide>
+      <TodoHeader
+        icon={icon('today')}
+        title={monthTitle(month)}
+        sub={count === 1 ? '1 open task this month' : `${count} open tasks this month`}
+      >
+        <MonthButtons month={month} day={day} onMonth={setMonth} />
+      </TodoHeader>
+      <TaskCalendar day={day} month={month} />
+    </TodoShell>
+  );
+}
+
+function MatrixView() {
+  const day = useToday();
+  const [listFilter, setListFilter] = useState('all');
+  return (
+    <TodoShell wide>
+      <TodoHeader
+        icon={icon('flag')}
+        title="Priority matrix"
+        sub="Drag a task to another box to change its priority and due date."
+      />
+      <TaskMatrix day={day} listFilter={listFilter} onListFilter={setListFilter} />
+    </TodoShell>
+  );
+}
+
+const UPCOMING_AS = ['list', 'board'] as const;
+const ALL_AS = ['list', 'table'] as const;
+
+function TasksView({ view }: { view: Exclude<TodoView, 'calendar' | 'matrix'> | 'list' }) {
+  const { spaceId, listId } = useParams();
   const day = useToday();
   const canEdit = useCanEdit();
+  const { capacity, quick } = useTodoPrefs();
   const tasks = useStore(useShallow((state) => Object.values(state.tasks)));
   const list = useStore((state) => (listId ? state.taskLists[listId] : undefined));
   const loading = useStore((state) => state.loading);
   const [showDone, setShowDone] = useState(false);
+  const [upcomingAs, setUpcomingAs] = useShownAs(UPCOMING_AS, 'list');
+  const [allAs, setAllAs] = useShownAs(ALL_AS, 'list');
+  const board = view === 'upcoming' && upcomingAs === 'board';
+  const table = view === 'all' && allAs === 'table';
   const add = useRef<AddTaskHandle>(null);
 
   // "q" (or "n") anywhere on the page goes to the add box, like the mockups' quick add.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement;
-      if (event.metaKey || event.ctrlKey || event.altKey || target.closest('input, textarea, [contenteditable="true"]'))
+      if (
+        event.metaKey ||
+        event.ctrlKey ||
+        event.altKey ||
+        target.closest('input, textarea, select, [contenteditable="true"]')
+      )
         return;
       if ((event.key === 'q' || event.key === 'n') && canEdit) {
         event.preventDefault();
@@ -76,7 +133,7 @@ export function TodoPage() {
 
   const page = useMemo(() => {
     if (view === 'today') {
-      const { groups, done, due } = todayGroups(tasks, day);
+      const { groups, done, due } = todayGroups(tasks, day, quick);
       return { groups, done, planned: plannedMinutes(due) };
     }
     if (view === 'upcoming') return { groups: upcomingGroups(tasks, day), done: [] as Task[] };
@@ -86,22 +143,19 @@ export function TodoPage() {
         { id: 'inbox', title: 'Inbox', tasks: listTasks(tasks, null).open },
         ...lists.map((l) => ({ id: l.id, title: l.title, tasks: listTasks(tasks, l.id).open })),
       ].filter((group) => group.tasks.length);
-      return {
-        groups,
-        done: tasks.filter((t) => !isOpen(t)).sort((a, b) => ((a.doneAt ?? '') < (b.doneAt ?? '') ? 1 : -1)),
-      };
+      return { groups, done: tasks.filter((t) => !isOpen(t)).sort(byDone) };
     }
     const { open, done } = listTasks(tasks, view === 'inbox' ? null : (listId ?? null));
     return { groups: [{ id: 'open', title: '', tasks: open }], done };
-  }, [tasks, view, day, listId]);
+  }, [tasks, view, day, listId, quick]);
 
   if (view === 'list' && !list) {
     return (
-      <Shell>
+      <TodoShell>
         <p className="text-muted-foreground py-12 text-center text-sm">
           {loading ? 'Loading…' : 'This list was deleted, or is in another space.'}
         </p>
-      </Shell>
+      </TodoShell>
     );
   }
 
@@ -110,23 +164,17 @@ export function TodoPage() {
     today: {
       title: 'Today',
       sub: new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' }),
-      icon: <ICONS.sun className="text-primary size-5" strokeWidth={ICON_STROKE} />,
+      icon: icon('sun'),
     },
     upcoming: {
       title: 'Next 7 days',
-      sub: 'What is coming up, a day at a time.',
-      icon: <ICONS.upcoming className="text-primary size-5" strokeWidth={ICON_STROKE} />,
+      sub: `${openCount === 1 ? '1 task' : `${openCount} tasks`}, ${durationLabel(
+        plannedMinutes(page.groups.flatMap((g) => g.tasks))
+      )} planned`.replace(', 0 min planned', ''),
+      icon: icon('upcoming'),
     },
-    all: {
-      title: 'All tasks',
-      sub: 'Every open task in this space, by list.',
-      icon: <ICONS.allTasks className="text-primary size-5" strokeWidth={ICON_STROKE} />,
-    },
-    inbox: {
-      title: 'Inbox',
-      sub: 'Tasks not in a list yet.',
-      icon: <ICONS.inbox className="text-primary size-5" strokeWidth={ICON_STROKE} />,
-    },
+    all: { title: 'All tasks', sub: 'Every open task in this space, by list.', icon: icon('allTasks') },
+    inbox: { title: 'Inbox', sub: 'Tasks not in a list yet.', icon: icon('inbox') },
     list: {
       title: list?.title ?? '',
       sub: `${openCount === 1 ? '1 open task' : `${openCount} open tasks`}`,
@@ -137,33 +185,50 @@ export function TodoPage() {
   const emptyText =
     view === 'today'
       ? 'Nothing due today. Add a task, or pick one from Next 7 days.'
-      : view === 'upcoming'
-        ? 'Nothing planned for the week ahead.'
-        : view === 'all'
-          ? 'No open tasks. Add one above.'
-          : 'No open tasks here. Add one above.';
+      : view === 'all'
+        ? 'No open tasks. Add one above.'
+        : 'No open tasks here. Add one above.';
 
   return (
-    <Shell>
-      <header className="flex flex-wrap items-end gap-x-6 gap-y-4">
-        <div className="min-w-60 flex-1">
-          <div className="flex items-center gap-2.5">
-            <span className="flex size-6 items-center justify-center">{head.icon}</span>
-            {view === 'list' && list && canEdit ? (
-              <>
-                <ListTitle key={list.id} listId={list.id} />
-                <ListMenu listId={list.id} spaceId={spaceId!} />
-              </>
-            ) : (
-              <h1 className="text-2xl font-semibold tracking-tight">{head.title}</h1>
-            )}
-          </div>
-          <p className="text-muted-foreground mt-1 text-sm">{head.sub}</p>
-        </div>
-        {view === 'today' && 'planned' in page && <LoadMeter planned={page.planned ?? 0} capacity={CAPACITY_MINUTES} />}
-      </header>
+    <TodoShell wide={board || table}>
+      <TodoHeader
+        icon={head.icon}
+        title={
+          view === 'list' && list && canEdit ? (
+            <>
+              <ListTitle key={list.id} listId={list.id} />
+              <ListMenu listId={list.id} spaceId={spaceId!} />
+            </>
+          ) : (
+            head.title
+          )
+        }
+        sub={head.sub}
+      >
+        {view === 'today' && 'planned' in page && <LoadMeter planned={page.planned ?? 0} capacity={capacity} />}
+        {view === 'upcoming' && (
+          <ViewSwitch
+            value={upcomingAs}
+            onChange={setUpcomingAs}
+            options={[
+              { id: 'list', label: 'List', icon: <ICONS.allTasks strokeWidth={ICON_STROKE} /> },
+              { id: 'board', label: 'Board', icon: <ICONS.board strokeWidth={ICON_STROKE} /> },
+            ]}
+          />
+        )}
+        {view === 'all' && (
+          <ViewSwitch
+            value={allAs}
+            onChange={setAllAs}
+            options={[
+              { id: 'list', label: 'List', icon: <ICONS.allTasks strokeWidth={ICON_STROKE} /> },
+              { id: 'table', label: 'Table', icon: <ICONS.table strokeWidth={ICON_STROKE} /> },
+            ]}
+          />
+        )}
+      </TodoHeader>
 
-      {canEdit && (
+      {canEdit && !board && (
         <AddTask
           ref={add}
           defaults={{
@@ -176,51 +241,51 @@ export function TodoPage() {
         />
       )}
 
-      <div className="flex flex-col gap-6">
-        {page.groups.map((group) =>
-          view === 'upcoming' || group.tasks.length || group.id === 'today' || group.id === 'open' ? (
-            <Group key={group.id} group={group} day={day} view={view} showTitle={!!group.title} />
-          ) : null
-        )}
-        {openCount === 0 && view !== 'upcoming' && (
-          <p className="text-muted-foreground -mt-4 rounded-xl border border-dashed px-6 py-10 text-center text-sm">
-            {emptyText}
-          </p>
-        )}
-      </div>
+      {board ? (
+        <TaskBoard groups={page.groups} day={day} />
+      ) : table ? (
+        <TaskTable day={day} />
+      ) : (
+        <>
+          <div className="flex flex-col gap-6">
+            {page.groups.map((group) =>
+              view === 'upcoming' || group.tasks.length || group.id === 'today' || group.id === 'open' ? (
+                <Group key={group.id} group={group} day={day} view={view} showTitle={!!group.title} />
+              ) : null
+            )}
+            {openCount === 0 && view !== 'upcoming' && (
+              <p className="text-muted-foreground -mt-4 rounded-xl border border-dashed px-6 py-10 text-center text-sm">
+                {emptyText}
+              </p>
+            )}
+          </div>
 
-      {page.done.length > 0 && (
-        <section>
-          <button
-            type="button"
-            onClick={() => setShowDone(!showDone)}
-            aria-expanded={showDone}
-            className="text-muted-foreground hover:text-foreground flex items-center gap-1.5 text-sm font-medium"
-          >
-            <ChevronRight
-              className={cn('size-4 transition-transform duration-(--duration-fast)', showDone && 'rotate-90')}
-            />
-            {view === 'today' ? 'Done today' : 'Completed'}
-            <span className="tabular-nums">{page.done.length}</span>
-          </button>
-          {showDone && (
-            <div className="mt-2 flex flex-col">
-              {page.done.slice(0, 200).map((task) => (
-                <TaskRow key={task.id} task={task} day={day} showList={view !== 'list'} />
-              ))}
-            </div>
+          {page.done.length > 0 && (
+            <section>
+              <button
+                type="button"
+                onClick={() => setShowDone(!showDone)}
+                aria-expanded={showDone}
+                className="text-muted-foreground hover:text-foreground flex items-center gap-1.5 text-sm font-medium"
+              >
+                <ChevronRight
+                  className={cn('size-4 transition-transform duration-(--duration-fast)', showDone && 'rotate-90')}
+                />
+                {view === 'today' ? 'Done today' : 'Completed'}
+                <span className="tabular-nums">{page.done.length}</span>
+              </button>
+              {showDone && (
+                <div className="mt-2 flex flex-col">
+                  {page.done.slice(0, 200).map((task) => (
+                    <TaskRow key={task.id} task={task} day={day} showList={view !== 'list'} />
+                  ))}
+                </div>
+              )}
+            </section>
           )}
-        </section>
+        </>
       )}
-    </Shell>
-  );
-}
-
-function Shell({ children }: { children: ReactNode }) {
-  return (
-    <div className="min-h-0 flex-1 overflow-y-auto">
-      <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-4 pb-16 sm:p-8">{children}</div>
-    </div>
+    </TodoShell>
   );
 }
 
@@ -235,6 +300,7 @@ function Group({
   view: TodoView | 'list';
   showTitle: boolean;
 }) {
+  const { capacity } = useTodoPrefs();
   const planned = plannedMinutes(group.tasks);
   const sorted = view === 'all' ? [...group.tasks].sort(byDue) : group.tasks;
   return (
@@ -251,9 +317,7 @@ function Group({
             <span
               className={cn(
                 'text-xs tabular-nums',
-                view === 'upcoming' && planned > CAPACITY_MINUTES
-                  ? 'text-red-600 dark:text-red-400'
-                  : 'text-muted-foreground'
+                view === 'upcoming' && planned > capacity ? 'text-red-600 dark:text-red-400' : 'text-muted-foreground'
               )}
               title="Estimated time"
             >

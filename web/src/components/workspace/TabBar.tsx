@@ -54,6 +54,8 @@ export function useTabInfo(path: string): { title: string; icon: ReactNode; deta
         upcoming: ['Next 7 days', 'upcoming'],
         all: ['All tasks', 'allTasks'],
         inbox: ['Inbox', 'inbox'],
+        calendar: ['Calendar', 'today'],
+        matrix: ['Priority matrix', 'matrix'],
       } as const;
       const [title, name] = views[place.view];
       const Icon = ICONS[name];

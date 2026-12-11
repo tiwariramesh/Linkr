@@ -18,7 +18,8 @@ import { ICONS, ICON_STROKE } from '@/lib/icons';
 import { linkHandlers } from '@/lib/navigation';
 import { taskPath } from '@/lib/places';
 import { addDays } from '@/lib/task-dates';
-import { isLate, PRIORITY_LABEL } from '@/lib/tasks';
+import { isLate, PRIORITY_LABEL, weekStartOf } from '@/lib/tasks';
+import { todoPrefs } from '@/lib/features';
 import type { Priority, Task } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { useCanEdit, useStore } from '@/store/store';
@@ -73,7 +74,7 @@ export function TaskRow({
 }
 
 // Quick changes without opening the task.
-function TaskMenu({ task, day }: { task: Task; day: string }) {
+export function TaskMenu({ task, day }: { task: Task; day: string }) {
   const lists = useStore(
     useShallow((state) => Object.values(state.taskLists).sort((a, b) => (a.position < b.position ? -1 : 1)))
   );
@@ -98,7 +99,7 @@ function TaskMenu({ task, day }: { task: Task; day: string }) {
         <DropdownMenuItem onSelect={() => moveDay(addDays(day, 1))}>
           <ICONS.today strokeWidth={ICON_STROKE} /> Tomorrow
         </DropdownMenuItem>
-        <DropdownMenuItem onSelect={() => moveDay(addDays(day, (8 - new Date().getDay()) % 7 || 7))}>
+        <DropdownMenuItem onSelect={() => moveDay(weekStartOf(addDays(day, 7), todoPrefs().weekStart))}>
           <ICONS.upcoming strokeWidth={ICON_STROKE} /> Next week
         </DropdownMenuItem>
         {task.dueDate && <DropdownMenuItem onSelect={() => moveDay(null)}>No date</DropdownMenuItem>}

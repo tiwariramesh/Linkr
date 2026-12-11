@@ -181,6 +181,17 @@ export function TodoPlaces({ spaceId }: { spaceId: string }) {
         label="Inbox"
         count={counts.inbox}
       />
+      <p className="text-muted-foreground mt-3 mb-1 px-2 text-xs font-medium">Views</p>
+      <Place
+        to={todoPath(spaceId, 'calendar')}
+        icon={<ICONS.today className={icon} strokeWidth={ICON_STROKE} />}
+        label="Calendar"
+      />
+      <Place
+        to={todoPath(spaceId, 'matrix')}
+        icon={<ICONS.matrix className={icon} strokeWidth={ICON_STROKE} />}
+        label="Priority matrix"
+      />
     </>
   );
 }

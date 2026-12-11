@@ -2,6 +2,9 @@ import {
   ArrowUp,
   Calendar,
   CalendarDays,
+  Columns3,
+  Grid2x2,
+  Sheet,
   Clock,
   Flag,
   ListTodo,
@@ -79,7 +82,10 @@ export type IconName =
   | 'upcoming'
   | 'allTasks'
   | 'clock'
-  | 'flag';
+  | 'flag'
+  | 'board'
+  | 'matrix'
+  | 'table';
 
 export const ICONS: Record<IconName, LucideIcon> = {
   todo: SquareCheckBig,
@@ -88,6 +94,9 @@ export const ICONS: Record<IconName, LucideIcon> = {
   allTasks: ListTodo,
   clock: Clock,
   flag: Flag,
+  board: Columns3,
+  matrix: Grid2x2,
+  table: Sheet,
   back: ChevronLeft,
   forward: ChevronRight,
   up: ArrowUp,

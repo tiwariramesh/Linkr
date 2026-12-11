@@ -48,7 +48,16 @@ type Choices = Partial<Record<FeatureName, boolean>>;
 // What writing with a text file means, once someone ticked “Remember for …” (lib/document-files.ts).
 export type DocFormat = 'md' | 'txt' | 'docx';
 export type DocChoice = 'file' | 'copy' | 'beside';
-export type Prefs = { features?: Choices; docChoice?: Partial<Record<DocFormat, DocChoice>> };
+// To-do planning (2.4): minutes in the working day, the week's first day, the longest quick task in
+// minutes, and how many days ahead count as urgent.
+export type TodoPrefs = { capacity: number; weekStart: 'mon' | 'sun'; quick: number; urgentDays: number };
+export const TODO_DEFAULTS: TodoPrefs = { capacity: 6 * 60, weekStart: 'mon', quick: 5, urgentDays: 2 };
+
+export type Prefs = {
+  features?: Choices;
+  docChoice?: Partial<Record<DocFormat, DocChoice>>;
+  todo?: Partial<TodoPrefs>;
+};
 
 const KEY = 'linkr-prefs';
 
@@ -62,16 +71,44 @@ function readCache(): Prefs {
 
 function writeCache(features: Choices) {
   try {
-    localStorage.setItem(KEY, JSON.stringify({ features, docChoice: usePrefs.getState().docChoice }));
+    const { docChoice, todo } = usePrefs.getState();
+    localStorage.setItem(KEY, JSON.stringify({ features, docChoice, todo }));
   } catch {
     // storage blocked: the server copy still applies on the next visit
   }
 }
 
-export const usePrefs = create<{ features: Choices; docChoice: NonNullable<Prefs['docChoice']> }>(() => {
+export const usePrefs = create<{
+  features: Choices;
+  docChoice: NonNullable<Prefs['docChoice']>;
+  todo: Partial<TodoPrefs>;
+}>(() => {
   const cached = readCache();
-  return { features: cached.features ?? {}, docChoice: cached.docChoice ?? {} };
+  return { features: cached.features ?? {}, docChoice: cached.docChoice ?? {}, todo: cached.todo ?? {} };
 });
+
+// The choices with the defaults filled in. (Selects the stored object, so it re-renders only when it changes.)
+export function useTodoPrefs(): TodoPrefs {
+  const todo = usePrefs((state) => state.todo);
+  return { ...TODO_DEFAULTS, ...todo };
+}
+
+export const todoPrefs = (): TodoPrefs => ({ ...TODO_DEFAULTS, ...usePrefs.getState().todo });
+
+// Shown at once; put back if the server refuses.
+export async function setTodoPrefs(patch: Partial<TodoPrefs>) {
+  const before = usePrefs.getState().todo;
+  usePrefs.setState({ todo: { ...before, ...patch } });
+  writeCache(usePrefs.getState().features);
+  try {
+    receivePrefs(await api.patch<Prefs>('/me/prefs', { todo: patch }));
+    return true;
+  } catch {
+    usePrefs.setState({ todo: before });
+    writeCache(usePrefs.getState().features);
+    return false;
+  }
+}
 
 const resolve = (features: Choices, name: FeatureName) =>
   features[name] ?? FEATURES.find((feature) => feature.name === name)?.default ?? true;
@@ -85,7 +122,7 @@ export const isFeatureOn = (name: FeatureName) => resolve(usePrefs.getState().fe
 // The server's copy (from /me, or after another device changed it) wins over the cache.
 export function receivePrefs(prefs: Prefs | undefined) {
   const features = prefs?.features ?? {};
-  usePrefs.setState({ features, docChoice: prefs?.docChoice ?? {} });
+  usePrefs.setState({ features, docChoice: prefs?.docChoice ?? {}, todo: prefs?.todo ?? {} });
   writeCache(features);
 }
 
